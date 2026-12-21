@@ -1,21 +1,102 @@
-import { createDb, schema } from '@hex/db'
+import { validateOrgSlug } from '@hex/core/schemas'
+import { DrizzleWorkspaceRepository, schema } from '@hex/db'
 import { betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
+import { APIError } from 'better-auth/api'
+import { nextCookies } from 'better-auth/next-js'
 import { organization } from 'better-auth/plugins'
+import { getDb } from './db'
+
+export function getTrustedOrigins(): string[] {
+  const origins = new Set<string>()
+  const candidates = [process.env.BETTER_AUTH_URL, process.env.NEXT_PUBLIC_APP_URL]
+  for (const raw of candidates) {
+    if (!raw) continue
+    try {
+      origins.add(new URL(raw).origin)
+    } catch {
+      // Ignore malformed env values
+    }
+  }
+  if (origins.size === 0) {
+    origins.add('http://localhost:3000')
+  }
+  return Array.from(origins)
+}
 
 function buildAuth() {
-  const db = createDb()
+  const secret = process.env.BETTER_AUTH_SECRET
+  if (process.env.NODE_ENV === 'production' && !secret) {
+    throw new Error('BETTER_AUTH_SECRET is required in production.')
+  }
+
+  const db = getDb()
+  const workspaceRepo = new DrizzleWorkspaceRepository(db)
+
   return betterAuth({
     database: drizzleAdapter(db, {
       provider: 'pg',
       schema,
     }),
-    secret: process.env.BETTER_AUTH_SECRET,
+    secret,
     baseURL: process.env.BETTER_AUTH_URL ?? 'http://localhost:3000',
+    trustedOrigins: getTrustedOrigins(),
     emailAndPassword: {
       enabled: true,
     },
-    plugins: [organization()],
+    plugins: [
+      organization({
+        // Disable hard org deletion to protect immutable audit_log/ledger_entry invariants
+        // and prevent dangling activeOrganizationId references across other members' sessions.
+        disableOrganizationDeletion: true,
+        organizationHooks: {
+          beforeCreateOrganization: async ({ organization: orgInput }) => {
+            if (typeof orgInput.slug !== 'string') {
+              throw new APIError('BAD_REQUEST', {
+                message: 'Workspace URL slug is required.',
+              })
+            }
+            const result = validateOrgSlug(orgInput.slug)
+            if (!result.valid) {
+              throw new APIError('BAD_REQUEST', {
+                message: result.reason,
+              })
+            }
+            return {
+              data: {
+                ...orgInput,
+                slug: result.slug,
+              },
+            }
+          },
+          beforeUpdateOrganization: async ({ organization: orgInput }) => {
+            if (orgInput.slug === undefined) return
+            if (typeof orgInput.slug !== 'string') {
+              throw new APIError('BAD_REQUEST', {
+                message: 'Workspace URL slug must be a string.',
+              })
+            }
+            const result = validateOrgSlug(orgInput.slug)
+            if (!result.valid) {
+              throw new APIError('BAD_REQUEST', {
+                message: result.reason,
+              })
+            }
+            return {
+              data: {
+                ...orgInput,
+                slug: result.slug,
+              },
+            }
+          },
+          afterCreateOrganization: async ({ organization: createdOrg }) => {
+            await workspaceRepo.seedDefaultSettings(createdOrg.id)
+          },
+        },
+      }),
+      // Must be the final plugin for Next.js App Router cookie integration.
+      nextCookies(),
+    ],
   })
 }
 

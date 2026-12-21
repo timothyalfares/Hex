@@ -8,6 +8,13 @@
       "when": 1797760054540,
       "tag": "0000_ordinary_mephistopheles",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797847998948,
+      "tag": "0001_supreme_tombstone",
+      "breakpoints": true
     }
   ]
 }

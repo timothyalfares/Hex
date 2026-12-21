@@ -1,4 +1,14 @@
-import { index, integer, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
+import { sql } from 'drizzle-orm'
+import {
+  check,
+  index,
+  integer,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core'
 import { organization } from './auth'
 
 export const client = pgTable(
@@ -14,11 +24,18 @@ export const client = pgTable(
     phone: text('phone'),
     notes: text('notes'),
     createdAt: timestamp('created_at').notNull().defaultNow(),
-    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at')
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
   },
   (table) => [
     index('client_org_idx').on(table.organizationId),
-    index('client_org_email_idx').on(table.organizationId, table.email),
+    uniqueIndex('client_org_email_uidx').on(table.organizationId, table.email),
+    check(
+      'client_email_normalized_chk',
+      sql`${table.email} = lower(btrim(${table.email})) AND length(${table.email}) > 0`,
+    ),
   ],
 )
 

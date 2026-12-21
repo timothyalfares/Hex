@@ -1,4 +1,5 @@
 import { CheckCircle2, FileText, Hexagon, Layers, Lock, ShieldCheck } from 'lucide-react'
+import Link from 'next/link'
 
 const PILLARS = [
   {
@@ -82,17 +83,29 @@ export default function HomePage() {
           one for deliverable milestones, scope-creep change orders, and clean financial invariants.
         </p>
         <div className="mt-6 flex flex-wrap gap-3 text-xs font-medium text-slate-600">
+          <Link
+            href="/signup"
+            className="rounded-lg bg-slate-900 px-4 py-2 text-white transition hover:bg-slate-800"
+          >
+            Get started
+          </Link>
+          <Link
+            href="/login"
+            className="rounded-lg border border-slate-200 bg-white px-4 py-2 transition hover:border-slate-300 hover:text-slate-900"
+          >
+            Sign in
+          </Link>
+          <Link
+            href="/dashboard/clients"
+            className="rounded-lg border border-slate-200 bg-white px-4 py-2 transition hover:border-slate-300 hover:text-slate-900"
+          >
+            Dashboard
+          </Link>
           <a
             href="/api/health"
             className="rounded-lg border border-slate-200 bg-white px-3.5 py-2 transition hover:border-slate-300 hover:text-slate-900"
           >
             GET /api/health
-          </a>
-          <a
-            href="/api/v1/meta"
-            className="rounded-lg border border-slate-200 bg-white px-3.5 py-2 transition hover:border-slate-300 hover:text-slate-900"
-          >
-            GET /api/v1/meta
           </a>
         </div>
       </section>
