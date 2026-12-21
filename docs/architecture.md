@@ -2,7 +2,7 @@
 
 ## Overview
 
-Hex is a full-stack TypeScript monorepo organized around strict package boundaries so that local development requires zero cloud dependencies while production deployment to AWS requires only adapter swaps and infrastructure-as-code. For per-tool comparisons and trade-offs, see [tech-stack.md](./tech-stack.md). For Biome lint rules, TypeScript strictness, Turborepo, and local infrastructure details, see [tooling.md](./tooling.md).
+Hex is a **Milestone Sign-Off, Scope-Creep Change-Order & Triggered Billing** platform (with a zero-login branded client portal `/p/[token]`) organized as an AWS-decoupled full-stack TypeScript monorepo. See [ADR-0003](./adr/0003-milestone-change-order-wedge.md) for the v1 wedge decision, [product-feedback.md](./product-feedback.md) for advisor/buyer feedback logs, [tech-stack.md](./tech-stack.md) for per-tool comparisons, and [tooling.md](./tooling.md) for Biome/TypeScript/Turborepo/Docker details.
 
 ## Monorepo Layout
 
@@ -19,6 +19,7 @@ Hex/
 │   └── skills/            # On-demand AI runbooks (vertical-slice, db-migration, security-audit, finops-review, new-adapter)
 ├── docs/
 │   ├── architecture.md    # Living system architecture
+│   ├── product-feedback.md # Advisor/buyer feedback sessions & improvement backlog
 │   ├── tech-stack.md      # Technology choices, comparisons & trade-offs
 │   ├── tooling.md         # Biome rules, TypeScript, Turborepo & Docker Compose guide
 │   ├── adr/               # Architecture Decision Records
@@ -48,14 +49,18 @@ Hex/
 ## Domain Model Summary
 
 - **Tenant & Auth:** `user`, `session`, `account`, `verification`, `organization`, `member`, `invitation`
-- **CRM & Projects:** `client`, `project` (with unique `portalToken`), `milestone` *(Phase 2 ready)*, `change_order` *(Phase 2 ready)*
-- **Scheduling:** `event_type`, `availability_rule`, `booking` (unique active slot protection + optional deposit invoice)
-- **Commercials & Financial Core:** `proposal`, `proposal_item`, `invoice`, `invoice_item`, `payment` (idempotent), `ledger_entry` (append-only), `audit_log` (append-only)
+- **CRM & Projects:** `client`, `project` (with unique `portalToken`), `milestone` *(Phase 1 Slice 2)*, `change_order` *(Phase 1 Slice 3)*
+- **Scheduling (Dormant until Phase 4):** `event_type`, `availability_rule`, `booking` (unique active slot protection + optional deposit invoice)
+- **Commercials & Financial Core:** `workspace_settings`, `proposal`, `proposal_item`, `invoice`, `invoice_item`, `payment` (idempotent), `ledger_entry` (append-only), `audit_log` (append-only)
 
 ## Roadmap
 
-- **Phase 0:** Foundation, monorepo, tooling, schema, Better Auth base, Hono API, CI, AI workflow docs.
-- **Phase 1 (Core MVP):** Workspace onboarding, clients, booking & availability, proposals, invoices, PDF download, Stripe checkout, branded client portal.
-- **Phase 2 (Differentiation):** Deliverable milestones, client sign-off, scope-creep change orders, automated reminders via durable queue (`pg-boss`).
-- **Phase 3 (AWS Deployment):** Swap adapters to S3/SES/SQS, deploy RDS + compute via AWS CDK or SST v3.
-- **Phase 4 (Optional Light AI):** Isolated `packages/ai` for drafting proposals or change orders from notes.
+- **Phase 0 *(Done)*:** Foundation, monorepo, tooling, schema, Better Auth base, Hono API, CI, AI workflow docs.
+- **Phase 1 (Milestone & Change-Order Wedge — Launchable v1):**
+  - *Slice 1 (Done):* Auth, Workspace Settings & Client Directory
+  - *Slice 2:* Projects, Deliverable Milestones & Zero-Login Branded Client Portal (`/p/[token]`)
+  - *Slice 3:* 30-Second Scope-Creep Change Orders (price/days delta, client approve/decline, audit trail)
+  - *Slice 4:* Triggered Milestone & Change-Order Invoicing, Stripe Checkout, Double-Entry Ledger & CSV/PDF Export
+- **Phase 2 (Expand Upstream):** Baseline proposals that auto-seed milestones, SOW-to-milestone importer, and durable `pg-boss` reminders.
+- **Phase 3 (AWS Deployment):** Swap adapters to S3/SES/SQS, deploy RDS + compute + Secrets Manager via AWS CDK or SST v3.
+- **Phase 4 (Optional Expansion):** Activate dormant booking/scheduling tables, AI change-order drafting (`packages/ai`), Xero/QuickBooks sync, and milestone escrow holds.

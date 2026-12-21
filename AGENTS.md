@@ -1,6 +1,6 @@
 # AGENTS.md — Hex Engineering Rules & Invariants
 
-Hex is a HoneyBook-style client hub (bookings, proposals, invoices, branded client portal) engineered to grow cleanly into milestone sign-offs and scope-creep change orders, with an AWS-decoupled full-stack TypeScript monorepo.
+Hex is a **Milestone Sign-Off, Scope-Creep Change-Order & Triggered Billing** platform for agencies and consulting studios (with a zero-login branded client portal `/p/[token]`), built to expand later into broader HoneyBook-style client hub features on an AWS-decoupled full-stack TypeScript monorepo.
 
 Every AI coding session and contributor MUST follow these rules.
 
