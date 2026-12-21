@@ -27,9 +27,10 @@ Every AI coding session and contributor MUST follow these rules.
 5. **Pure State Machines**
    - All lifecycle status transitions (`project`, `proposal`, `invoice`, `milestone`, `change_order`) MUST be validated through pure transition functions in `@hex/core/states`.
 
-6. **Spec-First Vertical Slices**
-   - Before implementing any new feature, write a concise 1-page spec in `docs/specs/NNN-<feature>.md` using `docs/specs/TEMPLATE.md`.
-   - Deliver thin vertical slices: schema → domain logic + unit tests → API → UI → smoke test.
+6. **Spec-First Micro-Task Vertical Slices (Anti-Vibe-Coding Gate)**
+   - Before implementing any new feature, write a concise 1-page spec in `docs/specs/NNN-<feature>.md` using `docs/specs/TEMPLATE.md` and wait for approval.
+   - Implement every slice **one micro-task at a time** (typically 2–4 files, ≤ ~250–300 lines per turn): never combine DB + API + UI in one turn, and never build more than 1 UI screen or 1 API resource per turn.
+   - After every micro-task, run the targeted check for that layer, share clickable file links + exact verify command, and **hard-stop** for Tech Lead review before proceeding.
 
 7. **Verification Gate**
    - Never mark a task complete until `pnpm verify` (`typecheck`, `lint`, `test`, `build`) exits with code `0`.
