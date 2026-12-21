@@ -7,19 +7,13 @@ import {
   computeMilestoneSummary,
 } from '@hex/core/projects'
 import { WORKSPACE_SETTINGS_DEFAULTS, escapeLikePattern } from '@hex/core/schemas'
-import { type MilestoneStatus, type ProjectStatus, transitionProject } from '@hex/core/states'
+import { type ProjectStatus, transitionProject } from '@hex/core/states'
 import { and, asc, count, desc, eq, sql } from 'drizzle-orm'
 import type { Database } from '../client'
-import {
-  ClientNotFoundError,
-  ProjectArchivedError,
-  ProjectCompletedError,
-  getPostgresErrorCode,
-  getPostgresErrorConstraint,
-} from '../errors'
-import { auditLog, client, milestone, project, workspaceSettings } from '../schema'
+import { RepoError, getPostgresErrorCode, getPostgresErrorConstraint } from '../errors'
+import { client, milestone, project, workspaceSettings } from '../schema'
+import { assertProjectWritable, buildPatch, writeAuditLog } from './helpers'
 import type {
-  MilestoneRecord,
   ProjectDetailRecord,
   ProjectListItem,
   ProjectRecord,
@@ -31,42 +25,6 @@ export function generatePortalToken(): string {
   return randomBytes(32).toString('base64url')
 }
 
-function mapProjectRow(row: typeof project.$inferSelect): ProjectRecord {
-  return {
-    id: row.id,
-    organizationId: row.organizationId,
-    clientId: row.clientId,
-    title: row.title,
-    description: row.description,
-    status: row.status as ProjectStatus,
-    currency: row.currency as CurrencyCode,
-    portalToken: row.portalToken,
-    createdAt: row.createdAt,
-    updatedAt: row.updatedAt,
-  }
-}
-
-export function mapMilestoneRow(row: typeof milestone.$inferSelect): MilestoneRecord {
-  return {
-    id: row.id,
-    organizationId: row.organizationId,
-    projectId: row.projectId,
-    title: row.title,
-    description: row.description,
-    dueDate: row.dueDate,
-    amountMinor: row.amountMinor,
-    currency: row.currency as CurrencyCode,
-    sortOrder: row.sortOrder,
-    status: row.status as MilestoneStatus,
-    signedOffAt: row.signedOffAt,
-    signedOffBy: row.signedOffBy,
-    revisionNote: row.revisionNote,
-    revisionRequestedAt: row.revisionRequestedAt,
-    createdAt: row.createdAt,
-    updatedAt: row.updatedAt,
-  }
-}
-
 export class DrizzleProjectRepository implements ProjectRepository {
   constructor(private readonly db: Database) {}
 
@@ -75,18 +33,13 @@ export class DrizzleProjectRepository implements ProjectRepository {
     query: ProjectQuery,
   ): Promise<{ projects: ProjectListItem[]; total: number }> {
     const conditions = [eq(project.organizationId, organizationId)]
-    if (query.status) {
-      conditions.push(eq(project.status, query.status))
-    }
-    if (query.clientId) {
-      conditions.push(eq(project.clientId, query.clientId))
-    }
+    if (query.status) conditions.push(eq(project.status, query.status))
+    if (query.clientId) conditions.push(eq(project.clientId, query.clientId))
     if (query.q) {
       const pattern = `%${escapeLikePattern(query.q)}%`
       conditions.push(sql`${project.title} ILIKE ${pattern} ESCAPE '\\'`)
     }
     const whereClause = and(...conditions)
-
     const clientJoin = and(
       eq(project.clientId, client.id),
       eq(client.organizationId, organizationId),
@@ -120,35 +73,22 @@ export class DrizzleProjectRepository implements ProjectRepository {
         .where(whereClause),
     ])
 
-    return {
-      projects: rows.map((row) => ({
-        id: row.id,
-        organizationId: row.organizationId,
-        clientId: row.clientId,
-        title: row.title,
-        description: row.description,
-        status: row.status as ProjectStatus,
-        currency: row.currency as CurrencyCode,
-        createdAt: row.createdAt,
-        updatedAt: row.updatedAt,
-        clientName: row.clientName,
-        clientCompany: row.clientCompany,
-      })),
-      total: Number(totalRows[0]?.total ?? 0),
-    }
+    return { projects: rows, total: Number(totalRows[0]?.total ?? 0) }
   }
 
   async findDetailById(
     organizationId: string,
     projectId: string,
   ): Promise<ProjectDetailRecord | null> {
-    const rows = await this.db
+    const [found] = await this.db
       .select({
         project,
-        clientId: client.id,
-        clientName: client.name,
-        clientEmail: client.email,
-        clientCompany: client.company,
+        client: {
+          id: client.id,
+          name: client.name,
+          email: client.email,
+          company: client.company,
+        },
       })
       .from(project)
       .innerJoin(
@@ -158,28 +98,19 @@ export class DrizzleProjectRepository implements ProjectRepository {
       .where(and(eq(project.id, projectId), eq(project.organizationId, organizationId)))
       .limit(1)
 
-    const found = rows[0]
     if (!found) return null
 
-    const milestoneRows = await this.db
+    const milestones = await this.db
       .select()
       .from(milestone)
       .where(and(eq(milestone.projectId, projectId), eq(milestone.organizationId, organizationId)))
       .orderBy(asc(milestone.sortOrder), asc(milestone.createdAt), asc(milestone.id))
 
-    const mappedProject = mapProjectRow(found.project)
-    const mappedMilestones = milestoneRows.map(mapMilestoneRow)
-
     return {
-      project: mappedProject,
-      client: {
-        id: found.clientId,
-        name: found.clientName,
-        email: found.clientEmail,
-        company: found.clientCompany,
-      },
-      milestones: mappedMilestones,
-      summary: computeMilestoneSummary(mappedMilestones, mappedProject.currency),
+      project: found.project,
+      client: found.client,
+      milestones,
+      summary: computeMilestoneSummary(milestones, found.project.currency),
     }
   }
 
@@ -190,7 +121,6 @@ export class DrizzleProjectRepository implements ProjectRepository {
   ): Promise<ProjectRecord> {
     try {
       return await this.db.transaction(async (tx) => {
-        // Lock client row FOR SHARE inside the transaction to prevent TOCTOU races with DELETE /clients/:id.
         const [ownedClient] = await tx
           .select({ id: client.id })
           .from(client)
@@ -199,7 +129,7 @@ export class DrizzleProjectRepository implements ProjectRepository {
           .limit(1)
 
         if (!ownedClient) {
-          throw new ClientNotFoundError()
+          throw new RepoError(404, 'NOT_FOUND', 'Client not found in this workspace.')
         }
 
         let currency: CurrencyCode = input.currency ?? WORKSPACE_SETTINGS_DEFAULTS.defaultCurrency
@@ -209,9 +139,7 @@ export class DrizzleProjectRepository implements ProjectRepository {
             .from(workspaceSettings)
             .where(eq(workspaceSettings.organizationId, organizationId))
             .limit(1)
-          if (settings) {
-            currency = settings.defaultCurrency as CurrencyCode
-          }
+          if (settings) currency = settings.defaultCurrency as CurrencyCode
         }
 
         const [created] = await tx
@@ -227,12 +155,9 @@ export class DrizzleProjectRepository implements ProjectRepository {
           })
           .returning()
 
-        if (!created) {
-          throw new Error('Failed to create project record.')
-        }
+        if (!created) throw new Error('Failed to create project record.')
 
-        // Never log portalToken in audit_log.
-        await tx.insert(auditLog).values({
+        await writeAuditLog(tx, {
           organizationId,
           actorId,
           actorType: 'user',
@@ -242,14 +167,14 @@ export class DrizzleProjectRepository implements ProjectRepository {
           metadata: { currency, status: 'active' },
         })
 
-        return mapProjectRow(created)
+        return created
       })
     } catch (error) {
       if (
         getPostgresErrorCode(error) === '23503' &&
         getPostgresErrorConstraint(error) === 'project_client_id_client_id_fk'
       ) {
-        throw new ClientNotFoundError()
+        throw new RepoError(404, 'NOT_FOUND', 'Client not found in this workspace.')
       }
       throw error
     }
@@ -270,23 +195,10 @@ export class DrizzleProjectRepository implements ProjectRepository {
         .limit(1)
 
       if (!existing) return null
-      if (existing.status === 'archived') throw new ProjectArchivedError()
-      if (existing.status === 'completed') throw new ProjectCompletedError()
+      assertProjectWritable(existing.status)
 
-      const patch: Partial<typeof project.$inferInsert> = {}
-      const changedFields: string[] = []
-      if (input.title !== undefined && input.title !== existing.title) {
-        patch.title = input.title
-        changedFields.push('title')
-      }
-      if (input.description !== undefined && input.description !== existing.description) {
-        patch.description = input.description
-        changedFields.push('description')
-      }
-
-      if (changedFields.length === 0) {
-        return mapProjectRow(existing)
-      }
+      const { patch, changedFields } = buildPatch(existing, input, ['title', 'description'])
+      if (changedFields.length === 0) return existing
 
       const [updated] = await tx
         .update(project)
@@ -296,7 +208,7 @@ export class DrizzleProjectRepository implements ProjectRepository {
 
       if (!updated) return null
 
-      await tx.insert(auditLog).values({
+      await writeAuditLog(tx, {
         organizationId,
         actorId,
         actorType: 'user',
@@ -306,7 +218,7 @@ export class DrizzleProjectRepository implements ProjectRepository {
         metadata: { changedFields },
       })
 
-      return mapProjectRow(updated)
+      return updated
     })
   }
 
@@ -325,9 +237,7 @@ export class DrizzleProjectRepository implements ProjectRepository {
         .limit(1)
 
       if (!existing) return null
-
-      const fromStatus = existing.status as ProjectStatus
-      const validated = transitionProject(fromStatus, nextStatus)
+      const validated = transitionProject(existing.status, nextStatus)
 
       const [updated] = await tx
         .update(project)
@@ -337,17 +247,17 @@ export class DrizzleProjectRepository implements ProjectRepository {
 
       if (!updated) return null
 
-      await tx.insert(auditLog).values({
+      await writeAuditLog(tx, {
         organizationId,
         actorId,
         actorType: 'user',
         action: 'project.status_changed',
         entityType: 'project',
         entityId: updated.id,
-        metadata: { fromStatus, toStatus: validated },
+        metadata: { fromStatus: existing.status, toStatus: validated },
       })
 
-      return mapProjectRow(updated)
+      return updated
     })
   }
 
@@ -365,19 +275,19 @@ export class DrizzleProjectRepository implements ProjectRepository {
         .limit(1)
 
       if (!existing) return null
-      if (existing.status === 'archived') throw new ProjectArchivedError()
+      if (existing.status === 'archived') {
+        throw new RepoError(409, 'PROJECT_ARCHIVED', 'Archived projects cannot be modified.')
+      }
 
-      const nextToken = generatePortalToken()
       const [updated] = await tx
         .update(project)
-        .set({ portalToken: nextToken })
+        .set({ portalToken: generatePortalToken() })
         .where(and(eq(project.id, projectId), eq(project.organizationId, organizationId)))
         .returning({ portalToken: project.portalToken })
 
       if (!updated) return null
 
-      // Never store old or new portal tokens inside audit_log.
-      await tx.insert(auditLog).values({
+      await writeAuditLog(tx, {
         organizationId,
         actorId,
         actorType: 'user',

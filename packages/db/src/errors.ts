@@ -1,63 +1,35 @@
-export class DuplicateClientEmailError extends Error {
+import type { ApiErrorCode } from '@hex/core/schemas'
+
+/**
+ * Single typed repository error carrying HTTP status and canonical `ApiErrorCode`.
+ * Hono's global `onError` handler converts this directly to the standard JSON error envelope.
+ */
+export class RepoError extends Error {
+  constructor(
+    public readonly status: 404 | 409,
+    public readonly code: ApiErrorCode,
+    message: string,
+  ) {
+    super(message)
+    this.name = 'RepoError'
+  }
+}
+
+export class DuplicateClientEmailError extends RepoError {
   constructor() {
-    super('A client with this email already exists in the workspace.')
+    super(409, 'DUPLICATE_EMAIL', 'A client with this email already exists in the workspace.')
     this.name = 'DuplicateClientEmailError'
   }
 }
 
-export class ClientHasLinkedRecordsError extends Error {
+export class ClientHasLinkedRecordsError extends RepoError {
   constructor() {
-    super('Cannot delete a client with linked projects or invoices.')
+    super(
+      409,
+      'CLIENT_HAS_LINKED_RECORDS',
+      'Cannot delete a client with linked projects or invoices.',
+    )
     this.name = 'ClientHasLinkedRecordsError'
-  }
-}
-
-export class ClientNotFoundError extends Error {
-  constructor() {
-    super('Client not found in this workspace.')
-    this.name = 'ClientNotFoundError'
-  }
-}
-
-export class ProjectArchivedError extends Error {
-  constructor() {
-    super('Archived projects cannot be modified.')
-    this.name = 'ProjectArchivedError'
-  }
-}
-
-export class ProjectCompletedError extends Error {
-  constructor() {
-    super('Completed projects are read-only and cannot be modified.')
-    this.name = 'ProjectCompletedError'
-  }
-}
-
-export class MilestoneLockedError extends Error {
-  constructor(message = 'Milestone terms are locked while in review or signed off.') {
-    super(message)
-    this.name = 'MilestoneLockedError'
-  }
-}
-
-export class MilestoneNotFoundError extends Error {
-  constructor() {
-    super('Milestone not found for this project.')
-    this.name = 'MilestoneNotFoundError'
-  }
-}
-
-export class PortalNotFoundError extends Error {
-  constructor() {
-    super('Client portal link not found.')
-    this.name = 'PortalNotFoundError'
-  }
-}
-
-export class ProjectNotActiveError extends Error {
-  constructor() {
-    super('Project is not active for client sign-off.')
-    this.name = 'ProjectNotActiveError'
   }
 }
 

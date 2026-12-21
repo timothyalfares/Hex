@@ -1,6 +1,7 @@
 import { PORTAL_TOKEN_REGEX } from '@hex/core/projects'
 import { describe, expect, it } from 'vitest'
 import { formatSafeDbError, getPostgresErrorCode, getPostgresErrorConstraint } from '../errors'
+import { toPublicMilestoneDto } from '../repositories/portal-repository'
 import { generatePortalToken } from '../repositories/project-repository'
 
 describe('database error helpers', () => {
@@ -55,5 +56,34 @@ describe('database error helpers', () => {
     expect(first).toMatch(PORTAL_TOKEN_REGEX)
     expect(second).toMatch(PORTAL_TOKEN_REGEX)
     expect(first).not.toBe(second)
+  })
+
+  it('strips internal tenant/project/timestamp fields in toPublicMilestoneDto', () => {
+    const now = new Date('2026-01-01T00:00:00Z')
+    const dto = toPublicMilestoneDto({
+      id: 'm-1',
+      organizationId: 'org-secret',
+      projectId: 'proj-secret',
+      title: 'Discovery',
+      description: 'Scope doc',
+      dueDate: now,
+      amountMinor: 150_000,
+      currency: 'AUD',
+      sortOrder: 0,
+      status: 'ready_for_review',
+      signedOffAt: null,
+      signedOffBy: null,
+      revisionNote: null,
+      revisionRequestedAt: null,
+      createdAt: now,
+      updatedAt: now,
+    })
+
+    expect(Object.keys(dto)).not.toContain('organizationId')
+    expect(Object.keys(dto)).not.toContain('projectId')
+    expect(Object.keys(dto)).not.toContain('createdAt')
+    expect(Object.keys(dto)).not.toContain('updatedAt')
+    expect(dto.title).toBe('Discovery')
+    expect(dto.amountMinor).toBe(150_000)
   })
 })

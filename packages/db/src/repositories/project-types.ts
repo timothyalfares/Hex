@@ -129,10 +129,8 @@ export interface ProjectRepository {
 }
 
 /**
- * All mutations verify project ownership inside `db.transaction` and throw:
- * - `ProjectArchivedError` (409) / `ProjectCompletedError` (409) when project is frozen
- * - `MilestoneLockedError` (409) when milestone terms are frozen or delete is disallowed
- * - `InvalidStateTransitionError` (409) on illegal lifecycle transitions
+ * All mutations verify project ownership inside `db.transaction` and throw `RepoError`
+ * (`409 PROJECT_ARCHIVED | PROJECT_COMPLETED | MILESTONE_LOCKED`) or `InvalidStateTransitionError`.
  * Returns `null` (or `false` on `delete`) when the project or milestone does not exist in `organizationId`.
  */
 export interface MilestoneRepository {
@@ -165,12 +163,10 @@ export interface MilestoneRepository {
 }
 
 /**
- * Public portal operations resolve tenancy strictly from `portalToken` and throw:
- * - `PortalNotFoundError` (404) for invalid, rotated, or `archived` tokens
- * - `MilestoneNotFoundError` (404) for missing or cross-project `milestoneId`
- * - `ProjectCompletedError` (409) when project is `completed`
- * - `ProjectNotActiveError` (409) when project is `inquiry` or `proposal`
- * - `InvalidStateTransitionError` (409) when milestone is not `ready_for_review`
+ * Public portal operations resolve tenancy strictly from `portalToken` and throw `RepoError`:
+ * - `404 NOT_FOUND` for invalid, rotated, `archived` tokens, or missing/cross-project `milestoneId`
+ * - `409 PROJECT_COMPLETED` / `409 INVALID_STATE_TRANSITION` when project or milestone cannot transition
+ * Also throws `InvalidStateTransitionError` when the milestone is not `ready_for_review`.
  */
 export interface PortalRepository {
   getByToken(portalToken: string): Promise<PublicPortalView | null>

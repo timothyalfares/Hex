@@ -1,3 +1,5 @@
+import type { CurrencyCode } from '@hex/core/money'
+import type { MilestoneStatus, ProjectStatus } from '@hex/core/states'
 import { sql } from 'drizzle-orm'
 import {
   check,
@@ -51,8 +53,8 @@ export const project = pgTable(
       .references(() => client.id, { onDelete: 'restrict' }),
     title: text('title').notNull(),
     description: text('description'),
-    status: text('status').notNull().default('inquiry'),
-    currency: text('currency').notNull().default('USD'),
+    status: text('status').$type<ProjectStatus>().notNull().default('inquiry'),
+    currency: text('currency').$type<CurrencyCode>().notNull().default('USD'),
     portalToken: text('portal_token').notNull().unique(),
     createdAt: timestamp('created_at').notNull().defaultNow(),
     updatedAt: timestamp('updated_at')
@@ -94,9 +96,9 @@ export const milestone = pgTable(
     description: text('description'),
     dueDate: timestamp('due_date'),
     amountMinor: integer('amount_minor').notNull().default(0),
-    currency: text('currency').notNull().default('USD'),
+    currency: text('currency').$type<CurrencyCode>().notNull().default('USD'),
     sortOrder: integer('sort_order').notNull().default(0),
-    status: text('status').notNull().default('pending'),
+    status: text('status').$type<MilestoneStatus>().notNull().default('pending'),
     signedOffAt: timestamp('signed_off_at'),
     signedOffBy: text('signed_off_by'),
     revisionNote: text('revision_note'),

@@ -1,19 +1,15 @@
 export { createDb, type Database } from './client'
 export {
   ClientHasLinkedRecordsError,
-  ClientNotFoundError,
   DuplicateClientEmailError,
-  MilestoneLockedError,
-  MilestoneNotFoundError,
-  PortalNotFoundError,
-  ProjectArchivedError,
-  ProjectCompletedError,
-  ProjectNotActiveError,
+  RepoError,
   formatSafeDbError,
   getPostgresErrorCode,
   getPostgresErrorConstraint,
 } from './errors'
 export { DrizzleClientRepository } from './repositories/client-repository'
+export { DrizzleMilestoneRepository } from './repositories/milestone-repository'
+export { DrizzlePortalRepository, toPublicMilestoneDto } from './repositories/portal-repository'
 export { DrizzleProjectRepository, generatePortalToken } from './repositories/project-repository'
 export type {
   MilestoneRecord,
