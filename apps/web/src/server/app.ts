@@ -1,71 +1,27 @@
 import { CurrencyCodeSchema } from '@hex/core/money'
+import { InvalidStateTransitionError } from '@hex/core/states'
 import {
-  type ApiErrorBody,
-  type ApiErrorCode,
-  ClientQuerySchema,
-  CreateClientSchema,
-  UpdateClientSchema,
-  UpdateWorkspaceSettingsSchema,
-  UuidParamSchema,
-  WORKSPACE_SETTINGS_DEFAULTS,
-  hasAdminRole,
-} from '@hex/core/schemas'
-import {
-  ClientHasLinkedRecordsError,
   type ClientRepository,
   DrizzleClientRepository,
   DrizzleWorkspaceRepository,
-  DuplicateClientEmailError,
+  RepoError,
   type WorkspaceRepository,
   formatSafeDbError,
 } from '@hex/db'
-import { type Context, Hono } from 'hono'
+import { Hono } from 'hono'
 import { csrf } from 'hono/csrf'
-import type { ContentfulStatusCode } from 'hono/utils/http-status'
-import type { z } from 'zod'
 import { getTrustedOrigins } from './auth'
 import { getDb } from './db'
-import { type TenantContext, type TenantResolution, resolveTenantFromHeaders } from './session'
+import { registerClientRoutes } from './routes/clients'
+import { type AppVariables, errorResponse } from './routes/helpers'
+import { registerWorkspaceRoutes } from './routes/workspace'
+import { type TenantResolution, resolveTenantFromHeaders } from './session'
 
 export interface ApiAppDeps {
   resolveTenant: (headers: Headers) => Promise<TenantResolution>
   clientRepo: () => ClientRepository
   workspaceRepo: () => WorkspaceRepository
   trustedOrigins: string[]
-}
-
-type AppVariables = {
-  tenant: TenantContext
-}
-
-function errorResponse(
-  c: Context,
-  status: ContentfulStatusCode,
-  code: ApiErrorCode,
-  message: string,
-  fieldErrors?: Record<string, string[] | undefined>,
-) {
-  const body: ApiErrorBody = {
-    error: {
-      code,
-      message,
-      ...(fieldErrors ? { fieldErrors } : {}),
-    },
-  }
-  return c.json(body, status)
-}
-
-function zodFieldErrors(error: z.ZodError): Record<string, string[] | undefined> {
-  return error.flatten().fieldErrors
-}
-
-async function parseJsonBody(c: Context): Promise<{ ok: true; data: unknown } | { ok: false }> {
-  try {
-    const data: unknown = await c.req.json()
-    return { ok: true, data }
-  } catch {
-    return { ok: false }
-  }
 }
 
 export function createApiApp(overrides?: Partial<ApiAppDeps>) {
@@ -79,6 +35,12 @@ export function createApiApp(overrides?: Partial<ApiAppDeps>) {
   const app = new Hono<{ Variables: AppVariables }>().basePath('/api')
 
   app.onError((err, c) => {
+    if (err instanceof RepoError) {
+      return errorResponse(c, err.status, err.code, err.message)
+    }
+    if (err instanceof InvalidStateTransitionError) {
+      return errorResponse(c, 409, 'INVALID_STATE_TRANSITION', err.message)
+    }
     console.error('[hex:api:error]', formatSafeDbError(err))
     return errorResponse(c, 500, 'INTERNAL_ERROR', 'An unexpected error occurred.')
   })
@@ -169,201 +131,8 @@ export function createApiApp(overrides?: Partial<ApiAppDeps>) {
     return next()
   })
 
-  app.get('/v1/workspace', async (c) => {
-    const tenant = c.get('tenant')
-    const settingsRow = await deps.workspaceRepo().getSettings(tenant.organizationId)
-    const settings = settingsRow ?? {
-      id: null,
-      organizationId: tenant.organizationId,
-      ...WORKSPACE_SETTINGS_DEFAULTS,
-      createdAt: null,
-      updatedAt: null,
-    }
-
-    return c.json({
-      organization: {
-        id: tenant.organization.id,
-        name: tenant.organization.name,
-        slug: tenant.organization.slug,
-        logo: tenant.organization.logo,
-        createdAt: tenant.organization.createdAt,
-      },
-      settings,
-      roles: tenant.roles,
-    })
-  })
-
-  app.patch('/v1/workspace/settings', async (c) => {
-    const tenant = c.get('tenant')
-    if (!hasAdminRole(tenant.roles)) {
-      return errorResponse(
-        c,
-        403,
-        'FORBIDDEN_ROLE',
-        'Only workspace owners or admins can update settings.',
-      )
-    }
-
-    const rawBody = await parseJsonBody(c)
-    if (!rawBody.ok) {
-      return errorResponse(c, 400, 'VALIDATION_ERROR', 'Malformed JSON request body.')
-    }
-
-    const parsed = UpdateWorkspaceSettingsSchema.safeParse(rawBody.data)
-    if (!parsed.success) {
-      return errorResponse(
-        c,
-        400,
-        'VALIDATION_ERROR',
-        parsed.error.issues[0]?.message ?? 'Invalid workspace settings.',
-        zodFieldErrors(parsed.error),
-      )
-    }
-
-    const settings = await deps
-      .workspaceRepo()
-      .upsertSettings(tenant.organizationId, tenant.userId, parsed.data)
-    return c.json({ settings })
-  })
-
-  app.get('/v1/clients', async (c) => {
-    const tenant = c.get('tenant')
-    const parsedQuery = ClientQuerySchema.safeParse({
-      q: c.req.query('q'),
-      limit: c.req.query('limit'),
-      offset: c.req.query('offset'),
-    })
-
-    if (!parsedQuery.success) {
-      return errorResponse(
-        c,
-        400,
-        'VALIDATION_ERROR',
-        'Invalid client query parameters.',
-        zodFieldErrors(parsedQuery.error),
-      )
-    }
-
-    const result = await deps.clientRepo().list(tenant.organizationId, parsedQuery.data)
-    return c.json(result)
-  })
-
-  app.post('/v1/clients', async (c) => {
-    const tenant = c.get('tenant')
-    const rawBody = await parseJsonBody(c)
-    if (!rawBody.ok) {
-      return errorResponse(c, 400, 'VALIDATION_ERROR', 'Malformed JSON request body.')
-    }
-
-    const parsed = CreateClientSchema.safeParse(rawBody.data)
-    if (!parsed.success) {
-      return errorResponse(
-        c,
-        400,
-        'VALIDATION_ERROR',
-        parsed.error.issues[0]?.message ?? 'Invalid client details.',
-        zodFieldErrors(parsed.error),
-      )
-    }
-
-    try {
-      const created = await deps
-        .clientRepo()
-        .create(tenant.organizationId, tenant.userId, parsed.data)
-      return c.json({ client: created }, 201)
-    } catch (error) {
-      if (error instanceof DuplicateClientEmailError) {
-        return errorResponse(c, 409, 'DUPLICATE_EMAIL', error.message)
-      }
-      throw error
-    }
-  })
-
-  app.get('/v1/clients/:id', async (c) => {
-    const tenant = c.get('tenant')
-    const parsedId = UuidParamSchema.safeParse(c.req.param('id'))
-    if (!parsedId.success) {
-      return errorResponse(c, 400, 'VALIDATION_ERROR', 'Invalid client ID format.')
-    }
-
-    const found = await deps.clientRepo().findById(tenant.organizationId, parsedId.data)
-    if (!found) {
-      return errorResponse(c, 404, 'NOT_FOUND', 'Client not found.')
-    }
-
-    return c.json({ client: found })
-  })
-
-  app.patch('/v1/clients/:id', async (c) => {
-    const tenant = c.get('tenant')
-    const parsedId = UuidParamSchema.safeParse(c.req.param('id'))
-    if (!parsedId.success) {
-      return errorResponse(c, 400, 'VALIDATION_ERROR', 'Invalid client ID format.')
-    }
-
-    const rawBody = await parseJsonBody(c)
-    if (!rawBody.ok) {
-      return errorResponse(c, 400, 'VALIDATION_ERROR', 'Malformed JSON request body.')
-    }
-
-    const parsed = UpdateClientSchema.safeParse(rawBody.data)
-    if (!parsed.success) {
-      return errorResponse(
-        c,
-        400,
-        'VALIDATION_ERROR',
-        parsed.error.issues[0]?.message ?? 'Invalid client update.',
-        zodFieldErrors(parsed.error),
-      )
-    }
-
-    try {
-      const updated = await deps
-        .clientRepo()
-        .update(tenant.organizationId, tenant.userId, parsedId.data, parsed.data)
-      if (!updated) {
-        return errorResponse(c, 404, 'NOT_FOUND', 'Client not found.')
-      }
-      return c.json({ client: updated })
-    } catch (error) {
-      if (error instanceof DuplicateClientEmailError) {
-        return errorResponse(c, 409, 'DUPLICATE_EMAIL', error.message)
-      }
-      throw error
-    }
-  })
-
-  app.delete('/v1/clients/:id', async (c) => {
-    const tenant = c.get('tenant')
-    if (!hasAdminRole(tenant.roles)) {
-      return errorResponse(
-        c,
-        403,
-        'FORBIDDEN_ROLE',
-        'Only workspace owners or admins can delete clients.',
-      )
-    }
-
-    const parsedId = UuidParamSchema.safeParse(c.req.param('id'))
-    if (!parsedId.success) {
-      return errorResponse(c, 400, 'VALIDATION_ERROR', 'Invalid client ID format.')
-    }
-
-    try {
-      const deleted = await deps
-        .clientRepo()
-        .delete(tenant.organizationId, tenant.userId, parsedId.data)
-      if (!deleted) {
-        return errorResponse(c, 404, 'NOT_FOUND', 'Client not found.')
-      }
-      return c.body(null, 204)
-    } catch (error) {
-      if (error instanceof ClientHasLinkedRecordsError) {
-        return errorResponse(c, 409, 'CLIENT_HAS_LINKED_RECORDS', error.message)
-      }
-      throw error
-    }
-  })
+  registerWorkspaceRoutes(app, deps.workspaceRepo)
+  registerClientRoutes(app, deps.clientRepo)
 
   return app
 }
