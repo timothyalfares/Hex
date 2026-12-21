@@ -12,6 +12,55 @@ export class ClientHasLinkedRecordsError extends Error {
   }
 }
 
+export class ClientNotFoundError extends Error {
+  constructor() {
+    super('Client not found in this workspace.')
+    this.name = 'ClientNotFoundError'
+  }
+}
+
+export class ProjectArchivedError extends Error {
+  constructor() {
+    super('Archived projects cannot be modified.')
+    this.name = 'ProjectArchivedError'
+  }
+}
+
+export class ProjectCompletedError extends Error {
+  constructor() {
+    super('Completed projects are read-only and cannot be modified.')
+    this.name = 'ProjectCompletedError'
+  }
+}
+
+export class MilestoneLockedError extends Error {
+  constructor(message = 'Milestone terms are locked while in review or signed off.') {
+    super(message)
+    this.name = 'MilestoneLockedError'
+  }
+}
+
+export class MilestoneNotFoundError extends Error {
+  constructor() {
+    super('Milestone not found for this project.')
+    this.name = 'MilestoneNotFoundError'
+  }
+}
+
+export class PortalNotFoundError extends Error {
+  constructor() {
+    super('Client portal link not found.')
+    this.name = 'PortalNotFoundError'
+  }
+}
+
+export class ProjectNotActiveError extends Error {
+  constructor() {
+    super('Project is not active for client sign-off.')
+    this.name = 'ProjectNotActiveError'
+  }
+}
+
 /**
  * Unwraps PostgreSQL error codes from Drizzle's `DrizzleQueryError` (`error.cause.code`)
  * or directly from a `postgres.js` error (`error.code`).
@@ -28,6 +77,26 @@ export function getPostgresErrorCode(error: unknown): string | null {
   }
   if (typeof candidate.code === 'string' && candidate.code.length > 0) {
     return candidate.code
+  }
+  return null
+}
+
+/**
+ * Unwraps the PostgreSQL constraint name from Drizzle's `DrizzleQueryError`
+ * (`error.cause.constraint`) or directly from a `postgres.js` error (`error.constraint`).
+ */
+export function getPostgresErrorConstraint(error: unknown): string | null {
+  if (!error || typeof error !== 'object') return null
+
+  const candidate = error as { constraint?: unknown; cause?: unknown }
+  if (candidate.cause && typeof candidate.cause === 'object') {
+    const causeConstraint = (candidate.cause as { constraint?: unknown }).constraint
+    if (typeof causeConstraint === 'string' && causeConstraint.length > 0) {
+      return causeConstraint
+    }
+  }
+  if (typeof candidate.constraint === 'string' && candidate.constraint.length > 0) {
+    return candidate.constraint
   }
   return null
 }
