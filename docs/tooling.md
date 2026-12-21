@@ -31,7 +31,7 @@ pnpm typecheck  ──►  pnpm lint  ──►  pnpm test  ──►  pnpm buil
 
 - **Indentation:** 2 spaces (`indentStyle: "space"`, `indentWidth: 2`)
 - **Line width:** 100 characters max
-- **Quotes & semicolons:** Double quotes (`"`) and always-on semicolons (`;`)
+- **Quotes & semicolons:** Single quotes (`'`) and semicolons `asNeeded` (omitted except where JavaScript ASI requires them)
 - **Imports (`organizeImports.enabled: true`):** Consistent alphabetical/grouped import ordering to prevent noisy diffs
 
 ### Active Rule Categories (`linter.rules.recommended: true`)

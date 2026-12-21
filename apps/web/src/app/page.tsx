@@ -1,58 +1,58 @@
-import { CheckCircle2, FileText, Hexagon, Layers, Lock, ShieldCheck } from "lucide-react";
+import { CheckCircle2, FileText, Hexagon, Layers, Lock, ShieldCheck } from 'lucide-react'
 
 const PILLARS = [
   {
     icon: Lock,
-    title: "Multi-Tenant by Default",
+    title: 'Multi-Tenant by Default',
     description:
-      "Better Auth organization plugin with explicit organizationId scoping across every domain table.",
+      'Better Auth organization plugin with explicit organizationId scoping across every domain table.',
   },
   {
     icon: ShieldCheck,
-    title: "FinTech-Grade Core",
+    title: 'FinTech-Grade Core',
     description:
-      "Integer minor-unit money math, basis-point tax calculation, idempotent payments, and append-only ledger & audit log.",
+      'Integer minor-unit money math, basis-point tax calculation, idempotent payments, and append-only ledger & audit log.',
   },
   {
     icon: Layers,
-    title: "AWS-Decoupled Adapters",
+    title: 'AWS-Decoupled Adapters',
     description:
-      "Storage, email, and job queues run behind @hex/core ports locally today and swap cleanly to S3, SES, and SQS later.",
+      'Storage, email, and job queues run behind @hex/core ports locally today and swap cleanly to S3, SES, and SQS later.',
   },
   {
     icon: FileText,
-    title: "AI-First Spec Workflow",
+    title: 'AI-First Spec Workflow',
     description:
-      "AGENTS.md invariants, ADRs, spec templates, strict TypeScript, Biome, Vitest, and CI quality gates.",
+      'AGENTS.md invariants, ADRs, spec templates, strict TypeScript, Biome, Vitest, and CI quality gates.',
   },
-];
+]
 
 const ROADMAP = [
   {
-    phase: "Phase 0",
-    title: "Foundation & Guardrails",
-    detail: "Monorepo, Drizzle schema, Better Auth base, Hono API, adapters, CI.",
-    status: "Ready",
+    phase: 'Phase 0',
+    title: 'Foundation & Guardrails',
+    detail: 'Monorepo, Drizzle schema, Better Auth base, Hono API, adapters, CI.',
+    status: 'Ready',
   },
   {
-    phase: "Phase 1",
-    title: "Core Client Hub MVP",
-    detail: "Workspace onboarding, clients, bookings, proposals, invoices, PDF, Stripe, portal.",
-    status: "Next",
+    phase: 'Phase 1',
+    title: 'Core Client Hub MVP',
+    detail: 'Workspace onboarding, clients, bookings, proposals, invoices, PDF, Stripe, portal.',
+    status: 'Next',
   },
   {
-    phase: "Phase 2",
-    title: "Milestones & Change Orders",
-    detail: "Deliverable sign-offs, scope-creep change orders, automated queue reminders.",
-    status: "Planned",
+    phase: 'Phase 2',
+    title: 'Milestones & Change Orders',
+    detail: 'Deliverable sign-offs, scope-creep change orders, automated queue reminders.',
+    status: 'Planned',
   },
   {
-    phase: "Phase 3",
-    title: "AWS Production Stack",
-    detail: "RDS Postgres, S3, SQS, SES, Secrets Manager via CDK or SST v3.",
-    status: "Planned",
+    phase: 'Phase 3',
+    title: 'AWS Production Stack',
+    detail: 'RDS Postgres, S3, SQS, SES, Secrets Manager via CDK or SST v3.',
+    status: 'Planned',
   },
-];
+]
 
 export default function HomePage() {
   return (
@@ -118,7 +118,7 @@ export default function HomePage() {
             <div
               key={item.phase}
               className={`flex flex-col gap-2 px-6 py-4 sm:flex-row sm:items-center sm:justify-between ${
-                idx > 0 ? "border-t border-slate-100" : ""
+                idx > 0 ? 'border-t border-slate-100' : ''
               }`}
             >
               <div>
@@ -130,11 +130,11 @@ export default function HomePage() {
               </div>
               <span
                 className={`w-fit rounded-full px-2.5 py-1 text-xs font-medium ${
-                  item.status === "Ready"
-                    ? "bg-emerald-50 text-emerald-700"
-                    : item.status === "Next"
-                      ? "bg-slate-900 text-white"
-                      : "bg-slate-100 text-slate-600"
+                  item.status === 'Ready'
+                    ? 'bg-emerald-50 text-emerald-700'
+                    : item.status === 'Next'
+                      ? 'bg-slate-900 text-white'
+                      : 'bg-slate-100 text-slate-600'
                 }`}
               >
                 {item.status}
@@ -144,5 +144,5 @@ export default function HomePage() {
         </div>
       </section>
     </main>
-  );
+  )
 }

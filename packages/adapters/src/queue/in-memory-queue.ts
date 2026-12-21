@@ -1,5 +1,5 @@
-import { randomUUID } from "node:crypto";
-import type { QueueHandler, QueueJob, QueuePort } from "@hex/core/ports";
+import { randomUUID } from 'node:crypto'
+import type { QueueHandler, QueueJob, QueuePort } from '@hex/core/ports'
 
 /**
  * Lightweight local/test queue implementation.
@@ -7,10 +7,10 @@ import type { QueueHandler, QueueJob, QueuePort } from "@hex/core/ports";
  * Phase 3: replace with SqsQueueAdapter backed by Amazon SQS.
  */
 export class InMemoryQueueAdapter implements QueuePort {
-  private readonly handlers = new Map<string, QueueHandler<unknown>>();
+  private readonly handlers = new Map<string, QueueHandler<unknown>>()
 
   registerHandler<TPayload>(name: string, handler: QueueHandler<TPayload>): void {
-    this.handlers.set(name, handler as QueueHandler<unknown>);
+    this.handlers.set(name, handler as QueueHandler<unknown>)
   }
 
   async enqueue<TPayload>(name: string, payload: TPayload): Promise<{ id: string }> {
@@ -19,11 +19,11 @@ export class InMemoryQueueAdapter implements QueuePort {
       name,
       payload,
       enqueuedAt: new Date(),
-    };
-    const handler = this.handlers.get(name);
-    if (handler) {
-      await handler(job);
     }
-    return { id: job.id };
+    const handler = this.handlers.get(name)
+    if (handler) {
+      await handler(job)
+    }
+    return { id: job.id }
   }
 }

@@ -7,175 +7,175 @@ import {
   timestamp,
   uniqueIndex,
   uuid,
-} from "drizzle-orm/pg-core";
-import { organization } from "./auth";
-import { client, project } from "./crm";
+} from 'drizzle-orm/pg-core'
+import { organization } from './auth'
+import { client, project } from './crm'
 
 export const proposal = pgTable(
-  "proposal",
+  'proposal',
   {
-    id: uuid("id").defaultRandom().primaryKey(),
-    organizationId: text("organization_id")
+    id: uuid('id').defaultRandom().primaryKey(),
+    organizationId: text('organization_id')
       .notNull()
-      .references(() => organization.id, { onDelete: "cascade" }),
-    projectId: uuid("project_id")
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id')
       .notNull()
-      .references(() => project.id, { onDelete: "restrict" }),
-    title: text("title").notNull(),
-    summary: text("summary"),
-    status: text("status").notNull().default("draft"),
-    currency: text("currency").notNull().default("USD"),
-    subtotalMinor: integer("subtotal_minor").notNull().default(0),
-    taxRateBps: integer("tax_rate_bps").notNull().default(0),
-    taxMinor: integer("tax_minor").notNull().default(0),
-    totalMinor: integer("total_minor").notNull().default(0),
-    validUntil: timestamp("valid_until"),
-    sentAt: timestamp("sent_at"),
-    acceptedAt: timestamp("accepted_at"),
-    acceptedBy: text("accepted_by"),
-    createdAt: timestamp("created_at").notNull().defaultNow(),
-    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+      .references(() => project.id, { onDelete: 'restrict' }),
+    title: text('title').notNull(),
+    summary: text('summary'),
+    status: text('status').notNull().default('draft'),
+    currency: text('currency').notNull().default('USD'),
+    subtotalMinor: integer('subtotal_minor').notNull().default(0),
+    taxRateBps: integer('tax_rate_bps').notNull().default(0),
+    taxMinor: integer('tax_minor').notNull().default(0),
+    totalMinor: integer('total_minor').notNull().default(0),
+    validUntil: timestamp('valid_until'),
+    sentAt: timestamp('sent_at'),
+    acceptedAt: timestamp('accepted_at'),
+    acceptedBy: text('accepted_by'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
   },
   (table) => [
-    index("proposal_org_idx").on(table.organizationId),
-    index("proposal_project_idx").on(table.projectId),
+    index('proposal_org_idx').on(table.organizationId),
+    index('proposal_project_idx').on(table.projectId),
   ],
-);
+)
 
 export const proposalItem = pgTable(
-  "proposal_item",
+  'proposal_item',
   {
-    id: uuid("id").defaultRandom().primaryKey(),
-    proposalId: uuid("proposal_id")
+    id: uuid('id').defaultRandom().primaryKey(),
+    proposalId: uuid('proposal_id')
       .notNull()
-      .references(() => proposal.id, { onDelete: "cascade" }),
-    description: text("description").notNull(),
-    quantity: integer("quantity").notNull().default(1),
-    unitPriceMinor: integer("unit_price_minor").notNull(),
-    lineTotalMinor: integer("line_total_minor").notNull(),
-    sortOrder: integer("sort_order").notNull().default(0),
+      .references(() => proposal.id, { onDelete: 'cascade' }),
+    description: text('description').notNull(),
+    quantity: integer('quantity').notNull().default(1),
+    unitPriceMinor: integer('unit_price_minor').notNull(),
+    lineTotalMinor: integer('line_total_minor').notNull(),
+    sortOrder: integer('sort_order').notNull().default(0),
   },
-  (table) => [index("proposal_item_proposal_idx").on(table.proposalId)],
-);
+  (table) => [index('proposal_item_proposal_idx').on(table.proposalId)],
+)
 
 export const invoice = pgTable(
-  "invoice",
+  'invoice',
   {
-    id: uuid("id").defaultRandom().primaryKey(),
-    organizationId: text("organization_id")
+    id: uuid('id').defaultRandom().primaryKey(),
+    organizationId: text('organization_id')
       .notNull()
-      .references(() => organization.id, { onDelete: "cascade" }),
-    projectId: uuid("project_id").references(() => project.id, { onDelete: "restrict" }),
-    clientId: uuid("client_id")
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id').references(() => project.id, { onDelete: 'restrict' }),
+    clientId: uuid('client_id')
       .notNull()
-      .references(() => client.id, { onDelete: "restrict" }),
-    invoiceNumber: text("invoice_number").notNull(),
-    status: text("status").notNull().default("draft"),
-    currency: text("currency").notNull().default("USD"),
-    subtotalMinor: integer("subtotal_minor").notNull().default(0),
-    taxRateBps: integer("tax_rate_bps").notNull().default(0),
-    taxMinor: integer("tax_minor").notNull().default(0),
-    totalMinor: integer("total_minor").notNull().default(0),
-    dueDate: timestamp("due_date"),
-    issuedAt: timestamp("issued_at"),
-    paidAt: timestamp("paid_at"),
-    pdfStorageKey: text("pdf_storage_key"),
-    createdAt: timestamp("created_at").notNull().defaultNow(),
-    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+      .references(() => client.id, { onDelete: 'restrict' }),
+    invoiceNumber: text('invoice_number').notNull(),
+    status: text('status').notNull().default('draft'),
+    currency: text('currency').notNull().default('USD'),
+    subtotalMinor: integer('subtotal_minor').notNull().default(0),
+    taxRateBps: integer('tax_rate_bps').notNull().default(0),
+    taxMinor: integer('tax_minor').notNull().default(0),
+    totalMinor: integer('total_minor').notNull().default(0),
+    dueDate: timestamp('due_date'),
+    issuedAt: timestamp('issued_at'),
+    paidAt: timestamp('paid_at'),
+    pdfStorageKey: text('pdf_storage_key'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
   },
   (table) => [
-    uniqueIndex("invoice_org_number_uidx").on(table.organizationId, table.invoiceNumber),
-    index("invoice_org_idx").on(table.organizationId),
-    index("invoice_client_idx").on(table.clientId),
+    uniqueIndex('invoice_org_number_uidx').on(table.organizationId, table.invoiceNumber),
+    index('invoice_org_idx').on(table.organizationId),
+    index('invoice_client_idx').on(table.clientId),
   ],
-);
+)
 
 export const invoiceItem = pgTable(
-  "invoice_item",
+  'invoice_item',
   {
-    id: uuid("id").defaultRandom().primaryKey(),
-    invoiceId: uuid("invoice_id")
+    id: uuid('id').defaultRandom().primaryKey(),
+    invoiceId: uuid('invoice_id')
       .notNull()
-      .references(() => invoice.id, { onDelete: "restrict" }),
-    description: text("description").notNull(),
-    quantity: integer("quantity").notNull().default(1),
-    unitPriceMinor: integer("unit_price_minor").notNull(),
-    lineTotalMinor: integer("line_total_minor").notNull(),
-    sortOrder: integer("sort_order").notNull().default(0),
+      .references(() => invoice.id, { onDelete: 'restrict' }),
+    description: text('description').notNull(),
+    quantity: integer('quantity').notNull().default(1),
+    unitPriceMinor: integer('unit_price_minor').notNull(),
+    lineTotalMinor: integer('line_total_minor').notNull(),
+    sortOrder: integer('sort_order').notNull().default(0),
   },
-  (table) => [index("invoice_item_invoice_idx").on(table.invoiceId)],
-);
+  (table) => [index('invoice_item_invoice_idx').on(table.invoiceId)],
+)
 
 export const payment = pgTable(
-  "payment",
+  'payment',
   {
-    id: uuid("id").defaultRandom().primaryKey(),
-    organizationId: text("organization_id")
+    id: uuid('id').defaultRandom().primaryKey(),
+    organizationId: text('organization_id')
       .notNull()
-      .references(() => organization.id, { onDelete: "cascade" }),
-    invoiceId: uuid("invoice_id")
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    invoiceId: uuid('invoice_id')
       .notNull()
-      .references(() => invoice.id, { onDelete: "restrict" }),
-    idempotencyKey: text("idempotency_key").notNull().unique(),
-    provider: text("provider").notNull().default("stripe"),
-    providerRef: text("provider_ref"),
-    amountMinor: integer("amount_minor").notNull(),
-    currency: text("currency").notNull(),
-    status: text("status").notNull().default("pending"),
-    receivedAt: timestamp("received_at"),
-    createdAt: timestamp("created_at").notNull().defaultNow(),
+      .references(() => invoice.id, { onDelete: 'restrict' }),
+    idempotencyKey: text('idempotency_key').notNull().unique(),
+    provider: text('provider').notNull().default('stripe'),
+    providerRef: text('provider_ref'),
+    amountMinor: integer('amount_minor').notNull(),
+    currency: text('currency').notNull(),
+    status: text('status').notNull().default('pending'),
+    receivedAt: timestamp('received_at'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
   },
   (table) => [
-    index("payment_org_idx").on(table.organizationId),
-    index("payment_invoice_idx").on(table.invoiceId),
+    index('payment_org_idx').on(table.organizationId),
+    index('payment_invoice_idx').on(table.invoiceId),
   ],
-);
+)
 
 /**
  * Append-only financial journal for invoices issued, payments received, refunds, and adjustments.
  */
 export const ledgerEntry = pgTable(
-  "ledger_entry",
+  'ledger_entry',
   {
-    id: uuid("id").defaultRandom().primaryKey(),
-    organizationId: text("organization_id")
+    id: uuid('id').defaultRandom().primaryKey(),
+    organizationId: text('organization_id')
       .notNull()
-      .references(() => organization.id, { onDelete: "restrict" }),
-    accountCode: text("account_code").notNull(), // e.g. accounts_receivable, cash, revenue, tax_payable
-    entryType: text("entry_type").notNull(), // debit | credit
-    amountMinor: integer("amount_minor").notNull(),
-    currency: text("currency").notNull(),
-    referenceType: text("reference_type").notNull(), // invoice | payment | change_order
-    referenceId: text("reference_id").notNull(),
-    description: text("description").notNull(),
-    recordedAt: timestamp("recorded_at").notNull().defaultNow(),
+      .references(() => organization.id, { onDelete: 'restrict' }),
+    accountCode: text('account_code').notNull(), // e.g. accounts_receivable, cash, revenue, tax_payable
+    entryType: text('entry_type').notNull(), // debit | credit
+    amountMinor: integer('amount_minor').notNull(),
+    currency: text('currency').notNull(),
+    referenceType: text('reference_type').notNull(), // invoice | payment | change_order
+    referenceId: text('reference_id').notNull(),
+    description: text('description').notNull(),
+    recordedAt: timestamp('recorded_at').notNull().defaultNow(),
   },
   (table) => [
-    index("ledger_org_recorded_idx").on(table.organizationId, table.recordedAt),
-    index("ledger_ref_idx").on(table.referenceType, table.referenceId),
+    index('ledger_org_recorded_idx').on(table.organizationId, table.recordedAt),
+    index('ledger_ref_idx').on(table.referenceType, table.referenceId),
   ],
-);
+)
 
 /**
  * Append-only audit trail for approvals, sign-offs, and lifecycle state transitions.
  */
 export const auditLog = pgTable(
-  "audit_log",
+  'audit_log',
   {
-    id: uuid("id").defaultRandom().primaryKey(),
-    organizationId: text("organization_id")
+    id: uuid('id').defaultRandom().primaryKey(),
+    organizationId: text('organization_id')
       .notNull()
-      .references(() => organization.id, { onDelete: "restrict" }),
-    actorId: text("actor_id"),
-    actorType: text("actor_type").notNull().default("user"), // user | client | system
-    action: text("action").notNull(),
-    entityType: text("entity_type").notNull(),
-    entityId: text("entity_id").notNull(),
-    metadata: jsonb("metadata").$type<Record<string, unknown>>(),
-    createdAt: timestamp("created_at").notNull().defaultNow(),
+      .references(() => organization.id, { onDelete: 'restrict' }),
+    actorId: text('actor_id'),
+    actorType: text('actor_type').notNull().default('user'), // user | client | system
+    action: text('action').notNull(),
+    entityType: text('entity_type').notNull(),
+    entityId: text('entity_id').notNull(),
+    metadata: jsonb('metadata').$type<Record<string, unknown>>(),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
   },
   (table) => [
-    index("audit_org_created_idx").on(table.organizationId, table.createdAt),
-    index("audit_entity_idx").on(table.entityType, table.entityId),
+    index('audit_org_created_idx').on(table.organizationId, table.createdAt),
+    index('audit_entity_idx').on(table.entityType, table.entityId),
   ],
-);
+)

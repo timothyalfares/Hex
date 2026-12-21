@@ -11,8 +11,8 @@
   },
   "javascript": {
     "formatter": {
-      "quoteStyle": "double",
-      "semicolons": "always"
+      "quoteStyle": "single",
+      "semicolons": "asNeeded"
     }
   },
   "linter": {

@@ -1,7 +1,7 @@
-import type { NextConfig } from "next";
+import type { NextConfig } from 'next'
 
 const nextConfig: NextConfig = {
-  transpilePackages: ["@hex/core", "@hex/db", "@hex/adapters"],
-};
+  transpilePackages: ['@hex/core', '@hex/db', '@hex/adapters'],
+}
 
-export default nextConfig;
+export default nextConfig

@@ -1,29 +1,29 @@
-import type { EmailPort, SendEmailInput, SendEmailResult } from "@hex/core/ports";
-import nodemailer from "nodemailer";
+import type { EmailPort, SendEmailInput, SendEmailResult } from '@hex/core/ports'
+import nodemailer from 'nodemailer'
 
 export interface SmtpEmailConfig {
-  host: string;
-  port: number;
-  secure?: boolean;
-  defaultFrom: string;
+  host: string
+  port: number
+  secure?: boolean
+  defaultFrom: string
   auth?: {
-    user: string;
-    pass: string;
-  };
+    user: string
+    pass: string
+  }
 }
 
 export class SmtpEmailAdapter implements EmailPort {
-  private readonly transporter: nodemailer.Transporter;
-  private readonly defaultFrom: string;
+  private readonly transporter: nodemailer.Transporter
+  private readonly defaultFrom: string
 
   constructor(config: SmtpEmailConfig) {
-    this.defaultFrom = config.defaultFrom;
+    this.defaultFrom = config.defaultFrom
     this.transporter = nodemailer.createTransport({
       host: config.host,
       port: config.port,
       secure: config.secure ?? false,
       auth: config.auth,
-    });
+    })
   }
 
   async sendEmail(input: SendEmailInput): Promise<SendEmailResult> {
@@ -34,7 +34,7 @@ export class SmtpEmailAdapter implements EmailPort {
       html: input.html,
       text: input.text,
       replyTo: input.replyTo,
-    });
-    return { messageId: info.messageId };
+    })
+    return { messageId: info.messageId }
   }
 }
