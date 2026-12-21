@@ -5,10 +5,13 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./color": "./src/color.ts",
     "./money": "./src/money.ts",
     "./states": "./src/states.ts",
     "./ports": "./src/ports.ts",
-    "./schemas": "./src/schemas.ts"
+    "./schemas": "./src/schemas.ts",
+    "./projects": "./src/projects.ts",
+    "./validation": "./src/validation.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

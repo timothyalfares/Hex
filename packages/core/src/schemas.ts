@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { type CurrencyCode, CurrencyCodeSchema } from './money'
+import { optionalNullableText, queryInt } from './validation'
 
 export const WORKSPACE_ROLES = ['owner', 'admin', 'member'] as const
 export type WorkspaceRole = (typeof WORKSPACE_ROLES)[number]
@@ -86,16 +87,6 @@ export const NormalizedEmailSchema = z
   .max(255, 'Email is too long')
   .email('Invalid email address')
 
-function optionalNullableText(maxLength: number, label: string) {
-  return z
-    .string()
-    .trim()
-    .max(maxLength, `${label} must be at most ${maxLength} characters`)
-    .transform((value) => (value.length === 0 ? null : value))
-    .nullable()
-    .optional()
-}
-
 export const CreateClientSchema = z
   .object({
     name: z.string().trim().min(1, 'Name is required').max(120, 'Name is too long'),
@@ -122,19 +113,6 @@ export const UpdateClientSchema = z
   })
 
 export type UpdateClientInput = z.infer<typeof UpdateClientSchema>
-
-function queryInt(defaultValue: number, min: number, max: number) {
-  return z.preprocess((value) => {
-    if (value === undefined) return defaultValue
-    if (typeof value === 'string') {
-      const trimmed = value.trim()
-      if (trimmed.length === 0) return Number.NaN
-      if (!/^\d+$/.test(trimmed)) return Number.NaN
-      return Number(trimmed)
-    }
-    return value
-  }, z.number().int().min(min).max(max))
-}
 
 export const ClientQuerySchema = z.object({
   q: z
@@ -206,6 +184,10 @@ export type ApiErrorCode =
   | 'NOT_FOUND'
   | 'DUPLICATE_EMAIL'
   | 'CLIENT_HAS_LINKED_RECORDS'
+  | 'INVALID_STATE_TRANSITION'
+  | 'MILESTONE_LOCKED'
+  | 'PROJECT_ARCHIVED'
+  | 'PROJECT_COMPLETED'
   | 'INTERNAL_ERROR'
 
 export interface ApiErrorBody {
