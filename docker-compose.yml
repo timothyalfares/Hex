@@ -1,0 +1,29 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: hex-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: hex
+      POSTGRES_PASSWORD: hex
+      POSTGRES_DB: hex
+    ports:
+      - "5432:5432"
+    volumes:
+      - hex_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hex -d hex"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: hex-mailpit
+    restart: unless-stopped
+    ports:
+      - "1025:1025" # SMTP
+      - "8025:8025" # Web UI
+
+volumes:
+  hex_pgdata:
