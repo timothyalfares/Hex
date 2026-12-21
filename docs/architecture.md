@@ -15,6 +15,8 @@ Hex/
 │   ├── core/              # Pure domain types, minor-unit money math, state machines, Zod schemas, Ports
 │   ├── db/                # Drizzle ORM schema, migrations, lazy DB factory
 │   └── adapters/          # Concrete implementations of core Ports (local now, AWS later)
+├── .agents/
+│   └── skills/            # On-demand AI runbooks (vertical-slice, db-migration, security-audit, finops-review, new-adapter)
 ├── docs/
 │   ├── architecture.md    # Living system architecture
 │   ├── tech-stack.md      # Technology choices, comparisons & trade-offs
