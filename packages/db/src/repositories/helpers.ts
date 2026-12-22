@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import type { Database } from '../client'
 import { RepoError } from '../errors'
 import { auditLog, project } from '../schema'
@@ -73,7 +73,7 @@ export async function lockActivePortalProject(tx: DbTransaction, portalToken: st
       status: project.status,
     })
     .from(project)
-    .where(and(eq(project.portalToken, portalToken)))
+    .where(eq(project.portalToken, portalToken))
     .for('share')
     .limit(1)
 

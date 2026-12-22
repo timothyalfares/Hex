@@ -7,17 +7,19 @@ import {
   type UpdateWorkspaceSettingsInput,
   WORKSPACE_SETTINGS_DEFAULTS,
 } from '@hex/core/schemas'
+import { InvalidStateTransitionError } from '@hex/core/states'
 import {
   ClientHasLinkedRecordsError,
   type ClientRecord,
   type ClientRepository,
   DuplicateClientEmailError,
   type MembershipWithOrg,
+  RepoError,
   type WorkspaceRepository,
   type WorkspaceSettingsRecord,
   getPostgresErrorCode,
 } from '@hex/db'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApiApp } from '../app'
 import type { TenantContext, TenantResolution } from '../session'
 
@@ -498,5 +500,70 @@ describe('Hono /api/v1 workspace & client routes', () => {
     })
     expect(secondDelete.status).toBe(404)
     expect(store.audits.filter((a) => a.action === 'client.deleted')).toHaveLength(1)
+  })
+
+  it('blocks Sec-Fetch-Site: cross-site CSRF mutations', async () => {
+    const app = buildApp()
+    const res = await app.request('/api/v1/clients', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        origin: 'http://localhost:3000',
+        'sec-fetch-site': 'cross-site',
+      },
+      body: JSON.stringify({ name: 'Alice', email: 'alice@example.com' }),
+    })
+    expect(res.status).toBe(403)
+    expect((await res.json()).error.code).toBe('CSRF_FORBIDDEN')
+    expect(store.audits).toHaveLength(0)
+  })
+
+  it('returns 400 VALIDATION_ERROR for malformed UUID route params', async () => {
+    const app = buildApp()
+    const res = await app.request('/api/v1/clients/not-a-uuid')
+    expect(res.status).toBe(400)
+    expect((await res.json()).error.code).toBe('VALIDATION_ERROR')
+  })
+
+  it('maps InvalidStateTransitionError, RepoError, and redacted unexpected errors in app.onError', async () => {
+    const app = buildApp()
+    const clientId = randomUUID()
+
+    vi.spyOn(store, 'findById').mockRejectedValueOnce(
+      new InvalidStateTransitionError('milestone', 'signed_off', 'signed_off'),
+    )
+    const transitionRes = await app.request(`/api/v1/clients/${clientId}`)
+    expect(transitionRes.status).toBe(409)
+    expect((await transitionRes.json()).error.code).toBe('INVALID_STATE_TRANSITION')
+
+    vi.spyOn(store, 'findById').mockRejectedValueOnce(
+      new RepoError(409, 'MILESTONE_LOCKED', 'Milestone terms are locked.'),
+    )
+    const repoRes = await app.request(`/api/v1/clients/${clientId}`)
+    expect(repoRes.status).toBe(409)
+    expect((await repoRes.json()).error).toEqual({
+      code: 'MILESTONE_LOCKED',
+      message: 'Milestone terms are locked.',
+    })
+
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      vi.spyOn(store, 'findById').mockRejectedValueOnce(
+        Object.assign(new Error('insert failed'), {
+          params: ['secret@example.com'],
+          cause: { code: '22003' },
+        }),
+      )
+      const internalRes = await app.request(`/api/v1/clients/${clientId}`)
+      expect(internalRes.status).toBe(500)
+      const body = await internalRes.json()
+      expect(body.error).toEqual({
+        code: 'INTERNAL_ERROR',
+        message: 'An unexpected error occurred.',
+      })
+      expect(JSON.stringify(errSpy.mock.calls)).not.toContain('secret@example.com')
+    } finally {
+      errSpy.mockRestore()
+    }
   })
 })

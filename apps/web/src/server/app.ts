@@ -86,7 +86,7 @@ export function createApiApp(overrides?: Partial<ApiAppDeps>) {
       }).catch(() => {
         csrfBlocked = true
       })
-      if (csrfBlocked || c.res.status === 403) {
+      if (csrfBlocked) {
         return errorResponse(
           c,
           403,
@@ -94,9 +94,13 @@ export function createApiApp(overrides?: Partial<ApiAppDeps>) {
           'Cross-origin state-changing requests are not allowed.',
         )
       }
-      // Double-check Origin header explicitly if present (defensive for test/proxy setups).
+      // Double-check Origin and Sec-Fetch-Site headers explicitly (defensive for test/proxy setups).
       const originHeader = c.req.header('origin')
-      if (originHeader && !deps.trustedOrigins.includes(originHeader)) {
+      const secFetchSite = c.req.header('sec-fetch-site')
+      if (
+        secFetchSite === 'cross-site' ||
+        (originHeader && !deps.trustedOrigins.includes(originHeader))
+      ) {
         return errorResponse(
           c,
           403,

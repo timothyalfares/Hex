@@ -1,10 +1,15 @@
 import {
+  PORTAL_TOKEN_REGEX,
   type PublicRequestChangesInput,
   type PublicSignOffInput,
   computeMilestoneSummary,
 } from '@hex/core/projects'
 import { WORKSPACE_SETTINGS_DEFAULTS } from '@hex/core/schemas'
-import { InvalidStateTransitionError, type ProjectStatus } from '@hex/core/states'
+import {
+  InvalidStateTransitionError,
+  type ProjectStatus,
+  transitionMilestone,
+} from '@hex/core/states'
 import { and, asc, eq } from 'drizzle-orm'
 import type { Database } from '../client'
 import { RepoError } from '../errors'
@@ -42,59 +47,59 @@ export class DrizzlePortalRepository implements PortalRepository {
   constructor(private readonly db: Database) {}
 
   async getByToken(portalToken: string): Promise<PublicPortalView | null> {
-    return this.db.transaction(async (tx) => {
-      const [found] = await tx
-        .select({
-          projectId: project.id,
-          organizationId: project.organizationId,
-          projectTitle: project.title,
-          projectDescription: project.description,
-          projectStatus: project.status,
-          projectCurrency: project.currency,
-          orgName: organization.name,
-          brandColor: workspaceSettings.brandColor,
-          clientName: client.name,
-          clientCompany: client.company,
-        })
-        .from(project)
-        .innerJoin(organization, eq(project.organizationId, organization.id))
-        .innerJoin(
-          client,
-          and(eq(project.clientId, client.id), eq(client.organizationId, project.organizationId)),
-        )
-        .leftJoin(workspaceSettings, eq(workspaceSettings.organizationId, project.organizationId))
-        .where(eq(project.portalToken, portalToken))
-        .limit(1)
+    if (!PORTAL_TOKEN_REGEX.test(portalToken)) return null
 
-      if (!found || found.projectStatus === 'archived') return null
+    const [found] = await this.db
+      .select({
+        projectId: project.id,
+        organizationId: project.organizationId,
+        projectTitle: project.title,
+        projectDescription: project.description,
+        projectStatus: project.status,
+        projectCurrency: project.currency,
+        orgName: organization.name,
+        brandColor: workspaceSettings.brandColor,
+        clientName: client.name,
+        clientCompany: client.company,
+      })
+      .from(project)
+      .innerJoin(organization, eq(project.organizationId, organization.id))
+      .innerJoin(
+        client,
+        and(eq(project.clientId, client.id), eq(client.organizationId, project.organizationId)),
+      )
+      .leftJoin(workspaceSettings, eq(workspaceSettings.organizationId, project.organizationId))
+      .where(eq(project.portalToken, portalToken))
+      .limit(1)
 
-      const milestones = await tx
-        .select()
-        .from(milestone)
-        .where(
-          and(
-            eq(milestone.projectId, found.projectId),
-            eq(milestone.organizationId, found.organizationId),
-          ),
-        )
-        .orderBy(asc(milestone.sortOrder), asc(milestone.createdAt), asc(milestone.id))
+    if (!found || found.projectStatus === 'archived') return null
 
-      return {
-        workspace: {
-          name: found.orgName,
-          brandColor: found.brandColor ?? WORKSPACE_SETTINGS_DEFAULTS.brandColor,
-        },
-        project: {
-          title: found.projectTitle,
-          description: found.projectDescription,
-          status: found.projectStatus as Exclude<ProjectStatus, 'archived'>,
-          currency: found.projectCurrency,
-        },
-        client: { name: found.clientName, company: found.clientCompany },
-        milestones: milestones.map(toPublicMilestoneDto),
-        summary: computeMilestoneSummary(milestones, found.projectCurrency),
-      }
-    })
+    const milestones = await this.db
+      .select()
+      .from(milestone)
+      .where(
+        and(
+          eq(milestone.projectId, found.projectId),
+          eq(milestone.organizationId, found.organizationId),
+        ),
+      )
+      .orderBy(asc(milestone.sortOrder), asc(milestone.createdAt), asc(milestone.id))
+
+    return {
+      workspace: {
+        name: found.orgName,
+        brandColor: found.brandColor ?? WORKSPACE_SETTINGS_DEFAULTS.brandColor,
+      },
+      project: {
+        title: found.projectTitle,
+        description: found.projectDescription,
+        status: found.projectStatus as Exclude<ProjectStatus, 'archived'>,
+        currency: found.projectCurrency,
+      },
+      client: { name: found.clientName, company: found.clientCompany },
+      milestones: milestones.map(toPublicMilestoneDto),
+      summary: computeMilestoneSummary(milestones, found.projectCurrency),
+    }
   }
 
   async signOffMilestone(
@@ -114,13 +119,16 @@ export class DrizzlePortalRepository implements PortalRepository {
         .select({ status: milestone.status })
         .from(milestone)
         .where(scope)
+        .for('update')
         .limit(1)
       if (!existing) throw new RepoError(404, 'NOT_FOUND', 'Milestone not found for this project.')
+
+      const nextStatus = transitionMilestone(existing.status, 'signed_off')
 
       const [updated] = await tx
         .update(milestone)
         .set({
-          status: 'signed_off',
+          status: nextStatus,
           signedOffAt: new Date(),
           signedOffBy: input.signerName,
           revisionNote: null,
@@ -129,8 +137,9 @@ export class DrizzlePortalRepository implements PortalRepository {
         .where(and(scope, eq(milestone.status, 'ready_for_review')))
         .returning()
 
-      if (!updated)
+      if (!updated) {
         throw new InvalidStateTransitionError('milestone', existing.status, 'signed_off')
+      }
 
       await writeAuditLog(tx, {
         organizationId: proj.organizationId,
@@ -169,13 +178,19 @@ export class DrizzlePortalRepository implements PortalRepository {
         .select({ status: milestone.status })
         .from(milestone)
         .where(scope)
+        .for('update')
         .limit(1)
       if (!existing) throw new RepoError(404, 'NOT_FOUND', 'Milestone not found for this project.')
+
+      if (existing.status !== 'ready_for_review') {
+        throw new InvalidStateTransitionError('milestone', existing.status, 'in_progress')
+      }
+      const nextStatus = transitionMilestone(existing.status, 'in_progress')
 
       const [updated] = await tx
         .update(milestone)
         .set({
-          status: 'in_progress',
+          status: nextStatus,
           revisionNote: input.note,
           revisionRequestedAt: new Date(),
         })

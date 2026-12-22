@@ -1,6 +1,14 @@
 import { PORTAL_TOKEN_REGEX } from '@hex/core/projects'
 import { describe, expect, it } from 'vitest'
-import { formatSafeDbError, getPostgresErrorCode, getPostgresErrorConstraint } from '../errors'
+import {
+  ClientHasLinkedRecordsError,
+  DuplicateClientEmailError,
+  RepoError,
+  formatSafeDbError,
+  getPostgresErrorCode,
+  getPostgresErrorConstraint,
+} from '../errors'
+import { assertProjectWritable, buildPatch } from '../repositories/helpers'
 import { toPublicMilestoneDto } from '../repositories/portal-repository'
 import { generatePortalToken } from '../repositories/project-repository'
 
@@ -27,7 +35,18 @@ describe('database error helpers', () => {
     expect(getPostgresErrorCode(null)).toBeNull()
   })
 
-  it('unwraps Postgres constraint names from DrizzleQueryError-shaped cause objects', () => {
+  it('unwraps Postgres constraint names from postgres.js constraint_name and fallback constraint', () => {
+    // postgres.js uses constraint_name on the wire error wrapped in DrizzleQueryError.cause
+    expect(
+      getPostgresErrorConstraint({
+        name: 'DrizzleQueryError',
+        cause: { code: '23503', constraint_name: 'project_client_id_client_id_fk' },
+      }),
+    ).toBe('project_client_id_client_id_fk')
+    expect(getPostgresErrorConstraint({ constraint_name: 'client_org_email_uidx' })).toBe(
+      'client_org_email_uidx',
+    )
+    // Fallback for node-postgres / pg error shape
     expect(
       getPostgresErrorConstraint({
         name: 'DrizzleQueryError',
@@ -38,6 +57,19 @@ describe('database error helpers', () => {
       'client_org_email_uidx',
     )
     expect(getPostgresErrorConstraint(new Error('plain error'))).toBeNull()
+  })
+
+  it('constructs RepoError and subclasses with expected status and error code', () => {
+    const generic = new RepoError(404, 'NOT_FOUND', 'Missing record.')
+    expect(generic).toMatchObject({ status: 404, code: 'NOT_FOUND', name: 'RepoError' })
+
+    const dup = new DuplicateClientEmailError()
+    expect(dup).toBeInstanceOf(RepoError)
+    expect(dup).toMatchObject({ status: 409, code: 'DUPLICATE_EMAIL' })
+
+    const linked = new ClientHasLinkedRecordsError()
+    expect(linked).toBeInstanceOf(RepoError)
+    expect(linked).toMatchObject({ status: 409, code: 'CLIENT_HAS_LINKED_RECORDS' })
   })
 
   it('strips query params PII in formatSafeDbError', () => {
@@ -85,5 +117,58 @@ describe('database error helpers', () => {
     expect(Object.keys(dto)).not.toContain('updatedAt')
     expect(dto.title).toBe('Discovery')
     expect(dto.amountMinor).toBe(150_000)
+  })
+})
+
+describe('repository helpers', () => {
+  it('buildPatch detects changes, compares Dates by timestamp, allows null clears, and skips no-ops', () => {
+    const sameDate = new Date('2026-06-01T00:00:00Z')
+    const existing = {
+      title: 'Discovery',
+      description: 'Initial' as string | null,
+      dueDate: sameDate as Date | null,
+      amountMinor: 100_000,
+    }
+
+    const noop = buildPatch(
+      existing,
+      { title: 'Discovery', dueDate: new Date('2026-06-01T00:00:00Z') },
+      ['title', 'description', 'dueDate', 'amountMinor'],
+    )
+    expect(noop).toEqual({ patch: {}, changedFields: [] })
+
+    const changed = buildPatch(
+      existing,
+      { title: 'Delivery', description: null, dueDate: new Date('2026-07-01T00:00:00Z') },
+      ['title', 'description', 'dueDate', 'amountMinor'],
+    )
+    expect(changed.changedFields).toEqual(['title', 'description', 'dueDate'])
+    expect(changed.patch).toEqual({
+      title: 'Delivery',
+      description: null,
+      dueDate: new Date('2026-07-01T00:00:00Z'),
+    })
+  })
+
+  it('assertProjectWritable rejects archived and completed projects and allows active ones', () => {
+    expect(() => assertProjectWritable('active')).not.toThrow()
+    expect(() => assertProjectWritable('inquiry')).not.toThrow()
+    expect(() => assertProjectWritable('proposal')).not.toThrow()
+
+    try {
+      assertProjectWritable('archived')
+      expect.unreachable('Expected PROJECT_ARCHIVED')
+    } catch (err) {
+      expect(err).toBeInstanceOf(RepoError)
+      expect(err).toMatchObject({ status: 409, code: 'PROJECT_ARCHIVED' })
+    }
+
+    try {
+      assertProjectWritable('completed')
+      expect.unreachable('Expected PROJECT_COMPLETED')
+    } catch (err) {
+      expect(err).toBeInstanceOf(RepoError)
+      expect(err).toMatchObject({ status: 409, code: 'PROJECT_COMPLETED' })
+    }
   })
 })

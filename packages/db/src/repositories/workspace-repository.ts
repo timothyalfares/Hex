@@ -120,6 +120,7 @@ export class DrizzleWorkspaceRepository implements WorkspaceRepository {
         .select()
         .from(workspaceSettings)
         .where(eq(workspaceSettings.organizationId, organizationId))
+        .for('update')
         .limit(1)
 
       const existing = existingRows[0] ?? null

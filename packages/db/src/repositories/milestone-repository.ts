@@ -4,6 +4,7 @@ import type {
   UpdateMilestoneInput,
 } from '@hex/core/projects'
 import { transitionMilestone } from '@hex/core/states'
+import { INT4_MAX } from '@hex/core/validation'
 import { and, eq, sql } from 'drizzle-orm'
 import type { Database } from '../client'
 import { RepoError, getPostgresErrorCode } from '../errors'
@@ -34,12 +35,14 @@ export class DrizzleMilestoneRepository implements MilestoneRepository {
       let sortOrder = input.sortOrder
       if (sortOrder === undefined) {
         const [maxRow] = await tx
-          .select({ nextOrder: sql<number>`COALESCE(MAX(${milestone.sortOrder}) + 1, 0)` })
+          .select({
+            nextOrder: sql<string>`COALESCE(MAX(${milestone.sortOrder})::bigint + 1, 0)`,
+          })
           .from(milestone)
           .where(
             and(eq(milestone.projectId, projectId), eq(milestone.organizationId, organizationId)),
           )
-        sortOrder = Number(maxRow?.nextOrder ?? 0)
+        sortOrder = Math.min(Number(maxRow?.nextOrder ?? 0), INT4_MAX)
       }
 
       const [created] = await tx

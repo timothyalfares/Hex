@@ -53,24 +53,28 @@ export function getPostgresErrorCode(error: unknown): string | null {
   return null
 }
 
+function readConstraintField(obj: unknown): string | null {
+  if (!obj || typeof obj !== 'object') return null
+  const rec = obj as { constraint_name?: unknown; constraint?: unknown }
+  if (typeof rec.constraint_name === 'string' && rec.constraint_name.length > 0) {
+    return rec.constraint_name
+  }
+  if (typeof rec.constraint === 'string' && rec.constraint.length > 0) {
+    return rec.constraint
+  }
+  return null
+}
+
 /**
- * Unwraps the PostgreSQL constraint name from Drizzle's `DrizzleQueryError`
- * (`error.cause.constraint`) or directly from a `postgres.js` error (`error.constraint`).
+ * Unwraps the PostgreSQL constraint name from Drizzle's `DrizzleQueryError` (`error.cause`)
+ * or directly from a driver error. Checks `constraint_name` (`postgres.js`) first and falls
+ * back to `constraint` (`node-postgres`).
  */
 export function getPostgresErrorConstraint(error: unknown): string | null {
   if (!error || typeof error !== 'object') return null
 
-  const candidate = error as { constraint?: unknown; cause?: unknown }
-  if (candidate.cause && typeof candidate.cause === 'object') {
-    const causeConstraint = (candidate.cause as { constraint?: unknown }).constraint
-    if (typeof causeConstraint === 'string' && causeConstraint.length > 0) {
-      return causeConstraint
-    }
-  }
-  if (typeof candidate.constraint === 'string' && candidate.constraint.length > 0) {
-    return candidate.constraint
-  }
-  return null
+  const candidate = error as { cause?: unknown }
+  return readConstraintField(candidate.cause) ?? readConstraintField(candidate)
 }
 
 /**
