@@ -22,6 +22,14 @@
     }
   },
   "files": {
-    "ignore": ["node_modules", ".next", ".turbo", "dist", "packages/db/drizzle", ".hex-storage"]
+    "ignore": [
+      "node_modules",
+      ".next",
+      ".turbo",
+      "dist",
+      "coverage",
+      "packages/db/drizzle",
+      ".hex-storage"
+    ]
   }
 }

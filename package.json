@@ -12,6 +12,7 @@
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
     "test": "turbo test",
+    "test:coverage": "pnpm -r exec vitest run --coverage --passWithNoTests",
     "verify": "pnpm typecheck && pnpm lint && pnpm test && pnpm build",
     "db:generate": "pnpm --filter @hex/db db:generate",
     "db:migrate": "pnpm --filter @hex/db db:migrate",
@@ -22,6 +23,7 @@
   "devDependencies": {
     "@biomejs/biome": "1.9.4",
     "@types/node": "^22.15.0",
+    "@vitest/coverage-v8": "3.2.7",
     "tsx": "^4.19.0",
     "turbo": "^2.5.0",
     "typescript": "^5.8.0",
