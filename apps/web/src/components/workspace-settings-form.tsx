@@ -31,7 +31,12 @@ export function WorkspaceSettingsForm({ initialSettings, canEdit }: WorkspaceSet
     setSavedNotice(null)
 
     const numericPercent = Number(taxRatePercent)
-    if (!Number.isFinite(numericPercent) || numericPercent < 0 || numericPercent > 100) {
+    if (
+      taxRatePercent.trim() === '' ||
+      !Number.isFinite(numericPercent) ||
+      numericPercent < 0 ||
+      numericPercent > 100
+    ) {
       setError('Tax rate must be between 0% and 100%.')
       setSaving(false)
       return
@@ -72,115 +77,152 @@ export function WorkspaceSettingsForm({ initialSettings, canEdit }: WorkspaceSet
     }
   }
 
+  const trimmedBrandColor = brandColor.trim()
+
   return (
     <form
       onSubmit={handleSubmit}
-      className="max-w-xl space-y-5 rounded-2xl border border-slate-200 bg-white p-6"
+      className="max-w-2xl space-y-6 rounded-xl border border-surface-highest bg-surface-lowest p-6 sm:p-7"
     >
       {!canEdit ? (
-        <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+        <p className="rounded-lg bg-surface-low px-3.5 py-2.5 text-xs font-medium text-on-surface-variant">
           Read-only view. Only workspace owners or admins can update these settings.
         </p>
       ) : null}
 
-      <div>
-        <label htmlFor="default-currency" className="mb-1 block text-xs font-medium text-slate-700">
-          Default currency
-        </label>
-        <select
-          id="default-currency"
-          disabled={!canEdit}
-          value={defaultCurrency}
-          onChange={(e) => setDefaultCurrency(e.target.value as CurrencyCode)}
-          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none disabled:bg-slate-50"
-        >
-          {CurrencyCodeSchema.options.map((code) => (
-            <option key={code} value={code}>
-              {code}
-            </option>
-          ))}
-        </select>
-      </div>
+      <section className="space-y-4">
+        <h2 className="font-headline text-[16px] font-bold text-on-surface">Billing defaults</h2>
 
-      <div>
-        <label htmlFor="brand-color" className="mb-1 block text-xs font-medium text-slate-700">
-          Brand color (hex)
-        </label>
-        <div className="flex items-center gap-3">
-          <input
-            id="brand-color"
-            type="text"
+        <div>
+          <label
+            htmlFor="default-currency"
+            className="mb-1 block text-xs font-semibold text-on-surface-variant"
+          >
+            Default currency
+          </label>
+          <select
+            id="default-currency"
             disabled={!canEdit}
-            value={brandColor}
-            onChange={(e) => setBrandColor(e.target.value)}
-            placeholder="#0f172a"
-            className="flex-1 rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm text-slate-900 focus:border-slate-900 focus:outline-none disabled:bg-slate-50"
-          />
-          <span
-            className="h-9 w-9 rounded-lg border border-slate-200"
-            style={{
-              backgroundColor: /^#[0-9a-fA-F]{6}$/.test(brandColor) ? brandColor : '#0f172a',
-            }}
-          />
+            value={defaultCurrency}
+            onChange={(e) => setDefaultCurrency(e.target.value as CurrencyCode)}
+            className="w-full rounded-lg border border-surface-highest bg-surface-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none disabled:bg-surface-low disabled:text-on-surface-variant"
+          >
+            {CurrencyCodeSchema.options.map((code) => (
+              <option key={code} value={code}>
+                {code}
+              </option>
+            ))}
+          </select>
         </div>
-      </div>
 
-      <div>
-        <label htmlFor="invoice-prefix" className="mb-1 block text-xs font-medium text-slate-700">
-          Invoice number prefix
-        </label>
-        <input
-          id="invoice-prefix"
-          type="text"
-          disabled={!canEdit}
-          value={invoicePrefix}
-          onChange={(e) => setInvoicePrefix(e.target.value.toUpperCase())}
-          placeholder="INV"
-          className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm text-slate-900 focus:border-slate-900 focus:outline-none disabled:bg-slate-50"
-        />
-        <p className="mt-1 text-xs text-slate-500">1–12 uppercase letters, numbers, or hyphens.</p>
-      </div>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
+            <label
+              htmlFor="invoice-prefix"
+              className="mb-1 block text-xs font-semibold text-on-surface-variant"
+            >
+              Invoice number prefix
+            </label>
+            <input
+              id="invoice-prefix"
+              type="text"
+              disabled={!canEdit}
+              value={invoicePrefix}
+              onChange={(e) => setInvoicePrefix(e.target.value.toUpperCase())}
+              placeholder="INV"
+              className="w-full rounded-lg border border-surface-highest bg-surface-lowest px-3 py-2 font-mono text-sm text-on-surface focus:border-primary focus:outline-none disabled:bg-surface-low disabled:text-on-surface-variant"
+            />
+            <p className="mt-1 text-xs text-on-surface-variant">
+              1–12 uppercase letters, numbers, or hyphens.
+            </p>
+          </div>
 
-      <div>
-        <label htmlFor="tax-rate" className="mb-1 block text-xs font-medium text-slate-700">
-          Default tax rate (%)
-        </label>
-        <input
-          id="tax-rate"
-          type="number"
-          step="0.01"
-          min="0"
-          max="100"
-          disabled={!canEdit}
-          value={taxRatePercent}
-          onChange={(e) => setTaxRatePercent(e.target.value)}
-          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none disabled:bg-slate-50"
-        />
-        <p className="mt-1 text-xs text-slate-500">
-          Stored server-side in integer basis points (e.g. 10.00% = 1000 bps).
-        </p>
-      </div>
+          <div>
+            <label
+              htmlFor="tax-rate"
+              className="mb-1 block text-xs font-semibold text-on-surface-variant"
+            >
+              Default tax rate (%)
+            </label>
+            <input
+              id="tax-rate"
+              type="number"
+              required
+              step="0.01"
+              min="0"
+              max="100"
+              disabled={!canEdit}
+              value={taxRatePercent}
+              onChange={(e) => setTaxRatePercent(e.target.value)}
+              className="w-full rounded-lg border border-surface-highest bg-surface-lowest px-3 py-2 text-sm tabular-nums text-on-surface focus:border-primary focus:outline-none disabled:bg-surface-low disabled:text-on-surface-variant"
+            />
+            <p className="mt-1 text-xs text-on-surface-variant">
+              Stored server-side in integer basis points (e.g. 10.00% = 1000 bps).
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section className="space-y-4 border-t border-surface-highest pt-5">
+        <h2 className="font-headline text-[16px] font-bold text-on-surface">
+          Client portal branding
+        </h2>
+
+        <div>
+          <label
+            htmlFor="brand-color"
+            className="mb-1 block text-xs font-semibold text-on-surface-variant"
+          >
+            Brand color (hex)
+          </label>
+          <div className="flex items-center gap-3">
+            <input
+              id="brand-color"
+              type="text"
+              disabled={!canEdit}
+              value={brandColor}
+              onChange={(e) => setBrandColor(e.target.value)}
+              placeholder="#003441"
+              className="flex-1 rounded-lg border border-surface-highest bg-surface-lowest px-3 py-2 font-mono text-sm text-on-surface focus:border-primary focus:outline-none disabled:bg-surface-low disabled:text-on-surface-variant"
+            />
+            <span
+              aria-hidden="true"
+              className="h-10 w-10 shrink-0 rounded-lg border border-surface-highest"
+              style={{
+                backgroundColor: /^#[0-9a-fA-F]{6}$/.test(trimmedBrandColor)
+                  ? trimmedBrandColor
+                  : '#003441',
+              }}
+            />
+          </div>
+        </div>
+      </section>
 
       {error ? (
-        <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+        <p
+          role="alert"
+          className="rounded-lg border border-danger/20 bg-danger-container px-3.5 py-2.5 text-xs text-on-danger-container"
+        >
           {error}
         </p>
       ) : null}
 
       {savedNotice ? (
-        <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-700">
+        <output className="block rounded-lg border border-success/20 bg-success-container px-3.5 py-2.5 text-xs text-on-success-container">
           {savedNotice}
-        </p>
+        </output>
       ) : null}
 
       {canEdit ? (
-        <button
-          type="submit"
-          disabled={saving}
-          className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
-        >
-          {saving ? 'Saving...' : 'Save settings'}
-        </button>
+        <div className="pt-1">
+          <button
+            type="submit"
+            disabled={saving}
+            className="rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-on-primary transition-colors duration-150 hover:bg-primary-container focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50"
+          >
+            {saving ? 'Saving...' : 'Save settings'}
+          </button>
+        </div>
       ) : null}
     </form>
   )

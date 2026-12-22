@@ -22,12 +22,15 @@ export default async function SettingsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Workspace settings</h1>
-        <p className="text-sm text-slate-500">
-          Configure defaults for {tenant.organization.name} ({tenant.organization.slug})
+      <header className="space-y-1">
+        <h1 className="font-headline text-[28px] font-bold leading-[1.2] tracking-[-0.5px] text-on-surface sm:text-[36px]">
+          Workspace settings
+        </h1>
+        <p className="text-[15px] text-on-surface-variant">
+          Configure defaults for {tenant.organization.name}{' '}
+          <span className="font-mono text-xs text-on-surface">({tenant.organization.slug})</span>
         </p>
-      </div>
+      </header>
 
       <WorkspaceSettingsForm
         initialSettings={initialSettings}

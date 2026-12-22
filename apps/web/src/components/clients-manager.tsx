@@ -1,6 +1,6 @@
 'use client'
 
-import { Pencil, Plus, Search, Trash2, X } from 'lucide-react'
+import { Pencil, Plus, Search, Trash2, Users, X } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
 
 export interface SerializedClient {
@@ -20,6 +20,18 @@ interface ClientsManagerProps {
   canDelete: boolean
 }
 
+function getInitials(name: string): string {
+  return (
+    name
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase() ?? '')
+      .join('') || '?'
+  )
+}
+
 export function ClientsManager({ initialClients, initialTotal, canDelete }: ClientsManagerProps) {
   const [clients, setClients] = useState<SerializedClient[]>(initialClients)
   const [total, setTotal] = useState<number>(initialTotal)
@@ -37,6 +49,8 @@ export function ClientsManager({ initialClients, initialTotal, canDelete }: Clie
   const [saving, setSaving] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
 
+  const hasSearch = query.trim().length > 0
+
   async function refreshClients(searchText = query) {
     setLoading(true)
     setError(null)
@@ -45,7 +59,8 @@ export function ClientsManager({ initialClients, initialTotal, canDelete }: Clie
       if (searchText.trim().length > 0) {
         params.set('q', searchText.trim())
       }
-      const res = await fetch(`/api/v1/clients?${params.toString()}`)
+      const qs = params.toString()
+      const res = await fetch(qs ? `/api/v1/clients?${qs}` : '/api/v1/clients')
       const body = (await res.json()) as {
         clients?: SerializedClient[]
         total?: number
@@ -62,6 +77,11 @@ export function ClientsManager({ initialClients, initialTotal, canDelete }: Clie
     } finally {
       setLoading(false)
     }
+  }
+
+  function handleClearSearch() {
+    setQuery('')
+    void refreshClients('')
   }
 
   function openCreateModal() {
@@ -147,10 +167,12 @@ export function ClientsManager({ initialClients, initialTotal, canDelete }: Clie
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Clients</h1>
-          <p className="text-sm text-slate-500">
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="space-y-1">
+          <h1 className="font-headline text-[28px] font-bold leading-[1.2] tracking-[-0.5px] text-on-surface sm:text-[36px]">
+            Clients
+          </h1>
+          <p className="text-[15px] tabular-nums text-on-surface-variant">
             {total} {total === 1 ? 'client' : 'clients'} in this workspace
           </p>
         </div>
@@ -158,92 +180,159 @@ export function ClientsManager({ initialClients, initialTotal, canDelete }: Clie
         <button
           type="button"
           onClick={openCreateModal}
-          className="inline-flex w-fit items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-sm font-medium text-white transition hover:bg-slate-800"
+          className="inline-flex w-fit items-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-on-primary transition-colors duration-150 hover:bg-primary-container focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
         >
-          <Plus className="h-4 w-4" />
+          <Plus className="h-4 w-4" aria-hidden="true" />
           New client
         </button>
-      </div>
+      </header>
 
       <form
         onSubmit={(e) => {
           e.preventDefault()
           void refreshClients(query)
         }}
-        className="flex gap-2"
+        className="flex flex-col gap-2 sm:flex-row sm:items-center"
       >
-        <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+        <div className="relative flex-1 sm:max-w-md">
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-on-surface-variant"
+            aria-hidden="true"
+          />
           <input
             type="search"
+            aria-label="Search clients"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search by name, email, or company..."
-            className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
+            className="w-full rounded-lg border border-surface-highest bg-surface-lowest py-2 pl-9 pr-3 text-sm text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none"
           />
         </div>
-        <button
-          type="submit"
-          disabled={loading}
-          className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
-        >
-          {loading ? 'Searching...' : 'Search'}
-        </button>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="submit"
+            disabled={loading}
+            className="rounded-lg border border-surface-highest bg-surface-lowest px-3.5 py-2 text-sm font-medium text-on-surface-variant transition-colors duration-150 hover:border-outline-variant hover:text-on-surface disabled:opacity-50"
+          >
+            {loading ? 'Searching...' : 'Search'}
+          </button>
+
+          {hasSearch ? (
+            <button
+              type="button"
+              onClick={handleClearSearch}
+              className="rounded-lg px-2.5 py-2 text-xs font-semibold text-on-surface-variant transition-colors duration-150 hover:bg-surface-container hover:text-on-surface"
+            >
+              Clear
+            </button>
+          ) : null}
+        </div>
       </form>
 
       {error ? (
-        <p className="rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-700">
+        <p
+          role="alert"
+          className="rounded-lg border border-danger/20 bg-danger-container px-4 py-2.5 text-sm text-on-danger-container"
+        >
           {error}
         </p>
       ) : null}
 
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+      <div className="overflow-hidden rounded-xl border border-surface-highest bg-surface-lowest">
         {clients.length === 0 ? (
-          <div className="px-6 py-12 text-center">
-            <p className="text-sm font-medium text-slate-900">No clients found</p>
-            <p className="mt-1 text-sm text-slate-500">
-              {query.trim()
-                ? 'Try clearing your search filter.'
-                : 'Add your first client to start managing proposals and invoices.'}
-            </p>
+          <div className="flex flex-col items-center px-6 py-14 text-center">
+            <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-surface-container text-on-surface-variant">
+              <Users className="h-5 w-5" aria-hidden="true" />
+            </div>
+            {hasSearch ? (
+              <>
+                <p className="font-headline text-[18px] font-bold text-on-surface">
+                  No matching clients
+                </p>
+                <p className="mt-1 max-w-sm text-sm text-on-surface-variant">
+                  No clients matched your current search query.
+                </p>
+                <button
+                  type="button"
+                  onClick={handleClearSearch}
+                  className="mt-4 rounded-lg border border-surface-highest bg-surface-lowest px-3.5 py-2 text-sm font-medium text-on-surface-variant transition-colors duration-150 hover:border-outline-variant hover:text-on-surface"
+                >
+                  Clear search
+                </button>
+              </>
+            ) : (
+              <>
+                <p className="font-headline text-[18px] font-bold text-on-surface">
+                  No clients yet
+                </p>
+                <p className="mt-1 max-w-sm text-sm text-on-surface-variant">
+                  Add your first client to start managing projects, deliverable milestones, and
+                  branded client portals.
+                </p>
+                <button
+                  type="button"
+                  onClick={openCreateModal}
+                  className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-on-primary transition-colors duration-150 hover:bg-primary-container"
+                >
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  Add your first client
+                </button>
+              </>
+            )}
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-100 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+              <thead className="border-b border-surface-highest bg-surface text-xs uppercase tracking-wide text-on-surface-variant">
                 <tr>
-                  <th className="px-5 py-3 font-medium">Name</th>
-                  <th className="px-5 py-3 font-medium">Email</th>
-                  <th className="px-5 py-3 font-medium">Company</th>
-                  <th className="px-5 py-3 font-medium">Phone</th>
-                  <th className="px-5 py-3 text-right font-medium">Actions</th>
+                  <th className="px-5 py-3 font-semibold">Name</th>
+                  <th className="px-5 py-3 font-semibold">Email</th>
+                  <th className="px-5 py-3 font-semibold">Company</th>
+                  <th className="px-5 py-3 font-semibold">Phone</th>
+                  <th className="px-5 py-3 text-right font-semibold">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-surface-highest">
                 {clients.map((client) => (
-                  <tr key={client.id} className="hover:bg-slate-50/70">
-                    <td className="px-5 py-3.5 font-medium text-slate-900">{client.name}</td>
-                    <td className="px-5 py-3.5 text-slate-600">{client.email}</td>
-                    <td className="px-5 py-3.5 text-slate-600">{client.company ?? '—'}</td>
-                    <td className="px-5 py-3.5 text-slate-600">{client.phone ?? '—'}</td>
+                  <tr
+                    key={client.id}
+                    className="transition-colors duration-150 hover:bg-surface/60"
+                  >
+                    <td className="px-5 py-3.5">
+                      <div className="flex items-center gap-2.5">
+                        <span
+                          aria-hidden="true"
+                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-container text-xs font-semibold text-on-surface-variant"
+                        >
+                          {getInitials(client.name)}
+                        </span>
+                        <span className="font-medium text-on-surface">{client.name}</span>
+                      </div>
+                    </td>
+                    <td className="px-5 py-3.5 text-on-surface-variant">{client.email}</td>
+                    <td className="px-5 py-3.5 text-on-surface-variant">{client.company ?? '—'}</td>
+                    <td className="px-5 py-3.5 tabular-nums text-on-surface-variant">
+                      {client.phone ?? '—'}
+                    </td>
                     <td className="px-5 py-3.5 text-right">
                       <div className="inline-flex items-center gap-1">
                         <button
                           type="button"
                           onClick={() => openEditModal(client)}
                           aria-label={`Edit ${client.name}`}
-                          className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+                          className="rounded-lg p-1.5 text-on-surface-variant transition-colors duration-150 hover:bg-primary-tint hover:text-primary"
                         >
-                          <Pencil className="h-4 w-4" />
+                          <Pencil className="h-4 w-4" aria-hidden="true" />
                         </button>
                         {canDelete ? (
                           <button
                             type="button"
                             onClick={() => handleDelete(client)}
                             aria-label={`Delete ${client.name}`}
-                            className="rounded-lg p-1.5 text-slate-500 hover:bg-red-50 hover:text-red-600"
+                            className="rounded-lg p-1.5 text-on-surface-variant transition-colors duration-150 hover:bg-danger-container hover:text-on-danger-container"
                           >
-                            <Trash2 className="h-4 w-4" />
+                            <Trash2 className="h-4 w-4" aria-hidden="true" />
                           </button>
                         ) : null}
                       </div>
@@ -257,27 +346,35 @@ export function ClientsManager({ initialClients, initialTotal, canDelete }: Clie
       </div>
 
       {modalOpen ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
-          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-on-surface/40 p-4 backdrop-blur-[1px]">
+          <dialog
+            open
+            aria-modal="true"
+            aria-labelledby="client-modal-title"
+            className="relative m-0 w-full max-w-md rounded-2xl border border-surface-highest bg-surface-lowest p-6 text-left shadow-xl"
+          >
             <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-lg font-semibold text-slate-900">
+              <h2
+                id="client-modal-title"
+                className="font-headline text-[22px] font-bold tracking-[-0.25px] text-on-surface"
+              >
                 {editing ? 'Edit client' : 'New client'}
               </h2>
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
                 aria-label="Close modal"
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                className="rounded-lg p-1 text-on-surface-variant hover:bg-surface-container hover:text-on-surface"
               >
-                <X className="h-4 w-4" />
+                <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
 
-            <form onSubmit={handleSave} className="space-y-3.5">
+            <form onSubmit={handleSave} className="space-y-4">
               <div>
                 <label
                   htmlFor="client-name"
-                  className="mb-1 block text-xs font-medium text-slate-700"
+                  className="mb-1 block text-xs font-semibold text-on-surface-variant"
                 >
                   Name *
                 </label>
@@ -287,14 +384,14 @@ export function ClientsManager({ initialClients, initialTotal, canDelete }: Clie
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
+                  className="w-full rounded-lg border border-surface-highest bg-surface-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="client-email"
-                  className="mb-1 block text-xs font-medium text-slate-700"
+                  className="mb-1 block text-xs font-semibold text-on-surface-variant"
                 >
                   Email *
                 </label>
@@ -304,14 +401,14 @@ export function ClientsManager({ initialClients, initialTotal, canDelete }: Clie
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
+                  className="w-full rounded-lg border border-surface-highest bg-surface-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="client-company"
-                  className="mb-1 block text-xs font-medium text-slate-700"
+                  className="mb-1 block text-xs font-semibold text-on-surface-variant"
                 >
                   Company
                 </label>
@@ -320,14 +417,14 @@ export function ClientsManager({ initialClients, initialTotal, canDelete }: Clie
                   type="text"
                   value={company}
                   onChange={(e) => setCompany(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
+                  className="w-full rounded-lg border border-surface-highest bg-surface-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="client-phone"
-                  className="mb-1 block text-xs font-medium text-slate-700"
+                  className="mb-1 block text-xs font-semibold text-on-surface-variant"
                 >
                   Phone
                 </label>
@@ -336,14 +433,14 @@ export function ClientsManager({ initialClients, initialTotal, canDelete }: Clie
                   type="tel"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
+                  className="w-full rounded-lg border border-surface-highest bg-surface-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="client-notes"
-                  className="mb-1 block text-xs font-medium text-slate-700"
+                  className="mb-1 block text-xs font-semibold text-on-surface-variant"
                 >
                   Notes
                 </label>
@@ -352,12 +449,15 @@ export function ClientsManager({ initialClients, initialTotal, canDelete }: Clie
                   rows={3}
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
+                  className="w-full rounded-lg border border-surface-highest bg-surface-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
                 />
               </div>
 
               {formError ? (
-                <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                <p
+                  role="alert"
+                  className="rounded-lg border border-danger/20 bg-danger-container px-3 py-2 text-xs text-on-danger-container"
+                >
                   {formError}
                 </p>
               ) : null}
@@ -366,20 +466,20 @@ export function ClientsManager({ initialClients, initialTotal, canDelete }: Clie
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                  className="rounded-lg border border-surface-highest bg-surface-lowest px-4 py-2 text-sm font-medium text-on-surface-variant hover:border-outline-variant hover:text-on-surface"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                  className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-on-primary transition-colors duration-150 hover:bg-primary-container disabled:opacity-50"
                 >
                   {saving ? 'Saving...' : editing ? 'Save changes' : 'Create client'}
                 </button>
               </div>
             </form>
-          </div>
+          </dialog>
         </div>
       ) : null}
     </div>
