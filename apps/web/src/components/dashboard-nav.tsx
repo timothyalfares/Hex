@@ -1,7 +1,7 @@
 'use client'
 
 import { authClient } from '@/lib/auth-client'
-import { Hexagon, LogOut, Settings, Users } from 'lucide-react'
+import { ChevronsUpDown, FolderOpen, LogOut, Menu, Settings, Users, X } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useState } from 'react'
@@ -15,13 +15,34 @@ interface OrgOption {
 interface DashboardNavProps {
   activeOrg: OrgOption
   organizations: OrgOption[]
+  userName?: string | null
   userEmail: string
 }
 
-export function DashboardNav({ activeOrg, organizations, userEmail }: DashboardNavProps) {
+function HexBrandMark() {
+  return (
+    <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+      <path d="M14 2L24.3923 8V20L14 26L3.6077 20V8L14 2Z" fill="#003441" />
+      <path
+        d="M14 7.5L19.6292 10.75V17.25L14 20.5L8.37083 17.25V10.75L14 7.5Z"
+        stroke="#FFFFFF"
+        strokeWidth="1.75"
+      />
+    </svg>
+  )
+}
+
+function getInitial(value: string): string {
+  return value.trim().charAt(0).toUpperCase() || 'H'
+}
+
+export function DashboardNav({ activeOrg, organizations, userName, userEmail }: DashboardNavProps) {
   const pathname = usePathname()
   const router = useRouter()
   const [switching, setSwitching] = useState(false)
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+
+  const displayName = userName?.trim() || 'Studio Lead'
 
   async function handleSwitchOrg(organizationId: string) {
     if (organizationId === activeOrg.id) return
@@ -41,75 +62,149 @@ export function DashboardNav({ activeOrg, organizations, userEmail }: DashboardN
   }
 
   const navItems = [
+    { href: '/dashboard/projects', label: 'Projects', icon: FolderOpen },
     { href: '/dashboard/clients', label: 'Clients', icon: Users },
     { href: '/dashboard/settings', label: 'Settings', icon: Settings },
   ]
 
-  return (
-    <header className="border-b border-slate-200 bg-white">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-3">
-        <div className="flex items-center gap-6">
-          <Link href="/dashboard/clients" className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-900 text-white">
-              <Hexagon className="h-4 w-4" />
-            </div>
-            <span className="text-sm font-semibold text-slate-900">Hex</span>
-          </Link>
-
-          <nav className="flex items-center gap-1">
-            {navItems.map(({ href, label, icon: Icon }) => {
-              const active = pathname.startsWith(href)
-              return (
-                <Link
-                  key={href}
-                  href={href}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition ${
-                    active
-                      ? 'bg-slate-100 text-slate-900'
-                      : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-                  }`}
-                >
-                  <Icon className="h-4 w-4" />
-                  {label}
-                </Link>
-              )
-            })}
-          </nav>
-        </div>
-
-        <div className="flex items-center gap-3">
-          {organizations.length > 1 ? (
-            <select
-              aria-label="Switch workspace"
-              disabled={switching}
-              value={activeOrg.id}
-              onChange={(e) => handleSwitchOrg(e.target.value)}
-              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700"
-            >
-              {organizations.map((org) => (
-                <option key={org.id} value={org.id}>
-                  {org.name}
-                </option>
-              ))}
-            </select>
-          ) : (
-            <span className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700">
-              {activeOrg.name}
-            </span>
-          )}
-
-          <span className="hidden text-xs text-slate-500 sm:inline">{userEmail}</span>
-
-          <button
-            type="button"
-            onClick={handleSignOut}
-            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
+  const workspaceSwitcher = (
+    <div className="relative rounded-lg bg-surface-low transition-colors duration-150 hover:bg-surface-container">
+      <div className="flex items-center justify-between gap-2 px-2.5 py-2">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span
+            aria-hidden="true"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] bg-primary text-xs font-semibold text-on-primary"
           >
-            <LogOut className="h-3.5 w-3.5" />
-            Sign out
-          </button>
+            {getInitial(activeOrg.name)}
+          </span>
+          <div className="min-w-0">
+            <p className="truncate text-xs font-semibold text-on-surface">{activeOrg.name}</p>
+            <p className="truncate text-[12px] text-on-surface-variant">Agency workspace</p>
+          </div>
+        </div>
+        {organizations.length > 1 ? (
+          <ChevronsUpDown className="h-4 w-4 shrink-0 text-on-surface-variant" aria-hidden="true" />
+        ) : null}
+      </div>
+
+      {organizations.length > 1 ? (
+        <select
+          aria-label="Switch workspace"
+          disabled={switching}
+          value={activeOrg.id}
+          onChange={(e) => handleSwitchOrg(e.target.value)}
+          className="absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
+        >
+          {organizations.map((org) => (
+            <option key={org.id} value={org.id}>
+              {org.name}
+            </option>
+          ))}
+        </select>
+      ) : null}
+    </div>
+  )
+
+  const navLinks = (
+    <nav aria-label="Workspace navigation" className="flex flex-col gap-1">
+      {navItems.map(({ href, label, icon: Icon }) => {
+        const active = pathname.startsWith(href)
+        return (
+          <Link
+            key={href}
+            href={href}
+            aria-current={active ? 'page' : undefined}
+            onClick={() => setMobileMenuOpen(false)}
+            className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm transition-colors duration-150 ${
+              active
+                ? 'bg-primary-tint font-semibold text-primary'
+                : 'font-medium text-on-surface-variant hover:bg-surface-container hover:text-on-surface'
+            }`}
+          >
+            <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+            {label}
+          </Link>
+        )
+      })}
+    </nav>
+  )
+
+  const accountFooter = (
+    <div className="flex flex-col gap-2 border-t border-surface-highest pt-4">
+      <div className="flex items-center gap-2.5 px-1">
+        <span
+          aria-hidden="true"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-container text-xs font-semibold text-on-surface-variant"
+        >
+          {getInitial(displayName)}
+        </span>
+        <div className="min-w-0">
+          <p className="truncate text-xs font-semibold text-on-surface">{displayName}</p>
+          <p className="truncate text-[12px] text-on-surface-variant">{userEmail}</p>
         </div>
       </div>
-    </header>
+
+      <button
+        type="button"
+        onClick={handleSignOut}
+        className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-on-surface-variant transition-colors duration-150 hover:bg-surface-container hover:text-on-surface"
+      >
+        <LogOut className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        Sign out
+      </button>
+    </div>
+  )
+
+  return (
+    <>
+      {/* Mobile top bar */}
+      <header className="sticky top-0 z-30 border-b border-surface-highest bg-surface md:hidden">
+        <div className="flex items-center justify-between gap-3 px-4 py-3">
+          <Link href="/dashboard/projects" className="flex items-center gap-2.5">
+            <HexBrandMark />
+            <span className="font-headline text-[18px] font-bold tracking-[-0.15px] text-on-surface">
+              Hex
+            </span>
+          </Link>
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen((prev) => !prev)}
+            aria-expanded={mobileMenuOpen}
+            aria-label="Toggle navigation menu"
+            className="rounded-lg p-1.5 text-on-surface-variant hover:bg-surface-container hover:text-on-surface"
+          >
+            {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </button>
+        </div>
+
+        {mobileMenuOpen ? (
+          <div className="space-y-4 border-t border-surface-highest bg-surface px-4 py-4">
+            {workspaceSwitcher}
+            {navLinks}
+            {accountFooter}
+          </div>
+        ) : null}
+      </header>
+
+      {/* Desktop left operational sidebar */}
+      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col justify-between border-r border-surface-highest bg-surface p-4 md:flex">
+        <div className="flex flex-col gap-6">
+          <Link
+            href="/dashboard/projects"
+            className="flex items-center gap-2.5 rounded-lg px-2 pt-1 focus-visible:outline-2 focus-visible:outline-primary"
+          >
+            <HexBrandMark />
+            <span className="font-headline text-[18px] font-bold tracking-[-0.15px] text-on-surface">
+              Hex
+            </span>
+          </Link>
+
+          {workspaceSwitcher}
+          {navLinks}
+        </div>
+
+        {accountFooter}
+      </aside>
+    </>
   )
 }

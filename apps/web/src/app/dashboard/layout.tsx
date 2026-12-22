@@ -11,7 +11,7 @@ export default async function DashboardLayout({
   const { tenant, organizations } = await requirePageTenant()
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-surface-low md:flex">
       <DashboardNav
         activeOrg={{
           id: tenant.organization.id,
@@ -23,9 +23,12 @@ export default async function DashboardLayout({
           name: item.organization.name,
           slug: item.organization.slug,
         }))}
+        userName={tenant.userName}
         userEmail={tenant.userEmail}
       />
-      <main className="mx-auto max-w-6xl px-6 py-8">{children}</main>
+      <main className="min-w-0 flex-1 px-5 py-6 sm:px-8 sm:py-7">
+        <div className="mx-auto max-w-6xl">{children}</div>
+      </main>
     </div>
   )
 }

@@ -1,11 +1,48 @@
 @import "tailwindcss";
 
+@theme {
+  --font-headline: "Mulish", ui-sans-serif, system-ui, sans-serif;
+  --font-body: "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Source Code Pro", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-primary: #003441;
+  --color-on-primary: #ffffff;
+  --color-primary-container: #0f4c5c;
+  --color-primary-tint: #eaf2f6;
+  --color-secondary: #4e6168;
+  --color-secondary-container: #cfe3eb;
+  --color-on-secondary-container: #374a50;
+
+  --color-surface: #f9f9fa;
+  --color-surface-lowest: #ffffff;
+  --color-surface-low: #f3f4f5;
+  --color-surface-container: #edeeef;
+  --color-surface-high: #e7e8e9;
+  --color-surface-highest: #e1e2e4;
+
+  --color-on-surface: #191c1d;
+  --color-on-surface-variant: #40484b;
+  --color-outline: #70787c;
+  --color-outline-variant: #c0c8cb;
+
+  --color-success: #156847;
+  --color-success-container: #e3f5ec;
+  --color-on-success-container: #0b462e;
+  --color-warning: #8c5310;
+  --color-warning-container: #fff1e0;
+  --color-on-warning-container: #5a3306;
+  --color-danger: #ba1a1a;
+  --color-danger-container: #ffdad6;
+  --color-on-danger-container: #93000a;
+}
+
 :root {
   color-scheme: light;
 }
 
 body {
-  background-color: #fafafa;
-  color: #0f172a;
+  background-color: var(--color-surface-low);
+  color: var(--color-on-surface);
+  font-family: var(--font-body);
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
 }
