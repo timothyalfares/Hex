@@ -4,9 +4,11 @@ import {
   type ClientRepository,
   DrizzleClientRepository,
   DrizzleMilestoneRepository,
+  DrizzlePortalRepository,
   DrizzleProjectRepository,
   DrizzleWorkspaceRepository,
   type MilestoneRepository,
+  type PortalRepository,
   type ProjectRepository,
   RepoError,
   type WorkspaceRepository,
@@ -20,6 +22,7 @@ import { registerClientRoutes } from './routes/clients'
 import { type AppVariables, errorResponse } from './routes/helpers'
 import { registerMilestoneRoutes } from './routes/milestones'
 import { registerProjectRoutes } from './routes/projects'
+import { applyPortalSecurityHeaders, registerPublicPortalRoutes } from './routes/public-portal'
 import { registerWorkspaceRoutes } from './routes/workspace'
 import { type TenantResolution, resolveTenantFromHeaders } from './session'
 
@@ -29,6 +32,7 @@ export interface ApiAppDeps {
   workspaceRepo: () => WorkspaceRepository
   projectRepo: () => ProjectRepository
   milestoneRepo: () => MilestoneRepository
+  portalRepo: () => PortalRepository
   trustedOrigins: string[]
 }
 
@@ -39,12 +43,16 @@ export function createApiApp(overrides?: Partial<ApiAppDeps>) {
     workspaceRepo: overrides?.workspaceRepo ?? (() => new DrizzleWorkspaceRepository(getDb())),
     projectRepo: overrides?.projectRepo ?? (() => new DrizzleProjectRepository(getDb())),
     milestoneRepo: overrides?.milestoneRepo ?? (() => new DrizzleMilestoneRepository(getDb())),
+    portalRepo: overrides?.portalRepo ?? (() => new DrizzlePortalRepository(getDb())),
     trustedOrigins: overrides?.trustedOrigins ?? getTrustedOrigins(),
   }
 
   const app = new Hono<{ Variables: AppVariables }>().basePath('/api')
 
   app.onError((err, c) => {
+    if (c.req.path === '/api/public/portal' || c.req.path.startsWith('/api/public/portal/')) {
+      applyPortalSecurityHeaders(c)
+    }
     if (err instanceof RepoError) {
       return errorResponse(c, err.status, err.code, err.message)
     }
@@ -149,6 +157,7 @@ export function createApiApp(overrides?: Partial<ApiAppDeps>) {
   registerClientRoutes(app, deps.clientRepo)
   registerProjectRoutes(app, deps.projectRepo)
   registerMilestoneRoutes(app, deps.milestoneRepo)
+  registerPublicPortalRoutes(app, deps.portalRepo, deps.trustedOrigins)
 
   return app
 }
