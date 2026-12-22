@@ -3,8 +3,10 @@ import { InvalidStateTransitionError } from '@hex/core/states'
 import {
   type ClientRepository,
   DrizzleClientRepository,
+  DrizzleMilestoneRepository,
   DrizzleProjectRepository,
   DrizzleWorkspaceRepository,
+  type MilestoneRepository,
   type ProjectRepository,
   RepoError,
   type WorkspaceRepository,
@@ -16,6 +18,7 @@ import { getTrustedOrigins } from './auth'
 import { getDb } from './db'
 import { registerClientRoutes } from './routes/clients'
 import { type AppVariables, errorResponse } from './routes/helpers'
+import { registerMilestoneRoutes } from './routes/milestones'
 import { registerProjectRoutes } from './routes/projects'
 import { registerWorkspaceRoutes } from './routes/workspace'
 import { type TenantResolution, resolveTenantFromHeaders } from './session'
@@ -25,6 +28,7 @@ export interface ApiAppDeps {
   clientRepo: () => ClientRepository
   workspaceRepo: () => WorkspaceRepository
   projectRepo: () => ProjectRepository
+  milestoneRepo: () => MilestoneRepository
   trustedOrigins: string[]
 }
 
@@ -34,6 +38,7 @@ export function createApiApp(overrides?: Partial<ApiAppDeps>) {
     clientRepo: overrides?.clientRepo ?? (() => new DrizzleClientRepository(getDb())),
     workspaceRepo: overrides?.workspaceRepo ?? (() => new DrizzleWorkspaceRepository(getDb())),
     projectRepo: overrides?.projectRepo ?? (() => new DrizzleProjectRepository(getDb())),
+    milestoneRepo: overrides?.milestoneRepo ?? (() => new DrizzleMilestoneRepository(getDb())),
     trustedOrigins: overrides?.trustedOrigins ?? getTrustedOrigins(),
   }
 
@@ -143,6 +148,7 @@ export function createApiApp(overrides?: Partial<ApiAppDeps>) {
   registerWorkspaceRoutes(app, deps.workspaceRepo)
   registerClientRoutes(app, deps.clientRepo)
   registerProjectRoutes(app, deps.projectRepo)
+  registerMilestoneRoutes(app, deps.milestoneRepo)
 
   return app
 }

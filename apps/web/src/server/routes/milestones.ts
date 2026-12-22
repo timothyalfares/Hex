@@ -1,0 +1,166 @@
+import {
+  CreateMilestoneSchema,
+  TransitionMilestoneStatusSchema,
+  UpdateMilestoneSchema,
+} from '@hex/core/projects'
+import { hasAdminRole } from '@hex/core/schemas'
+import type { MilestoneRepository } from '@hex/db'
+import {
+  type ApiHono,
+  errorResponse,
+  parseJsonBody,
+  parseUuidParam,
+  zodFieldErrors,
+} from './helpers'
+
+export function registerMilestoneRoutes(app: ApiHono, milestoneRepo: () => MilestoneRepository) {
+  app.post('/v1/projects/:id/milestones', async (c) => {
+    const tenant = c.get('tenant')
+    const parsedProjectId = parseUuidParam(c, 'id', 'project')
+    if (!parsedProjectId.ok) {
+      return parsedProjectId.response
+    }
+
+    const rawBody = await parseJsonBody(c)
+    if (!rawBody.ok) {
+      return errorResponse(c, 400, 'VALIDATION_ERROR', 'Malformed JSON request body.')
+    }
+
+    const parsed = CreateMilestoneSchema.safeParse(rawBody.data)
+    if (!parsed.success) {
+      return errorResponse(
+        c,
+        400,
+        'VALIDATION_ERROR',
+        parsed.error.issues[0]?.message ?? 'Invalid milestone details.',
+        zodFieldErrors(parsed.error),
+      )
+    }
+
+    const created = await milestoneRepo().create(
+      tenant.organizationId,
+      tenant.userId,
+      parsedProjectId.id,
+      parsed.data,
+    )
+    if (!created) {
+      return errorResponse(c, 404, 'NOT_FOUND', 'Project not found.')
+    }
+    return c.json({ milestone: created }, 201)
+  })
+
+  app.patch('/v1/projects/:id/milestones/:milestoneId', async (c) => {
+    const tenant = c.get('tenant')
+    const parsedProjectId = parseUuidParam(c, 'id', 'project')
+    if (!parsedProjectId.ok) {
+      return parsedProjectId.response
+    }
+
+    const parsedMilestoneId = parseUuidParam(c, 'milestoneId', 'milestone')
+    if (!parsedMilestoneId.ok) {
+      return parsedMilestoneId.response
+    }
+
+    const rawBody = await parseJsonBody(c)
+    if (!rawBody.ok) {
+      return errorResponse(c, 400, 'VALIDATION_ERROR', 'Malformed JSON request body.')
+    }
+
+    const parsed = UpdateMilestoneSchema.safeParse(rawBody.data)
+    if (!parsed.success) {
+      return errorResponse(
+        c,
+        400,
+        'VALIDATION_ERROR',
+        parsed.error.issues[0]?.message ?? 'Invalid milestone update.',
+        zodFieldErrors(parsed.error),
+      )
+    }
+
+    const updated = await milestoneRepo().update(
+      tenant.organizationId,
+      tenant.userId,
+      parsedProjectId.id,
+      parsedMilestoneId.id,
+      parsed.data,
+    )
+    if (!updated) {
+      return errorResponse(c, 404, 'NOT_FOUND', 'Milestone not found.')
+    }
+    return c.json({ milestone: updated })
+  })
+
+  app.post('/v1/projects/:id/milestones/:milestoneId/status', async (c) => {
+    const tenant = c.get('tenant')
+    const parsedProjectId = parseUuidParam(c, 'id', 'project')
+    if (!parsedProjectId.ok) {
+      return parsedProjectId.response
+    }
+
+    const parsedMilestoneId = parseUuidParam(c, 'milestoneId', 'milestone')
+    if (!parsedMilestoneId.ok) {
+      return parsedMilestoneId.response
+    }
+
+    const rawBody = await parseJsonBody(c)
+    if (!rawBody.ok) {
+      return errorResponse(c, 400, 'VALIDATION_ERROR', 'Malformed JSON request body.')
+    }
+
+    const parsed = TransitionMilestoneStatusSchema.safeParse(rawBody.data)
+    if (!parsed.success) {
+      return errorResponse(
+        c,
+        400,
+        'VALIDATION_ERROR',
+        parsed.error.issues[0]?.message ?? 'Invalid milestone status transition.',
+        zodFieldErrors(parsed.error),
+      )
+    }
+
+    const updated = await milestoneRepo().transitionStatus(
+      tenant.organizationId,
+      tenant.userId,
+      parsedProjectId.id,
+      parsedMilestoneId.id,
+      parsed.data.status,
+    )
+    if (!updated) {
+      return errorResponse(c, 404, 'NOT_FOUND', 'Milestone not found.')
+    }
+    return c.json({ milestone: updated })
+  })
+
+  app.delete('/v1/projects/:id/milestones/:milestoneId', async (c) => {
+    const tenant = c.get('tenant')
+    if (!hasAdminRole(tenant.roles)) {
+      return errorResponse(
+        c,
+        403,
+        'FORBIDDEN_ROLE',
+        'Only workspace owners or admins can delete milestones.',
+      )
+    }
+
+    const parsedProjectId = parseUuidParam(c, 'id', 'project')
+    if (!parsedProjectId.ok) {
+      return parsedProjectId.response
+    }
+
+    const parsedMilestoneId = parseUuidParam(c, 'milestoneId', 'milestone')
+    if (!parsedMilestoneId.ok) {
+      return parsedMilestoneId.response
+    }
+
+    const deleted = await milestoneRepo().delete(
+      tenant.organizationId,
+      tenant.userId,
+      parsedProjectId.id,
+      parsedMilestoneId.id,
+    )
+    if (!deleted) {
+      return errorResponse(c, 404, 'NOT_FOUND', 'Milestone not found.')
+    }
+    return c.body(null, 204)
+  })
+}
