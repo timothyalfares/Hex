@@ -1,0 +1,65 @@
+import { ProjectDetail } from '@/components/project-detail'
+import { getDb } from '@/server/db'
+import { requirePageTenant } from '@/server/session'
+import { UuidParamSchema, hasAdminRole } from '@hex/core/schemas'
+import { DrizzleProjectRepository } from '@hex/db'
+import { notFound } from 'next/navigation'
+
+export const dynamic = 'force-dynamic'
+
+interface ProjectDetailPageProps {
+  params: Promise<{ id: string }>
+}
+
+export default async function ProjectDetailPage({ params }: ProjectDetailPageProps) {
+  const { tenant } = await requirePageTenant()
+  const { id } = await params
+
+  const parsedId = UuidParamSchema.safeParse(id)
+  if (!parsedId.success) {
+    notFound()
+  }
+
+  const detail = await new DrizzleProjectRepository(getDb()).findDetailById(
+    tenant.organizationId,
+    parsedId.data,
+  )
+  if (!detail) {
+    notFound()
+  }
+
+  return (
+    <ProjectDetail
+      initialProject={{
+        id: detail.project.id,
+        clientId: detail.project.clientId,
+        title: detail.project.title,
+        description: detail.project.description,
+        status: detail.project.status,
+        currency: detail.project.currency,
+        portalToken: detail.project.portalToken,
+        createdAt: detail.project.createdAt.toISOString(),
+        updatedAt: detail.project.updatedAt.toISOString(),
+      }}
+      initialClient={detail.client}
+      initialMilestones={detail.milestones.map((row) => ({
+        id: row.id,
+        title: row.title,
+        description: row.description,
+        dueDate: row.dueDate ? row.dueDate.toISOString().slice(0, 10) : null,
+        amountMinor: row.amountMinor,
+        currency: row.currency,
+        sortOrder: row.sortOrder,
+        status: row.status,
+        signedOffAt: row.signedOffAt ? row.signedOffAt.toISOString() : null,
+        signedOffBy: row.signedOffBy,
+        revisionNote: row.revisionNote,
+        revisionRequestedAt: row.revisionRequestedAt ? row.revisionRequestedAt.toISOString() : null,
+        createdAt: row.createdAt.toISOString(),
+        updatedAt: row.updatedAt.toISOString(),
+      }))}
+      initialSummary={detail.summary}
+      canManageLifecycle={hasAdminRole(tenant.roles)}
+    />
+  )
+}
