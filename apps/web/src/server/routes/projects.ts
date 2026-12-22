@@ -111,6 +111,7 @@ export function registerProjectRoutes(app: ApiHono, projectRepo: () => ProjectRe
     if (!updated) {
       return errorResponse(c, 404, 'NOT_FOUND', 'Project not found.')
     }
+    c.header('Cache-Control', 'no-store')
     return c.json({ project: updated })
   })
 
@@ -158,6 +159,7 @@ export function registerProjectRoutes(app: ApiHono, projectRepo: () => ProjectRe
     if (!updated) {
       return errorResponse(c, 404, 'NOT_FOUND', 'Project not found.')
     }
+    c.header('Cache-Control', 'no-store')
     return c.json({ project: updated })
   })
 

@@ -1,6 +1,6 @@
 # Spec 002: Projects, Deliverable Milestones & Zero-Login Client Portal (`/p/[token]`)
 
-- **Status:** Approved
+- **Status:** Implemented
 - **Phase:** Phase 1 (Slice 2)
 - **Date:** 2026-12-22
 
@@ -145,11 +145,11 @@ Explicit DTO allowlist (`PublicPortalMilestoneDTO` excludes `organizationId` and
 
 ## 7. Acceptance Criteria & Tests
 
-- [ ] `@hex/core` unit tests for project/milestone Zod schemas, `int4` bounds, strict `YYYY-MM-DD` `dueDate`, single-line `signerName`, integer minor-unit summary helper, and token format regex
-- [ ] `0002_*.sql` inspected line-by-line (safe FK swap to `restrict`, zero dropped tables/columns, all `CHECK` constraints & indexes present)
-- [ ] `@hex/web` Hono tests covering: cross-tenant `clientId` `404`, TOCTOU `23503 → 404`, IDOR `404`, immutable `currency`/`clientId`, `PATCH {}` rejection, `dueDate`/`description` `null` clear, milestone lock `409`, pending-only delete `409`, agency recall `ready_for_review → in_progress` (`milestone.recalled`), agency blocked from `signed_off`, `completed`/`archived` mutation matrix, rotated/archived token `404`, missing/`null` `Origin` & `Sec-Fetch-Site: cross-site` `403`, cross-project `milestoneId` `404` (not `409`), malformed `:milestoneId` `400`, explicit `PublicPortalMilestoneDTO` projection, concurrent sign-off race `409`, `revisionNote` cleared on `signed_off`, non-PII `audit_log` terms, and security response headers
-- [ ] `security-audit` & `finops-review` checklists completed on final diff
-- [ ] `pnpm verify` exits `0` offline + live browser smoke check of all 3 screens
+- [x] `@hex/core` unit tests for project/milestone Zod schemas, `int4` bounds, strict `YYYY-MM-DD` `dueDate`, single-line `signerName`, integer minor-unit summary helper, and token format regex
+- [x] `0002_*.sql` inspected line-by-line (safe FK swap to `restrict`, zero dropped tables/columns, all `CHECK` constraints & indexes present)
+- [x] `@hex/web` Hono tests covering: cross-tenant `clientId` `404`, TOCTOU `23503 → 404`, IDOR `404`, immutable `currency`/`clientId`, `PATCH {}` rejection, `dueDate`/`description` `null` clear, milestone lock `409`, pending-only delete `409`, agency recall `ready_for_review → in_progress` (`milestone.recalled`), agency blocked from `signed_off`, `completed`/`archived` mutation matrix, rotated/archived token `404`, missing/`null` `Origin` & `Sec-Fetch-Site: cross-site` `403`, cross-project `milestoneId` `404` (not `409`), malformed `:milestoneId` `400`, explicit `PublicPortalMilestoneDTO` projection, concurrent sign-off race `409`, `revisionNote` cleared on `signed_off`, non-PII `audit_log` terms, and security response headers
+- [x] `security-audit` & `finops-review` checklists completed on final diff
+- [x] `pnpm verify` exits `0` offline + live browser smoke check of all 3 screens
 
 ## 8. Confirmed Decisions
 
