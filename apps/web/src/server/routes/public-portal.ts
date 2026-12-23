@@ -1,7 +1,9 @@
+import { randomUUID } from 'node:crypto'
 import {
   PublicApproveChangeOrderSchema,
   PublicDeclineChangeOrderSchema,
 } from '@hex/core/change-orders'
+import type { PaymentPort } from '@hex/core/ports'
 import {
   PORTAL_TOKEN_REGEX,
   PublicRequestChangesSchema,
@@ -9,7 +11,7 @@ import {
 } from '@hex/core/projects'
 import type { PortalRepository } from '@hex/db'
 import type { Context } from 'hono'
-import type { z } from 'zod'
+import { z } from 'zod'
 import {
   type ApiHono,
   JSON_CONTENT_TYPE_RE,
@@ -138,10 +140,13 @@ async function parsePortalMutationRequest<T>(
   return { ok: true, token, entityId: parsedEntityId.id, data: parsed.data }
 }
 
+const EmptyCheckoutBodySchema = z.object({}).strict()
+
 export function registerPublicPortalRoutes(
   app: ApiHono,
   portalRepo: () => PortalRepository,
   trustedOrigins: string[],
+  paymentPort: () => PaymentPort | null = () => null,
 ) {
   app.use('/public/portal/*', async (c, next) => {
     applyPortalSecurityHeaders(c)
@@ -244,5 +249,47 @@ export function registerPublicPortalRoutes(
       parsed.data,
     )
     return c.json({ changeOrder })
+  })
+
+  app.post('/public/portal/:token/invoices/:invoiceId/checkout', async (c) => {
+    const parsed = await parsePortalMutationRequest(
+      c,
+      trustedOrigins,
+      'invoiceId',
+      'invoice',
+      EmptyCheckoutBodySchema,
+      'Invalid checkout request.',
+    )
+    if (!parsed.ok) {
+      return parsed.response
+    }
+
+    const payments = paymentPort()
+    if (!payments) {
+      return errorResponse(
+        c,
+        503,
+        'PAYMENT_UNAVAILABLE',
+        'Online payments are not currently configured.',
+      )
+    }
+
+    const target = await portalRepo().getCheckoutTarget(parsed.token, parsed.entityId)
+    const origin = c.req.header('origin')?.trim() ?? ''
+    const basePortalUrl = `${origin}/p/${encodeURIComponent(parsed.token)}`
+
+    const session = await payments.createCheckoutSession({
+      organizationId: target.organizationId,
+      invoiceId: target.invoiceId,
+      invoiceNumber: target.invoiceNumber,
+      amountMinor: target.amountMinor,
+      currency: target.currency,
+      customerEmail: target.customerEmail,
+      successUrl: `${basePortalUrl}?payment=success`,
+      cancelUrl: `${basePortalUrl}?payment=cancelled`,
+      idempotencyKey: `checkout:${target.invoiceId}:${randomUUID()}`,
+    })
+
+    return c.json({ checkoutUrl: session.checkoutUrl })
   })
 }

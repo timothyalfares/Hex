@@ -1,4 +1,10 @@
+import {
+  PaymentProviderError,
+  PaymentWebhookSignatureError,
+  StripePaymentAdapter,
+} from '@hex/adapters'
 import { CurrencyCodeSchema } from '@hex/core/money'
+import type { PaymentPort } from '@hex/core/ports'
 import { InvalidStateTransitionError } from '@hex/core/states'
 import {
   type ChangeOrderRepository,
@@ -29,8 +35,18 @@ import { registerInvoiceRoutes } from './routes/invoices'
 import { registerMilestoneRoutes } from './routes/milestones'
 import { registerProjectRoutes } from './routes/projects'
 import { applyPortalSecurityHeaders, registerPublicPortalRoutes } from './routes/public-portal'
+import { registerWebhookRoutes } from './routes/webhooks'
 import { registerWorkspaceRoutes } from './routes/workspace'
 import { type TenantResolution, resolveTenantFromHeaders } from './session'
+
+function createDefaultPaymentPort(): PaymentPort | null {
+  const secretKey = process.env.STRIPE_SECRET_KEY?.trim()
+  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET?.trim()
+  if (!secretKey || !webhookSecret) {
+    return null
+  }
+  return new StripePaymentAdapter({ secretKey, webhookSecret })
+}
 
 export interface ApiAppDeps {
   resolveTenant: (headers: Headers) => Promise<TenantResolution>
@@ -41,6 +57,7 @@ export interface ApiAppDeps {
   changeOrderRepo: () => ChangeOrderRepository
   invoiceRepo: () => InvoiceRepository
   portalRepo: () => PortalRepository
+  paymentPort: () => PaymentPort | null
   trustedOrigins: string[]
 }
 
@@ -55,6 +72,7 @@ export function createApiApp(overrides?: Partial<ApiAppDeps>) {
       overrides?.changeOrderRepo ?? (() => new DrizzleChangeOrderRepository(getDb())),
     invoiceRepo: overrides?.invoiceRepo ?? (() => new DrizzleInvoiceRepository(getDb())),
     portalRepo: overrides?.portalRepo ?? (() => new DrizzlePortalRepository(getDb())),
+    paymentPort: overrides?.paymentPort ?? createDefaultPaymentPort,
     trustedOrigins: overrides?.trustedOrigins ?? getTrustedOrigins(),
   }
 
@@ -69,6 +87,12 @@ export function createApiApp(overrides?: Partial<ApiAppDeps>) {
     }
     if (err instanceof InvalidStateTransitionError) {
       return errorResponse(c, 409, 'INVALID_STATE_TRANSITION', err.message)
+    }
+    if (err instanceof PaymentWebhookSignatureError) {
+      return errorResponse(c, 400, 'VALIDATION_ERROR', err.message)
+    }
+    if (err instanceof PaymentProviderError) {
+      return errorResponse(c, 503, 'PAYMENT_UNAVAILABLE', err.message)
     }
     console.error('[hex:api:error]', formatSafeDbError(err))
     return errorResponse(c, 500, 'INTERNAL_ERROR', 'An unexpected error occurred.')
@@ -170,7 +194,8 @@ export function createApiApp(overrides?: Partial<ApiAppDeps>) {
   registerMilestoneRoutes(app, deps.milestoneRepo)
   registerChangeOrderRoutes(app, deps.changeOrderRepo)
   registerInvoiceRoutes(app, deps.invoiceRepo)
-  registerPublicPortalRoutes(app, deps.portalRepo, deps.trustedOrigins)
+  registerPublicPortalRoutes(app, deps.portalRepo, deps.trustedOrigins, deps.paymentPort)
+  registerWebhookRoutes(app, deps.portalRepo, deps.paymentPort)
 
   return app
 }
