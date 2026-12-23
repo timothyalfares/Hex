@@ -1,7 +1,9 @@
 import { CurrencyCodeSchema } from '@hex/core/money'
 import { InvalidStateTransitionError } from '@hex/core/states'
 import {
+  type ChangeOrderRepository,
   type ClientRepository,
+  DrizzleChangeOrderRepository,
   DrizzleClientRepository,
   DrizzleMilestoneRepository,
   DrizzlePortalRepository,
@@ -18,6 +20,7 @@ import { Hono } from 'hono'
 import { csrf } from 'hono/csrf'
 import { getTrustedOrigins } from './auth'
 import { getDb } from './db'
+import { registerChangeOrderRoutes } from './routes/change-orders'
 import { registerClientRoutes } from './routes/clients'
 import { type AppVariables, errorResponse } from './routes/helpers'
 import { registerMilestoneRoutes } from './routes/milestones'
@@ -32,6 +35,7 @@ export interface ApiAppDeps {
   workspaceRepo: () => WorkspaceRepository
   projectRepo: () => ProjectRepository
   milestoneRepo: () => MilestoneRepository
+  changeOrderRepo: () => ChangeOrderRepository
   portalRepo: () => PortalRepository
   trustedOrigins: string[]
 }
@@ -43,6 +47,8 @@ export function createApiApp(overrides?: Partial<ApiAppDeps>) {
     workspaceRepo: overrides?.workspaceRepo ?? (() => new DrizzleWorkspaceRepository(getDb())),
     projectRepo: overrides?.projectRepo ?? (() => new DrizzleProjectRepository(getDb())),
     milestoneRepo: overrides?.milestoneRepo ?? (() => new DrizzleMilestoneRepository(getDb())),
+    changeOrderRepo:
+      overrides?.changeOrderRepo ?? (() => new DrizzleChangeOrderRepository(getDb())),
     portalRepo: overrides?.portalRepo ?? (() => new DrizzlePortalRepository(getDb())),
     trustedOrigins: overrides?.trustedOrigins ?? getTrustedOrigins(),
   }
@@ -157,6 +163,7 @@ export function createApiApp(overrides?: Partial<ApiAppDeps>) {
   registerClientRoutes(app, deps.clientRepo)
   registerProjectRoutes(app, deps.projectRepo)
   registerMilestoneRoutes(app, deps.milestoneRepo)
+  registerChangeOrderRoutes(app, deps.changeOrderRepo)
   registerPublicPortalRoutes(app, deps.portalRepo, deps.trustedOrigins)
 
   return app

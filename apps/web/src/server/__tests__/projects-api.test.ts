@@ -217,6 +217,17 @@ describe('Hono /api/v1/projects routes', () => {
         totalCount: 0,
         signedOffCount: 0,
       },
+      changeOrders: [],
+      changeOrderSummary: {
+        currency: 'AUD',
+        approvedDeltaMinor: 0,
+        pendingDeltaMinor: 0,
+        approvedDaysDelta: 0,
+        totalCount: 0,
+        sentCount: 0,
+        approvedCount: 0,
+        declinedCount: 0,
+      },
     }
     repo.findDetailById.mockResolvedValueOnce(detail)
 
