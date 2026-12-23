@@ -1,8 +1,10 @@
+import { randomUUID } from 'node:crypto'
 import {
   type PublicApproveChangeOrderInput,
   type PublicDeclineChangeOrderInput,
   computeChangeOrderSummary,
 } from '@hex/core/change-orders'
+import { buildPaymentJournalEntries } from '@hex/core/invoices'
 import {
   PORTAL_TOKEN_REGEX,
   type PublicRequestChangesInput,
@@ -14,20 +16,36 @@ import {
   InvalidStateTransitionError,
   type ProjectStatus,
   transitionChangeOrder,
+  transitionInvoice,
   transitionMilestone,
 } from '@hex/core/states'
 import { and, asc, desc, eq, ne } from 'drizzle-orm'
 import type { Database } from '../client'
 import { RepoError } from '../errors'
-import { changeOrder, client, milestone, organization, project, workspaceSettings } from '../schema'
+import {
+  changeOrder,
+  client,
+  invoice,
+  ledgerEntry,
+  milestone,
+  organization,
+  payment,
+  project,
+  workspaceSettings,
+} from '../schema'
 import { assertAdjustedScopeNonNegative, lockActivePortalProject, writeAuditLog } from './helpers'
+import type { InvoiceRecord } from './invoice-types'
 import type {
   ChangeOrderRecord,
   MilestoneRecord,
+  PortalCheckoutTarget,
   PortalRepository,
   PublicPortalChangeOrderDTO,
+  PublicPortalInvoiceDTO,
   PublicPortalMilestoneDTO,
   PublicPortalView,
+  StripeWebhookSettlementInput,
+  StripeWebhookSettlementResult,
 } from './project-types'
 
 /**
@@ -76,6 +94,31 @@ export function toPublicChangeOrderDto(row: ChangeOrderRecord): PublicPortalChan
   }
 }
 
+/**
+ * Explicit allowlist projection for public portal invoices.
+ * Intentionally strips `organizationId`, `projectId`, `clientId`, `pdfStorageKey`, `notes`,
+ * `createdAt`, `updatedAt`, and rejects `draft`.
+ */
+export function toPublicInvoiceDto(row: InvoiceRecord): PublicPortalInvoiceDTO {
+  if (row.status === 'draft') {
+    throw new Error('Draft invoices cannot be projected to the public portal.')
+  }
+  return {
+    id: row.id,
+    invoiceNumber: row.invoiceNumber,
+    status: row.status,
+    currency: row.currency,
+    subtotalMinor: row.subtotalMinor,
+    taxRateBps: row.taxRateBps,
+    taxMinor: row.taxMinor,
+    totalMinor: row.totalMinor,
+    dueDate: row.dueDate,
+    issuedAt: row.issuedAt,
+    paidAt: row.paidAt,
+    voidedAt: row.voidedAt,
+  }
+}
+
 export class DrizzlePortalRepository implements PortalRepository {
   constructor(private readonly db: Database) {}
 
@@ -107,7 +150,7 @@ export class DrizzlePortalRepository implements PortalRepository {
 
     if (!found || found.projectStatus === 'archived') return null
 
-    const [milestones, visibleChangeOrders] = await Promise.all([
+    const [milestones, visibleChangeOrders, visibleInvoices] = await Promise.all([
       this.db
         .select()
         .from(milestone)
@@ -129,6 +172,17 @@ export class DrizzlePortalRepository implements PortalRepository {
           ),
         )
         .orderBy(desc(changeOrder.createdAt), asc(changeOrder.id)),
+      this.db
+        .select()
+        .from(invoice)
+        .where(
+          and(
+            eq(invoice.projectId, found.projectId),
+            eq(invoice.organizationId, found.organizationId),
+            ne(invoice.status, 'draft'),
+          ),
+        )
+        .orderBy(desc(invoice.createdAt), asc(invoice.id)),
     ])
 
     return {
@@ -147,6 +201,7 @@ export class DrizzlePortalRepository implements PortalRepository {
       summary: computeMilestoneSummary(milestones, found.projectCurrency),
       changeOrders: visibleChangeOrders.map(toPublicChangeOrderDto),
       changeOrderSummary: computeChangeOrderSummary(visibleChangeOrders, found.projectCurrency),
+      invoices: visibleInvoices.map(toPublicInvoiceDto),
     }
   }
 
@@ -400,6 +455,164 @@ export class DrizzlePortalRepository implements PortalRepository {
       })
 
       return toPublicChangeOrderDto(updated)
+    })
+  }
+
+  async getCheckoutTarget(portalToken: string, invoiceId: string): Promise<PortalCheckoutTarget> {
+    if (!PORTAL_TOKEN_REGEX.test(portalToken)) {
+      throw new RepoError(404, 'NOT_FOUND', 'Client portal link not found.')
+    }
+
+    const [found] = await this.db
+      .select({
+        projectId: project.id,
+        organizationId: project.organizationId,
+        projectStatus: project.status,
+        customerEmail: client.email,
+      })
+      .from(project)
+      .innerJoin(
+        client,
+        and(eq(client.id, project.clientId), eq(client.organizationId, project.organizationId)),
+      )
+      .where(eq(project.portalToken, portalToken))
+      .limit(1)
+
+    if (!found || found.projectStatus === 'archived') {
+      throw new RepoError(404, 'NOT_FOUND', 'Client portal link not found.')
+    }
+
+    const [inv] = await this.db
+      .select()
+      .from(invoice)
+      .where(
+        and(
+          eq(invoice.id, invoiceId),
+          eq(invoice.projectId, found.projectId),
+          eq(invoice.organizationId, found.organizationId),
+        ),
+      )
+      .limit(1)
+
+    if (!inv || inv.status === 'draft') {
+      throw new RepoError(404, 'NOT_FOUND', 'Invoice not found for this project.')
+    }
+
+    if ((inv.status !== 'sent' && inv.status !== 'overdue') || inv.totalMinor <= 0) {
+      throw new RepoError(409, 'INVALID_STATE_TRANSITION', 'Invoice is not payable.')
+    }
+
+    return {
+      organizationId: found.organizationId,
+      invoiceId: inv.id,
+      invoiceNumber: inv.invoiceNumber,
+      amountMinor: inv.totalMinor,
+      currency: inv.currency,
+      customerEmail: found.customerEmail,
+    }
+  }
+
+  async settleStripeWebhookPayment(
+    input: StripeWebhookSettlementInput,
+  ): Promise<StripeWebhookSettlementResult> {
+    const idempotencyKey = `stripe:event:${input.eventId}`
+
+    return this.db.transaction(async (tx) => {
+      const [existingPayment] = await tx
+        .select({ id: payment.id })
+        .from(payment)
+        .where(eq(payment.idempotencyKey, idempotencyKey))
+        .limit(1)
+
+      if (existingPayment) {
+        return { settled: false, duplicate: true }
+      }
+
+      const [inv] = await tx
+        .select()
+        .from(invoice)
+        .where(
+          and(eq(invoice.id, input.invoiceId), eq(invoice.organizationId, input.organizationId)),
+        )
+        .for('update')
+        .limit(1)
+
+      if (!inv) {
+        throw new RepoError(404, 'NOT_FOUND', 'Invoice not found.')
+      }
+
+      if (inv.status === 'paid') {
+        return { settled: false, duplicate: true }
+      }
+
+      if (inv.currency !== input.currency || inv.totalMinor !== input.amountMinor) {
+        throw new RepoError(
+          409,
+          'VALIDATION_ERROR',
+          'Webhook payment amount or currency does not match invoice.',
+        )
+      }
+
+      transitionInvoice(inv.status, 'paid')
+      const now = new Date()
+
+      const [recordedPayment] = await tx
+        .insert(payment)
+        .values({
+          organizationId: input.organizationId,
+          invoiceId: inv.id,
+          idempotencyKey,
+          provider: 'stripe',
+          providerRef: input.providerRef,
+          amountMinor: input.amountMinor,
+          currency: input.currency,
+          status: 'succeeded',
+          receivedAt: now,
+        })
+        .onConflictDoNothing({ target: payment.idempotencyKey })
+        .returning()
+
+      if (!recordedPayment) {
+        return { settled: false, duplicate: true }
+      }
+
+      await tx
+        .update(invoice)
+        .set({ status: 'paid', paidAt: now })
+        .where(and(eq(invoice.id, inv.id), eq(invoice.organizationId, input.organizationId)))
+
+      const journalEntries = buildPaymentJournalEntries(
+        {
+          paymentId: recordedPayment.id,
+          invoiceNumber: inv.invoiceNumber,
+          amountMinor: recordedPayment.amountMinor,
+          currency: recordedPayment.currency,
+        },
+        randomUUID(),
+      )
+      await tx.insert(ledgerEntry).values(
+        journalEntries.map((entry) => ({
+          organizationId: input.organizationId,
+          ...entry,
+        })),
+      )
+
+      await writeAuditLog(tx, {
+        organizationId: input.organizationId,
+        actorId: null,
+        actorType: 'system',
+        action: 'invoice.paid',
+        entityType: 'invoice',
+        entityId: inv.id,
+        metadata: {
+          invoiceNumber: inv.invoiceNumber,
+          provider: 'stripe',
+          amountMinor: recordedPayment.amountMinor,
+          currency: recordedPayment.currency,
+        },
+      })
+
+      return { settled: true, duplicate: false }
     })
   }
 }

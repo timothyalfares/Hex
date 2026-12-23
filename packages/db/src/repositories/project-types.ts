@@ -18,7 +18,12 @@ import type {
   UpdateMilestoneInput,
   UpdateProjectInput,
 } from '@hex/core/projects'
-import type { ChangeOrderStatus, MilestoneStatus, ProjectStatus } from '@hex/core/states'
+import type {
+  ChangeOrderStatus,
+  InvoiceStatus,
+  MilestoneStatus,
+  ProjectStatus,
+} from '@hex/core/states'
 
 export interface ProjectRecord {
   id: string
@@ -57,6 +62,7 @@ export interface MilestoneRecord {
   signedOffBy: string | null
   revisionNote: string | null
   revisionRequestedAt: Date | null
+  billedInvoiceId?: string | null
   createdAt: Date
   updatedAt: Date
 }
@@ -77,6 +83,7 @@ export interface ChangeOrderRecord {
   declinedAt: Date | null
   declinedBy: string | null
   declineNote: string | null
+  billedInvoiceId?: string | null
   createdAt: Date
   updatedAt: Date
 }
@@ -133,6 +140,48 @@ export interface PublicPortalMilestoneDTO {
   revisionRequestedAt: Date | null
 }
 
+/**
+ * Explicit public portal allowlist — intentionally excludes `organizationId`, `projectId`,
+ * `clientId`, `pdfStorageKey`, `notes`, `createdAt`, `updatedAt`, and `draft` invoices.
+ */
+export interface PublicPortalInvoiceDTO {
+  id: string
+  invoiceNumber: string
+  status: Exclude<InvoiceStatus, 'draft'>
+  currency: CurrencyCode
+  subtotalMinor: number
+  taxRateBps: number
+  taxMinor: number
+  totalMinor: number
+  dueDate: Date | null
+  issuedAt: Date | null
+  paidAt: Date | null
+  voidedAt: Date | null
+}
+
+export interface PortalCheckoutTarget {
+  organizationId: string
+  invoiceId: string
+  invoiceNumber: string
+  amountMinor: number
+  currency: CurrencyCode
+  customerEmail: string
+}
+
+export interface StripeWebhookSettlementInput {
+  eventId: string
+  organizationId: string
+  invoiceId: string
+  amountMinor: number
+  currency: CurrencyCode
+  providerRef: string | null
+}
+
+export interface StripeWebhookSettlementResult {
+  settled: boolean
+  duplicate: boolean
+}
+
 export interface PublicPortalView {
   workspace: {
     name: string
@@ -152,6 +201,7 @@ export interface PublicPortalView {
   summary: MilestoneSummary
   changeOrders: PublicPortalChangeOrderDTO[]
   changeOrderSummary: ChangeOrderSummary
+  invoices: PublicPortalInvoiceDTO[]
 }
 
 export interface ProjectRepository {
@@ -274,4 +324,8 @@ export interface PortalRepository {
     changeOrderId: string,
     input: PublicDeclineChangeOrderInput,
   ): Promise<PublicPortalChangeOrderDTO>
+  getCheckoutTarget(portalToken: string, invoiceId: string): Promise<PortalCheckoutTarget>
+  settleStripeWebhookPayment(
+    input: StripeWebhookSettlementInput,
+  ): Promise<StripeWebhookSettlementResult>
 }

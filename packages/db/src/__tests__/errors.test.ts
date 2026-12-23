@@ -9,7 +9,11 @@ import {
   getPostgresErrorConstraint,
 } from '../errors'
 import { assertProjectWritable, buildPatch } from '../repositories/helpers'
-import { toPublicChangeOrderDto, toPublicMilestoneDto } from '../repositories/portal-repository'
+import {
+  toPublicChangeOrderDto,
+  toPublicInvoiceDto,
+  toPublicMilestoneDto,
+} from '../repositories/portal-repository'
 import { generatePortalToken } from '../repositories/project-repository'
 
 describe('database error helpers', () => {
@@ -152,6 +156,45 @@ describe('database error helpers', () => {
     expect(dto.title).toBe('Add HubSpot sync')
     expect(dto.amountDeltaMinor).toBe(250_000)
     expect(dto.daysDelta).toBe(5)
+  })
+
+  it('strips internal fields in toPublicInvoiceDto and rejects draft rows', () => {
+    const now = new Date('2026-01-01T00:00:00Z')
+    const base = {
+      id: 'inv-1',
+      organizationId: 'org-secret',
+      projectId: 'proj-secret',
+      clientId: 'client-secret',
+      invoiceNumber: 'INV-0001',
+      currency: 'AUD' as const,
+      subtotalMinor: 100_000,
+      taxRateBps: 1000,
+      taxMinor: 10_000,
+      totalMinor: 110_000,
+      notes: 'Internal memo',
+      dueDate: now,
+      issuedAt: now,
+      paidAt: null,
+      voidedAt: null,
+      pdfStorageKey: 'private/inv-1.pdf',
+      createdAt: now,
+      updatedAt: now,
+    }
+
+    expect(() => toPublicInvoiceDto({ ...base, status: 'draft', issuedAt: null })).toThrow(
+      'Draft invoices cannot be projected to the public portal.',
+    )
+
+    const dto = toPublicInvoiceDto({ ...base, status: 'sent' })
+    expect(Object.keys(dto)).not.toContain('organizationId')
+    expect(Object.keys(dto)).not.toContain('projectId')
+    expect(Object.keys(dto)).not.toContain('clientId')
+    expect(Object.keys(dto)).not.toContain('pdfStorageKey')
+    expect(Object.keys(dto)).not.toContain('notes')
+    expect(Object.keys(dto)).not.toContain('createdAt')
+    expect(Object.keys(dto)).not.toContain('updatedAt')
+    expect(dto.invoiceNumber).toBe('INV-0001')
+    expect(dto.totalMinor).toBe(110_000)
   })
 })
 

@@ -25,6 +25,7 @@ export { DrizzleMilestoneRepository } from './repositories/milestone-repository'
 export {
   DrizzlePortalRepository,
   toPublicChangeOrderDto,
+  toPublicInvoiceDto,
   toPublicMilestoneDto,
 } from './repositories/portal-repository'
 export { DrizzleProjectRepository, generatePortalToken } from './repositories/project-repository'
@@ -33,14 +34,18 @@ export type {
   ChangeOrderRepository,
   MilestoneRecord,
   MilestoneRepository,
+  PortalCheckoutTarget,
   PortalRepository,
   ProjectDetailRecord,
   ProjectListItem,
   ProjectRecord,
   ProjectRepository,
   PublicPortalChangeOrderDTO,
+  PublicPortalInvoiceDTO,
   PublicPortalMilestoneDTO,
   PublicPortalView,
+  StripeWebhookSettlementInput,
+  StripeWebhookSettlementResult,
 } from './repositories/project-types'
 export type {
   ClientRecord,
