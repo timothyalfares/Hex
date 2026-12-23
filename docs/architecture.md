@@ -64,7 +64,7 @@ Hex/
   - *Slice 4 (Done):* Triggered Milestone & Change-Order Invoicing, Stripe Checkout, Double-Entry Ledger, CSV & Print-to-PDF Export
   - *Slice 5 (Done — Zero-AWS MVP Launch Readiness):* `ResendEmailAdapter`, `InMemoryRateLimitAdapter` / `UpstashRateLimitAdapter`, best-effort transactional email hooks, `/api/public/portal/*` & `/api/auth/*` rate limiting, Hex Studio landing/auth/legal pages, `/api/health?check=db`, `docs/deploy-mvp.md`
 - **Stage 2 (Beta → Paid Production Readiness):**
-  - *Slice 6 (Done, dashboard issuer block pending):* Client-ready invoices & studio legal/remittance profile (legal name, ABN/Tax ID, address, payment terms, EFT/bank details, clickable client portal invoice/PDF view, linked project invoices list)
+  - *Slice 6 (Done):* Client-ready invoices & studio legal/remittance profile (legal name, ABN/Tax ID, address, payment terms, EFT/bank details, clickable client portal invoice/PDF view, linked project invoices list)
   - *Slice 7:* Team invites & workspace role management UI (`Owner` / `Admin` / `Member`, `sendInvitationEmail` hook, `/accept-invite` — zero DB migration)
   - *Slice 8:* Password recovery (`/forgot-password`, `/reset-password`) + Starter 1-project gate / Stripe Subscriptions (`$49/mo` Studio plan + Customer Portal)
   - *Tier 2 Polish:* Remaining AppSec follow-ups (`M-1`, `M-2`, `M-4`, `L-6`), clickable `/demo` sample client portal, studio logo upload

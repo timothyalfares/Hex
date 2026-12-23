@@ -1,6 +1,6 @@
 # Spec 006: Client-Ready Invoices & Studio Remittance Profile
 
-- **Status:** Implemented (dashboard issuer block deferred)
+- **Status:** Implemented
 - **Phase:** Stage 2 (Slice 6 — Beta → Paid Production Readiness)
 - **Date:** 2026-12-24
 
@@ -49,10 +49,10 @@ Migration via `db-migration` skill (`pnpm db:generate`), additive only, no destr
 
 ## 6. Acceptance Criteria & Tests
 
-- [ ] Unit tests in `@hex/core`: due-date calc (0, 14, 30 days, month/DST boundaries), profile schema bounds, display model with/without snapshot.
-- [ ] API tests: role gating on profile PATCH, cross-tenant portal invoice 404, draft/void hidden, snapshot immutability after profile edit.
-- [ ] UI smoke: settings form saves; portal list → detail → print view renders.
-- [ ] `pnpm verify` passes.
+- [x] Unit tests in `@hex/core`: due-date calc (0, 14, 30 days, month/DST boundaries), profile schema bounds, display model with/without snapshot.
+- [x] API tests: role gating on profile PATCH, cross-tenant portal invoice 404, draft/void hidden, snapshot immutability after profile edit.
+- [ ] UI smoke: settings form saves; portal list → detail → print view renders (migration `0006` applied locally; manual browser check remaining).
+- [x] `pnpm verify` passes.
 
 ## 7. Micro-Task Plan (checks deferred to the end)
 

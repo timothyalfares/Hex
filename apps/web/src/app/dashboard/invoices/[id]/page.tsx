@@ -1,8 +1,9 @@
 import { InvoiceDetail } from '@/components/invoice-detail'
 import { getDb } from '@/server/db'
 import { requirePageTenant } from '@/server/session'
+import { buildIssuerSnapshot } from '@hex/core/business-profile'
 import { UuidParamSchema, hasAdminRole } from '@hex/core/schemas'
-import { DrizzleInvoiceRepository } from '@hex/db'
+import { DrizzleInvoiceRepository, DrizzleWorkspaceRepository } from '@hex/db'
 import { notFound } from 'next/navigation'
 
 export const dynamic = 'force-dynamic'
@@ -28,9 +29,16 @@ export default async function InvoiceDetailPage({ params }: InvoiceDetailPagePro
     notFound()
   }
 
+  const issuer =
+    detail.invoice.issuerSnapshot ??
+    buildIssuerSnapshot(
+      await new DrizzleWorkspaceRepository(getDb()).getBusinessProfile(tenant.organizationId),
+    )
+
   return (
     <InvoiceDetail
       workspaceName={tenant.organization.name}
+      issuer={issuer}
       canManageBilling={hasAdminRole(tenant.roles)}
       initialDetail={{
         invoice: {

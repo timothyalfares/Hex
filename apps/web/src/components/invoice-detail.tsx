@@ -1,5 +1,6 @@
 'use client'
 
+import type { IssuerSnapshot } from '@hex/core/business-profile'
 import type { InvoiceItemSourceType, LedgerAccountCode, LedgerEntryType } from '@hex/core/invoices'
 import { type CurrencyCode, formatMoney, money } from '@hex/core/money'
 import type { InvoiceStatus, PaymentStatus } from '@hex/core/states'
@@ -67,6 +68,8 @@ export interface SerializedInvoiceDetailData {
 
 interface InvoiceDetailProps {
   workspaceName: string
+  /** Frozen issuer snapshot, or the current business profile for not-yet-issued invoices. */
+  issuer: IssuerSnapshot
   canManageBilling: boolean
   initialDetail: SerializedInvoiceDetailData
 }
@@ -116,6 +119,7 @@ function formatLedgerAccount(code: string): string {
 
 export function InvoiceDetail({
   workspaceName,
+  issuer,
   canManageBilling,
   initialDetail,
 }: InvoiceDetailProps) {
@@ -339,7 +343,19 @@ export function InvoiceDetail({
       <article className="space-y-6 rounded-xl border border-surface-highest bg-surface-lowest p-6 sm:p-8 print:border-0 print:p-0">
         <div className="flex flex-col justify-between gap-4 border-b border-surface-highest pb-6 sm:flex-row sm:items-start">
           <div className="space-y-1">
-            <p className="font-headline text-[18px] font-bold text-on-surface">{workspaceName}</p>
+            <p className="font-headline text-[18px] font-bold text-on-surface">
+              {issuer.legalName ?? workspaceName}
+            </p>
+            {issuer.addressLines.map((line) => (
+              <p key={line} className="text-xs text-on-surface-variant">
+                {line}
+              </p>
+            ))}
+            {issuer.taxId ? (
+              <p className="text-xs text-on-surface-variant">
+                {issuer.taxIdLabel}: {issuer.taxId}
+              </p>
+            ) : null}
             <div className="flex flex-wrap items-center gap-2.5">
               <h1 className="font-mono text-[24px] font-bold text-primary">
                 {invoice.invoiceNumber}
@@ -455,11 +471,23 @@ export function InvoiceDetail({
           </div>
         </div>
 
+        {issuer.bankDetails && invoice.status !== 'paid' ? (
+          <div className="rounded-lg bg-surface p-4 text-xs text-on-surface-variant">
+            <p className="mb-1 font-semibold text-on-surface">Payment details</p>
+            <p className="whitespace-pre-wrap">{issuer.bankDetails}</p>
+          </div>
+        ) : null}
+
         {invoice.notes ? (
           <div className="rounded-lg bg-surface p-4 text-xs text-on-surface-variant">
             <p className="mb-1 font-semibold text-on-surface">Notes</p>
             <p className="whitespace-pre-wrap">{invoice.notes}</p>
           </div>
+        ) : null}
+        {issuer.invoiceFooter ? (
+          <p className="whitespace-pre-wrap border-t border-surface-highest pt-4 text-xs text-on-surface-variant">
+            {issuer.invoiceFooter}
+          </p>
         ) : null}
       </article>
 
