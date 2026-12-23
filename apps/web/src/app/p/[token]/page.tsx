@@ -71,6 +71,22 @@ export default async function PublicPortalPage({ params }: PublicPortalPageProps
         revisionRequestedAt: row.revisionRequestedAt ? row.revisionRequestedAt.toISOString() : null,
       }))}
       initialSummary={portal.summary}
+      initialChangeOrders={portal.changeOrders.map((row) => ({
+        id: row.id,
+        title: row.title,
+        description: row.description,
+        amountDeltaMinor: row.amountDeltaMinor,
+        currency: row.currency,
+        daysDelta: row.daysDelta,
+        status: row.status,
+        sentAt: row.sentAt ? row.sentAt.toISOString() : null,
+        approvedAt: row.approvedAt ? row.approvedAt.toISOString() : null,
+        approvedBy: row.approvedBy,
+        declinedAt: row.declinedAt ? row.declinedAt.toISOString() : null,
+        declinedBy: row.declinedBy,
+        declineNote: row.declineNote,
+      }))}
+      initialChangeOrderSummary={portal.changeOrderSummary}
     />
   )
 }

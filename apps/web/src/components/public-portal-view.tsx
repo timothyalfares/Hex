@@ -1,21 +1,30 @@
 'use client'
 
+import {
+  type ChangeOrderSummary,
+  computeAdjustedScopeTotal,
+  computeChangeOrderSummary,
+} from '@hex/core/change-orders'
 import { getReadableContrastColor } from '@hex/core/color'
 import { type CurrencyCode, formatMoney, money } from '@hex/core/money'
 import { type MilestoneSummary, computeMilestoneSummary } from '@hex/core/projects'
-import type { MilestoneStatus, ProjectStatus } from '@hex/core/states'
+import type { ChangeOrderStatus, MilestoneStatus, ProjectStatus } from '@hex/core/states'
 import { hasControlChars } from '@hex/core/validation'
 import {
   AlertTriangle,
   Calendar,
   CheckCircle2,
+  Clock,
   Lock,
   MessageSquare,
+  Minus,
   PenLine,
   X,
+  XCircle,
 } from 'lucide-react'
 import { useParams, useRouter } from 'next/navigation'
 import { type FormEvent, useEffect, useRef, useState } from 'react'
+import { formatDaysDelta, formatSignedDelta } from './project-change-orders'
 
 export interface SerializedPortalWorkspace {
   name: string
@@ -49,12 +58,30 @@ export interface SerializedPortalMilestone {
   revisionRequestedAt: string | null
 }
 
+export interface SerializedPortalChangeOrder {
+  id: string
+  title: string
+  description: string | null
+  amountDeltaMinor: number
+  currency: CurrencyCode
+  daysDelta: number
+  status: Exclude<ChangeOrderStatus, 'draft'>
+  sentAt: string | null
+  approvedAt: string | null
+  approvedBy: string | null
+  declinedAt: string | null
+  declinedBy: string | null
+  declineNote: string | null
+}
+
 interface PublicPortalViewProps {
   initialWorkspace: SerializedPortalWorkspace
   initialProject: SerializedPortalProject
   initialClient: SerializedPortalClient
   initialMilestones: SerializedPortalMilestone[]
   initialSummary: MilestoneSummary
+  initialChangeOrders: SerializedPortalChangeOrder[]
+  initialChangeOrderSummary: ChangeOrderSummary
 }
 
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/
@@ -92,6 +119,27 @@ const MILESTONE_STATUS_STYLES: Record<
   },
 }
 
+const CHANGE_ORDER_STATUS_STYLES: Record<
+  Exclude<ChangeOrderStatus, 'draft'>,
+  { label: string; badge: string; dot: string }
+> = {
+  sent: {
+    label: 'Awaiting approval',
+    badge: 'bg-warning-container text-on-warning-container',
+    dot: 'bg-warning',
+  },
+  approved: {
+    label: 'Approved',
+    badge: 'bg-success-container text-on-success-container',
+    dot: 'bg-success',
+  },
+  declined: {
+    label: 'Declined',
+    badge: 'bg-danger-container text-on-danger-container',
+    dot: 'bg-danger',
+  },
+}
+
 const SHORT_DATE_FORMATTER = new Intl.DateTimeFormat('en-GB', {
   day: '2-digit',
   month: 'short',
@@ -114,6 +162,8 @@ function normalizeMilestone(item: SerializedPortalMilestone): SerializedPortalMi
 type ActiveModal =
   | { kind: 'sign-off'; milestone: SerializedPortalMilestone }
   | { kind: 'request-changes'; milestone: SerializedPortalMilestone }
+  | { kind: 'approve-co'; changeOrder: SerializedPortalChangeOrder }
+  | { kind: 'decline-co'; changeOrder: SerializedPortalChangeOrder }
   | null
 
 export function PublicPortalView({
@@ -122,6 +172,8 @@ export function PublicPortalView({
   initialClient,
   initialMilestones,
   initialSummary,
+  initialChangeOrders,
+  initialChangeOrderSummary,
 }: PublicPortalViewProps) {
   const params = useParams<{ token: string }>()
   const router = useRouter()
@@ -133,6 +185,10 @@ export function PublicPortalView({
   const [client, setClient] = useState<SerializedPortalClient>(initialClient)
   const [milestones, setMilestones] = useState<SerializedPortalMilestone[]>(initialMilestones)
   const [summary, setSummary] = useState<MilestoneSummary>(initialSummary)
+  const [changeOrders, setChangeOrders] =
+    useState<SerializedPortalChangeOrder[]>(initialChangeOrders)
+  const [changeOrderSummary, setChangeOrderSummary] =
+    useState<ChangeOrderSummary>(initialChangeOrderSummary)
 
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -140,6 +196,7 @@ export function PublicPortalView({
   const [activeModal, setActiveModal] = useState<ActiveModal>(null)
   const [signerName, setSignerName] = useState('')
   const [revisionNote, setRevisionNote] = useState('')
+  const [declineNote, setDeclineNote] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [modalError, setModalError] = useState<string | null>(null)
 
@@ -183,8 +240,18 @@ export function PublicPortalView({
         client?: SerializedPortalClient
         milestones?: SerializedPortalMilestone[]
         summary?: MilestoneSummary
+        changeOrders?: SerializedPortalChangeOrder[]
+        changeOrderSummary?: ChangeOrderSummary
       } | null
-      if (!body?.workspace || !body.project || !body.client || !body.milestones || !body.summary) {
+      if (
+        !body?.workspace ||
+        !body.project ||
+        !body.client ||
+        !body.milestones ||
+        !body.summary ||
+        !body.changeOrders ||
+        !body.changeOrderSummary
+      ) {
         return
       }
       setWorkspace(body.workspace)
@@ -192,6 +259,8 @@ export function PublicPortalView({
       setClient(body.client)
       setMilestones(body.milestones.map(normalizeMilestone))
       setSummary(body.summary)
+      setChangeOrders(body.changeOrders)
+      setChangeOrderSummary(body.changeOrderSummary)
     } catch {
       // Keep current rendered state if background refresh fails
     }
@@ -212,6 +281,23 @@ export function PublicPortalView({
     setSignerName('')
     setRevisionNote('')
     setActiveModal({ kind: 'request-changes', milestone })
+  }
+
+  function openApproveChangeOrderModal(changeOrder: SerializedPortalChangeOrder) {
+    setError(null)
+    setNotice(null)
+    setModalError(null)
+    setSignerName('')
+    setActiveModal({ kind: 'approve-co', changeOrder })
+  }
+
+  function openDeclineChangeOrderModal(changeOrder: SerializedPortalChangeOrder) {
+    setError(null)
+    setNotice(null)
+    setModalError(null)
+    setSignerName('')
+    setDeclineNote('')
+    setActiveModal({ kind: 'decline-co', changeOrder })
   }
 
   function validateSignerName(raw: string): string | null {
@@ -336,6 +422,117 @@ export function PublicPortalView({
     }
   }
 
+  async function handleApproveChangeOrderSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!activeModal || activeModal.kind !== 'approve-co') return
+
+    const nameErr = validateSignerName(signerName)
+    if (nameErr) {
+      setModalError(nameErr)
+      return
+    }
+
+    setSubmitting(true)
+    setModalError(null)
+    try {
+      const url = `/api/public/portal/${encodeURIComponent(token)}/change-orders/${activeModal.changeOrder.id}/approve`
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ signerName: signerName.trim() }),
+      })
+      const body = (await res.json().catch(() => null)) as {
+        changeOrder?: SerializedPortalChangeOrder
+        error?: { message?: string }
+      } | null
+
+      if (!res.ok || !body?.changeOrder) {
+        if (res.status === 404) {
+          setActiveModal(null)
+          setError(body?.error?.message ?? 'This change order is no longer available.')
+          await refreshPortal()
+          return
+        }
+        setModalError(body?.error?.message ?? 'Could not approve this change order.')
+        if (res.status === 409) {
+          await refreshPortal()
+        }
+        return
+      }
+
+      const updated = body.changeOrder
+      const nextChangeOrders = changeOrders.map((item) => (item.id === updated.id ? updated : item))
+      setChangeOrders(nextChangeOrders)
+      setChangeOrderSummary(computeChangeOrderSummary(nextChangeOrders, project.currency))
+      setActiveModal(null)
+      setNotice(`Change order "${updated.title}" has been approved.`)
+    } catch {
+      setModalError('Failed to submit approval. Please try again.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function handleDeclineChangeOrderSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!activeModal || activeModal.kind !== 'decline-co') return
+
+    const nameErr = validateSignerName(signerName)
+    if (nameErr) {
+      setModalError(nameErr)
+      return
+    }
+
+    const trimmedNote = declineNote.trim()
+    if (trimmedNote.length > 1000) {
+      setModalError('Decline notes must be at most 1000 characters.')
+      return
+    }
+
+    setSubmitting(true)
+    setModalError(null)
+    try {
+      const url = `/api/public/portal/${encodeURIComponent(token)}/change-orders/${activeModal.changeOrder.id}/decline`
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          signerName: signerName.trim(),
+          note: trimmedNote || null,
+        }),
+      })
+      const body = (await res.json().catch(() => null)) as {
+        changeOrder?: SerializedPortalChangeOrder
+        error?: { message?: string }
+      } | null
+
+      if (!res.ok || !body?.changeOrder) {
+        if (res.status === 404) {
+          setActiveModal(null)
+          setError(body?.error?.message ?? 'This change order is no longer available.')
+          await refreshPortal()
+          return
+        }
+        setModalError(body?.error?.message ?? 'Could not decline this change order.')
+        if (res.status === 409) {
+          await refreshPortal()
+        }
+        return
+      }
+
+      const updated = body.changeOrder
+      const nextChangeOrders = changeOrders.map((item) => (item.id === updated.id ? updated : item))
+      setChangeOrders(nextChangeOrders)
+      setChangeOrderSummary(computeChangeOrderSummary(nextChangeOrders, project.currency))
+      setActiveModal(null)
+      setNotice(`Change order "${updated.title}" has been declined.`)
+    } catch {
+      setModalError('Failed to submit decline. Please try again.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
   return (
     <div className="flex min-h-screen flex-col bg-surface-low text-on-surface">
       {/* Contrast-safe branded portal header */}
@@ -379,8 +576,8 @@ export function PublicPortalView({
             <Lock className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>
               {project.status === 'completed'
-                ? 'This project is completed and read-only. You can review all milestones and sign-offs below.'
-                : 'This project is not currently accepting milestone sign-offs.'}
+                ? 'This project is completed and read-only. You can review all milestones, change orders, and approvals below.'
+                : 'This project is not currently accepting milestone sign-offs or change-order approvals.'}
             </span>
           </div>
         ) : null}
@@ -400,16 +597,33 @@ export function PublicPortalView({
           </output>
         ) : null}
 
-        {/* Unified 3-column financial & approval summary */}
+        {/* Unified 4-column financial, milestone & change-order summary */}
         <section
           aria-label="Project summary"
-          className="grid grid-cols-1 divide-y divide-surface-highest rounded-xl border border-surface-highest bg-surface-lowest sm:grid-cols-3 sm:divide-x sm:divide-y-0"
+          className="grid grid-cols-1 divide-y divide-surface-highest rounded-xl border border-surface-highest bg-surface-lowest sm:grid-cols-2 sm:divide-x lg:grid-cols-4 lg:divide-y-0"
         >
-          <div className="flex items-center justify-between gap-4 px-5 py-3.5">
-            <span className="text-xs font-semibold text-on-surface-variant">Total value</span>
-            <span className="font-mono text-[18px] font-medium tabular-nums text-on-surface">
-              {formatMoney(money(summary.totalMinor, summary.currency))}
-            </span>
+          <div className="flex flex-col justify-between gap-1 px-5 py-3.5">
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-xs font-semibold text-on-surface-variant">Adjusted scope</span>
+              <span className="font-mono text-[18px] font-medium tabular-nums text-on-surface">
+                {formatMoney(
+                  computeAdjustedScopeTotal(
+                    summary.totalMinor,
+                    changeOrderSummary.approvedDeltaMinor,
+                    summary.currency,
+                  ),
+                )}
+              </span>
+            </div>
+            {changeOrderSummary.approvedDeltaMinor !== 0 ? (
+              <p className="text-right font-mono text-[11px] tabular-nums text-on-surface-variant">
+                Base {formatMoney(money(summary.totalMinor, summary.currency))} · CO{' '}
+                {formatSignedDelta(
+                  changeOrderSummary.approvedDeltaMinor,
+                  changeOrderSummary.currency,
+                )}
+              </p>
+            ) : null}
           </div>
 
           <div className="flex items-center justify-between gap-4 px-5 py-3.5">
@@ -426,6 +640,18 @@ export function PublicPortalView({
             <span className="font-headline text-[22px] font-bold tabular-nums text-on-surface">
               {summary.signedOffCount} / {summary.totalCount}
             </span>
+          </div>
+
+          <div className="flex flex-col justify-between gap-1 px-5 py-3.5">
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-xs font-semibold text-on-surface-variant">Change orders</span>
+              <span className="font-headline text-[20px] font-bold tabular-nums text-on-surface">
+                {changeOrderSummary.approvedCount} approved
+              </span>
+            </div>
+            <p className="text-right text-[11px] tabular-nums text-on-surface-variant">
+              {changeOrderSummary.sentCount} pending · {changeOrderSummary.totalCount} total
+            </p>
           </div>
         </section>
 
@@ -546,6 +772,141 @@ export function PublicPortalView({
                           >
                             <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
                             Request Changes
+                          </button>
+                        </div>
+                      ) : null}
+                    </div>
+                  </article>
+                )
+              })}
+            </div>
+          )}
+        </section>
+
+        {/* Change Orders */}
+        <section aria-label="Change orders" className="space-y-4">
+          <div>
+            <h2 className="font-headline text-[22px] font-bold tracking-[-0.25px] text-on-surface">
+              Change orders
+            </h2>
+            <p className="text-sm tabular-nums text-on-surface-variant">
+              {changeOrders.length} {changeOrders.length === 1 ? 'change order' : 'change orders'}
+            </p>
+          </div>
+
+          {changeOrders.length === 0 ? (
+            <div className="rounded-xl border border-surface-highest bg-surface-lowest px-6 py-12 text-center">
+              <p className="font-headline text-[18px] font-bold text-on-surface">
+                No change orders published yet
+              </p>
+              <p className="mt-1 text-sm text-on-surface-variant">
+                Any scope additions, timeline updates, or credits shared by your studio will appear
+                here for review.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {changeOrders.map((co) => {
+                const style = CHANGE_ORDER_STATUS_STYLES[co.status]
+                const isCredit = co.amountDeltaMinor < 0
+                const showActions = canActOnMilestones && co.status === 'sent'
+
+                return (
+                  <article
+                    key={co.id}
+                    className="rounded-xl border border-surface-highest bg-surface-lowest p-5 sm:p-6"
+                  >
+                    <div className="space-y-3">
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div className="min-w-0 flex-1 space-y-1.5">
+                          <div className="flex flex-wrap items-center gap-2.5">
+                            <h3 className="font-headline text-[18px] font-bold leading-6 tracking-[-0.15px] text-on-surface">
+                              {co.title}
+                            </h3>
+                            <span
+                              className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${style.badge}`}
+                            >
+                              <span
+                                className={`h-1.5 w-1.5 rounded-full ${style.dot}`}
+                                aria-hidden="true"
+                              />
+                              {style.label}
+                            </span>
+                            {isCredit ? (
+                              <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-danger-container px-2.5 py-0.5 text-xs font-semibold text-on-danger-container">
+                                <Minus className="h-3 w-3" aria-hidden="true" />
+                                Scope credit
+                              </span>
+                            ) : null}
+                          </div>
+
+                          {co.description ? (
+                            <p className="text-sm text-on-surface-variant">{co.description}</p>
+                          ) : null}
+                        </div>
+
+                        <div className="shrink-0 text-left sm:text-right">
+                          <p
+                            className={`font-mono text-[18px] font-medium tabular-nums ${
+                              isCredit ? 'text-danger' : 'text-on-surface'
+                            }`}
+                          >
+                            {formatSignedDelta(co.amountDeltaMinor, co.currency)}
+                          </p>
+                          <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs tabular-nums text-on-surface-variant sm:justify-end">
+                            <span className="inline-flex items-center gap-1">
+                              <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                              {formatDaysDelta(co.daysDelta)}
+                            </span>
+                            {co.status === 'sent' && co.sentAt ? (
+                              <span>Sent {formatShortDate(co.sentAt)}</span>
+                            ) : null}
+                          </div>
+                        </div>
+                      </div>
+
+                      {co.status === 'approved' && co.approvedAt ? (
+                        <div className="inline-flex items-center gap-1.5 rounded-lg bg-success-container px-3 py-2 text-xs font-medium text-on-success-container">
+                          <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                          <span>
+                            Approved by {co.approvedBy} on {formatShortDate(co.approvedAt)}
+                          </span>
+                        </div>
+                      ) : null}
+
+                      {co.status === 'declined' && co.declinedAt ? (
+                        <div className="space-y-1 rounded-lg bg-danger-container px-3 py-2.5 text-xs text-on-danger-container">
+                          <p className="flex items-center gap-1.5 font-semibold">
+                            <XCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                            <span>
+                              Declined by {co.declinedBy} on {formatShortDate(co.declinedAt)}
+                            </span>
+                          </p>
+                          {co.declineNote ? (
+                            <p className="whitespace-pre-wrap">{co.declineNote}</p>
+                          ) : null}
+                        </div>
+                      ) : null}
+
+                      {showActions ? (
+                        <div className="flex flex-wrap items-center gap-2.5 pt-2">
+                          <button
+                            type="button"
+                            onClick={() => openApproveChangeOrderModal(co)}
+                            style={{ backgroundColor: safeBrandColor, color: brandFg }}
+                            className="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold transition-opacity duration-150 hover:opacity-90"
+                          >
+                            <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            Approve
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => openDeclineChangeOrderModal(co)}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-surface-highest bg-surface-lowest px-4 py-2 text-xs font-semibold text-on-surface-variant transition-colors duration-150 hover:border-outline-variant hover:text-on-surface"
+                          >
+                            <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                            Decline
                           </button>
                         </div>
                       ) : null}
@@ -753,6 +1114,248 @@ export function PublicPortalView({
                   className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-on-primary transition-colors duration-150 hover:bg-primary-container disabled:opacity-50"
                 >
                   {submitting ? 'Submitting...' : 'Send feedback'}
+                </button>
+              </div>
+            </form>
+          </dialog>
+        </div>
+      ) : null}
+      {/* Approve Change Order modal */}
+      {activeModal?.kind === 'approve-co' ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-on-surface/40 p-4 backdrop-blur-[1px]">
+          <dialog
+            open
+            aria-modal="true"
+            aria-labelledby="approve-co-modal-title"
+            className="relative m-0 w-full max-w-md rounded-2xl border border-surface-highest bg-surface-lowest p-6 text-left shadow-xl"
+          >
+            <div className="mb-4 flex items-center justify-between">
+              <h2
+                id="approve-co-modal-title"
+                className="font-headline text-[22px] font-bold tracking-[-0.25px] text-on-surface"
+              >
+                Approve Change Order
+              </h2>
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => setActiveModal(null)}
+                aria-label="Close modal"
+                className="rounded-lg p-1 text-on-surface-variant hover:bg-surface-container hover:text-on-surface disabled:opacity-50"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="mb-4 space-y-1.5 rounded-lg bg-surface-low px-3.5 py-2.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-sm font-semibold text-on-surface">
+                  {activeModal.changeOrder.title}
+                </p>
+                {activeModal.changeOrder.amountDeltaMinor < 0 ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-danger-container px-2 py-0.5 text-[11px] font-semibold text-on-danger-container">
+                    <Minus className="h-3 w-3" aria-hidden="true" />
+                    Scope credit
+                  </span>
+                ) : null}
+              </div>
+              <p className="flex flex-wrap items-center gap-2 text-xs text-on-surface-variant">
+                <span
+                  className={`font-mono font-medium tabular-nums ${
+                    activeModal.changeOrder.amountDeltaMinor < 0 ? 'text-danger' : 'text-on-surface'
+                  }`}
+                >
+                  {formatSignedDelta(
+                    activeModal.changeOrder.amountDeltaMinor,
+                    activeModal.changeOrder.currency,
+                  )}
+                </span>
+                <span className="text-outline-variant">·</span>
+                <span className="tabular-nums">
+                  {formatDaysDelta(activeModal.changeOrder.daysDelta)}
+                </span>
+              </p>
+            </div>
+
+            <form onSubmit={handleApproveChangeOrderSubmit} className="space-y-4">
+              <div>
+                <label
+                  htmlFor="approve-co-name"
+                  className="mb-1 block text-xs font-semibold text-on-surface-variant"
+                >
+                  Full name *
+                </label>
+                <input
+                  ref={nameInputRef}
+                  id="approve-co-name"
+                  type="text"
+                  required
+                  minLength={2}
+                  maxLength={120}
+                  value={signerName}
+                  onChange={(e) => setSignerName(e.target.value)}
+                  placeholder="Enter your full name to approve"
+                  className="w-full rounded-lg border border-surface-highest bg-surface-lowest px-3 py-2 text-sm text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none"
+                />
+                <p className="mt-1 text-xs text-on-surface-variant">
+                  This records an immutable, timestamped change-order approval.
+                </p>
+              </div>
+
+              {modalError ? (
+                <p
+                  role="alert"
+                  className="rounded-lg border border-danger/20 bg-danger-container px-3 py-2 text-xs text-on-danger-container"
+                >
+                  {modalError}
+                </p>
+              ) : null}
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => setActiveModal(null)}
+                  className="rounded-lg border border-surface-highest bg-surface-lowest px-4 py-2 text-sm font-medium text-on-surface-variant hover:border-outline-variant hover:text-on-surface disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  style={{ backgroundColor: safeBrandColor, color: brandFg }}
+                  className="rounded-lg px-4 py-2 text-sm font-semibold transition-opacity duration-150 hover:opacity-90 disabled:opacity-50"
+                >
+                  {submitting ? 'Approving...' : 'Confirm approval'}
+                </button>
+              </div>
+            </form>
+          </dialog>
+        </div>
+      ) : null}
+
+      {/* Decline Change Order modal */}
+      {activeModal?.kind === 'decline-co' ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-on-surface/40 p-4 backdrop-blur-[1px]">
+          <dialog
+            open
+            aria-modal="true"
+            aria-labelledby="decline-co-modal-title"
+            className="relative m-0 w-full max-w-md rounded-2xl border border-surface-highest bg-surface-lowest p-6 text-left shadow-xl"
+          >
+            <div className="mb-4 flex items-center justify-between">
+              <h2
+                id="decline-co-modal-title"
+                className="font-headline text-[22px] font-bold tracking-[-0.25px] text-on-surface"
+              >
+                Decline Change Order
+              </h2>
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => setActiveModal(null)}
+                aria-label="Close modal"
+                className="rounded-lg p-1 text-on-surface-variant hover:bg-surface-container hover:text-on-surface disabled:opacity-50"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="mb-4 space-y-1.5 rounded-lg bg-surface-low px-3.5 py-2.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-sm font-semibold text-on-surface">
+                  {activeModal.changeOrder.title}
+                </p>
+                {activeModal.changeOrder.amountDeltaMinor < 0 ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-danger-container px-2 py-0.5 text-[11px] font-semibold text-on-danger-container">
+                    <Minus className="h-3 w-3" aria-hidden="true" />
+                    Scope credit
+                  </span>
+                ) : null}
+              </div>
+              <p className="flex flex-wrap items-center gap-2 text-xs text-on-surface-variant">
+                <span
+                  className={`font-mono font-medium tabular-nums ${
+                    activeModal.changeOrder.amountDeltaMinor < 0 ? 'text-danger' : 'text-on-surface'
+                  }`}
+                >
+                  {formatSignedDelta(
+                    activeModal.changeOrder.amountDeltaMinor,
+                    activeModal.changeOrder.currency,
+                  )}
+                </span>
+                <span className="text-outline-variant">·</span>
+                <span className="tabular-nums">
+                  {formatDaysDelta(activeModal.changeOrder.daysDelta)}
+                </span>
+              </p>
+            </div>
+
+            <form onSubmit={handleDeclineChangeOrderSubmit} className="space-y-4">
+              <div>
+                <label
+                  htmlFor="decline-co-name"
+                  className="mb-1 block text-xs font-semibold text-on-surface-variant"
+                >
+                  Full name *
+                </label>
+                <input
+                  ref={nameInputRef}
+                  id="decline-co-name"
+                  type="text"
+                  required
+                  minLength={2}
+                  maxLength={120}
+                  value={signerName}
+                  onChange={(e) => setSignerName(e.target.value)}
+                  placeholder="Enter your full name"
+                  className="w-full rounded-lg border border-surface-highest bg-surface-lowest px-3 py-2 text-sm text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="decline-co-note"
+                  className="mb-1 block text-xs font-semibold text-on-surface-variant"
+                >
+                  Reason (optional)
+                </label>
+                <textarea
+                  id="decline-co-note"
+                  rows={3}
+                  maxLength={1000}
+                  value={declineNote}
+                  onChange={(e) => setDeclineNote(e.target.value)}
+                  placeholder="Optional note explaining why this change order is declined..."
+                  className="w-full rounded-lg border border-surface-highest bg-surface-lowest px-3 py-2 text-sm text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none"
+                />
+                <p className="mt-1 text-xs text-on-surface-variant">Up to 1,000 characters.</p>
+              </div>
+
+              {modalError ? (
+                <p
+                  role="alert"
+                  className="rounded-lg border border-danger/20 bg-danger-container px-3 py-2 text-xs text-on-danger-container"
+                >
+                  {modalError}
+                </p>
+              ) : null}
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => setActiveModal(null)}
+                  className="rounded-lg border border-surface-highest bg-surface-lowest px-4 py-2 text-sm font-medium text-on-surface-variant hover:border-outline-variant hover:text-on-surface disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="rounded-lg bg-danger px-4 py-2 text-sm font-semibold text-on-primary transition-opacity duration-150 hover:opacity-90 disabled:opacity-50"
+                >
+                  {submitting ? 'Declining...' : 'Confirm decline'}
                 </button>
               </div>
             </form>
