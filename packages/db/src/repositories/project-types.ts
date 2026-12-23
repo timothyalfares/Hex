@@ -1,3 +1,9 @@
+import type {
+  AgencyChangeOrderStatus,
+  ChangeOrderSummary,
+  CreateChangeOrderInput,
+  UpdateChangeOrderInput,
+} from '@hex/core/change-orders'
 import type { CurrencyCode } from '@hex/core/money'
 import type {
   AgencyMilestoneStatus,
@@ -10,7 +16,7 @@ import type {
   UpdateMilestoneInput,
   UpdateProjectInput,
 } from '@hex/core/projects'
-import type { MilestoneStatus, ProjectStatus } from '@hex/core/states'
+import type { ChangeOrderStatus, MilestoneStatus, ProjectStatus } from '@hex/core/states'
 
 export interface ProjectRecord {
   id: string
@@ -53,6 +59,26 @@ export interface MilestoneRecord {
   updatedAt: Date
 }
 
+export interface ChangeOrderRecord {
+  id: string
+  organizationId: string
+  projectId: string
+  title: string
+  description: string | null
+  amountDeltaMinor: number
+  currency: CurrencyCode
+  daysDelta: number
+  status: ChangeOrderStatus
+  sentAt: Date | null
+  approvedAt: Date | null
+  approvedBy: string | null
+  declinedAt: Date | null
+  declinedBy: string | null
+  declineNote: string | null
+  createdAt: Date
+  updatedAt: Date
+}
+
 export interface ProjectDetailRecord {
   project: ProjectRecord
   client: {
@@ -63,6 +89,28 @@ export interface ProjectDetailRecord {
   }
   milestones: MilestoneRecord[]
   summary: MilestoneSummary
+  changeOrders: ChangeOrderRecord[]
+  changeOrderSummary: ChangeOrderSummary
+}
+
+/**
+ * Explicit public portal allowlist — intentionally excludes `organizationId`, `projectId`,
+ * `createdAt`, `updatedAt`, and `draft` change orders.
+ */
+export interface PublicPortalChangeOrderDTO {
+  id: string
+  title: string
+  description: string | null
+  amountDeltaMinor: number
+  currency: CurrencyCode
+  daysDelta: number
+  status: Exclude<ChangeOrderStatus, 'draft'>
+  sentAt: Date | null
+  approvedAt: Date | null
+  approvedBy: string | null
+  declinedAt: Date | null
+  declinedBy: string | null
+  declineNote: string | null
 }
 
 /**
@@ -159,6 +207,38 @@ export interface MilestoneRepository {
     actorId: string,
     projectId: string,
     milestoneId: string,
+  ): Promise<boolean>
+}
+
+export interface ChangeOrderRepository {
+  create(
+    organizationId: string,
+    actorId: string,
+    isAdmin: boolean,
+    projectId: string,
+    input: CreateChangeOrderInput,
+  ): Promise<ChangeOrderRecord | null>
+  update(
+    organizationId: string,
+    actorId: string,
+    isAdmin: boolean,
+    projectId: string,
+    changeOrderId: string,
+    input: UpdateChangeOrderInput,
+  ): Promise<ChangeOrderRecord | null>
+  transitionStatus(
+    organizationId: string,
+    actorId: string,
+    isAdmin: boolean,
+    projectId: string,
+    changeOrderId: string,
+    nextStatus: AgencyChangeOrderStatus,
+  ): Promise<ChangeOrderRecord | null>
+  delete(
+    organizationId: string,
+    actorId: string,
+    projectId: string,
+    changeOrderId: string,
   ): Promise<boolean>
 }
 

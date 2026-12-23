@@ -6,7 +6,7 @@ import type { ApiErrorCode } from '@hex/core/schemas'
  */
 export class RepoError extends Error {
   constructor(
-    public readonly status: 404 | 409,
+    public readonly status: 400 | 403 | 404 | 409,
     public readonly code: ApiErrorCode,
     message: string,
   ) {

@@ -7,11 +7,14 @@ export {
   getPostgresErrorCode,
   getPostgresErrorConstraint,
 } from './errors'
+export { DrizzleChangeOrderRepository } from './repositories/change-order-repository'
 export { DrizzleClientRepository } from './repositories/client-repository'
 export { DrizzleMilestoneRepository } from './repositories/milestone-repository'
 export { DrizzlePortalRepository, toPublicMilestoneDto } from './repositories/portal-repository'
 export { DrizzleProjectRepository, generatePortalToken } from './repositories/project-repository'
 export type {
+  ChangeOrderRecord,
+  ChangeOrderRepository,
   MilestoneRecord,
   MilestoneRepository,
   PortalRepository,
@@ -19,6 +22,7 @@ export type {
   ProjectListItem,
   ProjectRecord,
   ProjectRepository,
+  PublicPortalChangeOrderDTO,
   PublicPortalMilestoneDTO,
   PublicPortalView,
 } from './repositories/project-types'

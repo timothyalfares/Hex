@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto'
+import { computeChangeOrderSummary } from '@hex/core/change-orders'
 import type { CurrencyCode } from '@hex/core/money'
 import {
   type CreateProjectInput,
@@ -11,7 +12,7 @@ import { type ProjectStatus, transitionProject } from '@hex/core/states'
 import { and, asc, count, desc, eq, sql } from 'drizzle-orm'
 import type { Database } from '../client'
 import { RepoError, getPostgresErrorCode, getPostgresErrorConstraint } from '../errors'
-import { client, milestone, project, workspaceSettings } from '../schema'
+import { changeOrder, client, milestone, project, workspaceSettings } from '../schema'
 import { assertProjectWritable, buildPatch, writeAuditLog } from './helpers'
 import type {
   ProjectDetailRecord,
@@ -100,17 +101,30 @@ export class DrizzleProjectRepository implements ProjectRepository {
 
     if (!found) return null
 
-    const milestones = await this.db
-      .select()
-      .from(milestone)
-      .where(and(eq(milestone.projectId, projectId), eq(milestone.organizationId, organizationId)))
-      .orderBy(asc(milestone.sortOrder), asc(milestone.createdAt), asc(milestone.id))
+    const [milestones, changeOrders] = await Promise.all([
+      this.db
+        .select()
+        .from(milestone)
+        .where(
+          and(eq(milestone.projectId, projectId), eq(milestone.organizationId, organizationId)),
+        )
+        .orderBy(asc(milestone.sortOrder), asc(milestone.createdAt), asc(milestone.id)),
+      this.db
+        .select()
+        .from(changeOrder)
+        .where(
+          and(eq(changeOrder.projectId, projectId), eq(changeOrder.organizationId, organizationId)),
+        )
+        .orderBy(desc(changeOrder.createdAt), asc(changeOrder.id)),
+    ])
 
     return {
       project: found.project,
       client: found.client,
       milestones,
       summary: computeMilestoneSummary(milestones, found.project.currency),
+      changeOrders,
+      changeOrderSummary: computeChangeOrderSummary(changeOrders, found.project.currency),
     }
   }
 

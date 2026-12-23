@@ -9,7 +9,12 @@ import { and, eq, sql } from 'drizzle-orm'
 import type { Database } from '../client'
 import { RepoError, getPostgresErrorCode } from '../errors'
 import { milestone, project } from '../schema'
-import { assertProjectWritable, buildPatch, writeAuditLog } from './helpers'
+import {
+  assertAdjustedScopeNonNegative,
+  assertProjectWritable,
+  buildPatch,
+  writeAuditLog,
+} from './helpers'
 import type { MilestoneRecord, MilestoneRepository } from './project-types'
 
 export class DrizzleMilestoneRepository implements MilestoneRepository {
@@ -88,11 +93,12 @@ export class DrizzleMilestoneRepository implements MilestoneRepository {
     input: UpdateMilestoneInput,
   ): Promise<MilestoneRecord | null> {
     return this.db.transaction(async (tx) => {
+      const lockMode = input.amountMinor !== undefined ? 'update' : 'share'
       const [parentProject] = await tx
         .select({ status: project.status })
         .from(project)
         .where(and(eq(project.id, projectId), eq(project.organizationId, organizationId)))
-        .for('share')
+        .for(lockMode)
         .limit(1)
 
       if (!parentProject) return null
@@ -122,6 +128,15 @@ export class DrizzleMilestoneRepository implements MilestoneRepository {
         'sortOrder',
       ])
       if (changedFields.length === 0) return existing
+
+      if (patch.amountMinor !== undefined && patch.amountMinor < existing.amountMinor) {
+        await assertAdjustedScopeNonNegative(
+          tx,
+          organizationId,
+          projectId,
+          patch.amountMinor - existing.amountMinor,
+        )
+      }
 
       const [updated] = await tx.update(milestone).set(patch).where(scope).returning()
       if (!updated) return null
@@ -215,7 +230,7 @@ export class DrizzleMilestoneRepository implements MilestoneRepository {
           .select({ status: project.status })
           .from(project)
           .where(and(eq(project.id, projectId), eq(project.organizationId, organizationId)))
-          .for('share')
+          .for('update')
           .limit(1)
 
         if (!parentProject) return false
@@ -241,6 +256,8 @@ export class DrizzleMilestoneRepository implements MilestoneRepository {
         if (existing.status !== 'pending') {
           throw new RepoError(409, 'MILESTONE_LOCKED', 'Only pending milestones can be deleted.')
         }
+
+        await assertAdjustedScopeNonNegative(tx, organizationId, projectId, -existing.amountMinor)
 
         const [deleted] = await tx
           .delete(milestone)

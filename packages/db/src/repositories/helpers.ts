@@ -1,7 +1,7 @@
-import { eq } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import type { Database } from '../client'
 import { RepoError } from '../errors'
-import { auditLog, project } from '../schema'
+import { auditLog, changeOrder, milestone, project } from '../schema'
 
 export type DbTransaction = Parameters<Parameters<Database['transaction']>[0]>[0]
 
@@ -61,10 +61,58 @@ export function assertProjectWritable(status: string): void {
 }
 
 /**
- * Locks a portal project `FOR SHARE` inside a transaction to defeat archive/rotation races.
+ * Enforces the `$0` net-scope floor inside a transaction:
+ * `milestoneTotalMinor + approvedChangeOrderDeltaMinor + extraDeltaMinor >= 0`.
+ * Callers must already hold an appropriate lock on the parent `project` row.
+ */
+export async function assertAdjustedScopeNonNegative(
+  tx: DbTransaction,
+  organizationId: string,
+  projectId: string,
+  extraDeltaMinor: number,
+): Promise<void> {
+  const [[milestoneRow], [approvedCoRow]] = await Promise.all([
+    tx
+      .select({
+        total: sql<string>`COALESCE(SUM(${milestone.amountMinor})::bigint, 0)`,
+      })
+      .from(milestone)
+      .where(and(eq(milestone.projectId, projectId), eq(milestone.organizationId, organizationId))),
+    tx
+      .select({
+        total: sql<string>`COALESCE(SUM(${changeOrder.amountDeltaMinor})::bigint, 0)`,
+      })
+      .from(changeOrder)
+      .where(
+        and(
+          eq(changeOrder.projectId, projectId),
+          eq(changeOrder.organizationId, organizationId),
+          eq(changeOrder.status, 'approved'),
+        ),
+      ),
+  ])
+
+  const milestoneTotal = BigInt(milestoneRow?.total ?? '0')
+  const approvedCoDelta = BigInt(approvedCoRow?.total ?? '0')
+  if (milestoneTotal + approvedCoDelta + BigInt(extraDeltaMinor) < 0n) {
+    throw new RepoError(
+      409,
+      'CREDIT_EXCEEDS_SCOPE',
+      'Scope credit cannot reduce total approved project scope below zero.',
+    )
+  }
+}
+
+/**
+ * Locks a portal project `FOR SHARE` (or `FOR UPDATE` on credit approval) inside a transaction
+ * to defeat archive/rotation and concurrent credit-floor races.
  * Returns `404` for invalid, rotated, or `archived` tokens without leaking existence.
  */
-export async function lockActivePortalProject(tx: DbTransaction, portalToken: string) {
+export async function lockActivePortalProject(
+  tx: DbTransaction,
+  portalToken: string,
+  lockMode: 'share' | 'update' = 'share',
+) {
   const [proj] = await tx
     .select({
       id: project.id,
@@ -74,7 +122,7 @@ export async function lockActivePortalProject(tx: DbTransaction, portalToken: st
     })
     .from(project)
     .where(eq(project.portalToken, portalToken))
-    .for('share')
+    .for(lockMode)
     .limit(1)
 
   if (!proj || proj.status === 'archived') {
