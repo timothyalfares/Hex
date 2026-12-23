@@ -17,6 +17,7 @@ export const workspaceSettings = pgTable(
     defaultCurrency: text('default_currency').notNull().default('USD'),
     brandColor: text('brand_color').notNull().default('#0f172a'),
     invoicePrefix: text('invoice_prefix').notNull().default('INV'),
+    nextInvoiceSeq: integer('next_invoice_seq').notNull().default(1),
     defaultTaxRateBps: integer('default_tax_rate_bps').notNull().default(0),
     createdAt: timestamp('created_at').notNull().defaultNow(),
     updatedAt: timestamp('updated_at')
@@ -34,6 +35,7 @@ export const workspaceSettings = pgTable(
       'workspace_settings_invoice_prefix_chk',
       sql`${table.invoicePrefix} ~ '^[A-Z0-9-]{1,12}$'`,
     ),
+    check('workspace_settings_next_invoice_seq_chk', sql`${table.nextInvoiceSeq} >= 1`),
     check(
       'workspace_settings_tax_rate_bps_chk',
       sql`${table.defaultTaxRateBps} >= 0 AND ${table.defaultTaxRateBps} <= 10000`,

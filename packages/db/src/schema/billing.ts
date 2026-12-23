@@ -1,4 +1,9 @@
+import type { InvoiceItemSourceType, LedgerAccountCode, LedgerEntryType } from '@hex/core/invoices'
+import type { CurrencyCode } from '@hex/core/money'
+import type { InvoiceStatus, PaymentStatus } from '@hex/core/states'
+import { sql } from 'drizzle-orm'
 import {
+  check,
   index,
   integer,
   jsonb,
@@ -64,29 +69,52 @@ export const invoice = pgTable(
     id: uuid('id').defaultRandom().primaryKey(),
     organizationId: text('organization_id')
       .notNull()
-      .references(() => organization.id, { onDelete: 'cascade' }),
+      .references(() => organization.id, { onDelete: 'restrict' }),
     projectId: uuid('project_id').references(() => project.id, { onDelete: 'restrict' }),
     clientId: uuid('client_id')
       .notNull()
       .references(() => client.id, { onDelete: 'restrict' }),
     invoiceNumber: text('invoice_number').notNull(),
-    status: text('status').notNull().default('draft'),
-    currency: text('currency').notNull().default('USD'),
+    status: text('status').$type<InvoiceStatus>().notNull().default('draft'),
+    currency: text('currency').$type<CurrencyCode>().notNull().default('USD'),
     subtotalMinor: integer('subtotal_minor').notNull().default(0),
     taxRateBps: integer('tax_rate_bps').notNull().default(0),
     taxMinor: integer('tax_minor').notNull().default(0),
     totalMinor: integer('total_minor').notNull().default(0),
+    notes: text('notes'),
     dueDate: timestamp('due_date'),
     issuedAt: timestamp('issued_at'),
     paidAt: timestamp('paid_at'),
+    voidedAt: timestamp('voided_at'),
     pdfStorageKey: text('pdf_storage_key'),
     createdAt: timestamp('created_at').notNull().defaultNow(),
-    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at')
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
   },
   (table) => [
     uniqueIndex('invoice_org_number_uidx').on(table.organizationId, table.invoiceNumber),
     index('invoice_org_idx').on(table.organizationId),
+    index('invoice_project_idx').on(table.projectId),
     index('invoice_client_idx').on(table.clientId),
+    check(
+      'invoice_status_chk',
+      sql`${table.status} IN ('draft', 'sent', 'paid', 'overdue', 'void')`,
+    ),
+    check(
+      'invoice_currency_chk',
+      sql`${table.currency} IN ('USD', 'AUD', 'EUR', 'GBP', 'CAD', 'SGD')`,
+    ),
+    check('invoice_tax_rate_bps_chk', sql`${table.taxRateBps} BETWEEN 0 AND 10000`),
+    check(
+      'invoice_amounts_non_negative_chk',
+      sql`${table.subtotalMinor} >= 0 AND ${table.taxMinor} >= 0 AND ${table.totalMinor} >= 0`,
+    ),
+    check(
+      'invoice_total_sum_chk',
+      sql`${table.totalMinor} = ${table.subtotalMinor} + ${table.taxMinor}`,
+    ),
   ],
 )
 
@@ -97,13 +125,26 @@ export const invoiceItem = pgTable(
     invoiceId: uuid('invoice_id')
       .notNull()
       .references(() => invoice.id, { onDelete: 'restrict' }),
+    sourceType: text('source_type').$type<InvoiceItemSourceType>().notNull().default('custom'),
+    sourceId: uuid('source_id'),
     description: text('description').notNull(),
     quantity: integer('quantity').notNull().default(1),
     unitPriceMinor: integer('unit_price_minor').notNull(),
     lineTotalMinor: integer('line_total_minor').notNull(),
     sortOrder: integer('sort_order').notNull().default(0),
   },
-  (table) => [index('invoice_item_invoice_idx').on(table.invoiceId)],
+  (table) => [
+    index('invoice_item_invoice_idx').on(table.invoiceId),
+    check(
+      'invoice_item_source_type_chk',
+      sql`${table.sourceType} IN ('milestone', 'change_order', 'custom')`,
+    ),
+    check('invoice_item_quantity_positive_chk', sql`${table.quantity} > 0`),
+    check(
+      'invoice_item_line_total_chk',
+      sql`${table.lineTotalMinor} = ${table.quantity} * ${table.unitPriceMinor}`,
+    ),
+  ],
 )
 
 export const payment = pgTable(
@@ -112,7 +153,7 @@ export const payment = pgTable(
     id: uuid('id').defaultRandom().primaryKey(),
     organizationId: text('organization_id')
       .notNull()
-      .references(() => organization.id, { onDelete: 'cascade' }),
+      .references(() => organization.id, { onDelete: 'restrict' }),
     invoiceId: uuid('invoice_id')
       .notNull()
       .references(() => invoice.id, { onDelete: 'restrict' }),
@@ -120,14 +161,26 @@ export const payment = pgTable(
     provider: text('provider').notNull().default('stripe'),
     providerRef: text('provider_ref'),
     amountMinor: integer('amount_minor').notNull(),
-    currency: text('currency').notNull(),
-    status: text('status').notNull().default('pending'),
+    currency: text('currency').$type<CurrencyCode>().notNull(),
+    status: text('status').$type<PaymentStatus>().notNull().default('pending'),
     receivedAt: timestamp('received_at'),
     createdAt: timestamp('created_at').notNull().defaultNow(),
   },
   (table) => [
     index('payment_org_idx').on(table.organizationId),
     index('payment_invoice_idx').on(table.invoiceId),
+    uniqueIndex('payment_provider_ref_uidx')
+      .on(table.provider, table.providerRef)
+      .where(sql`${table.providerRef} IS NOT NULL`),
+    check(
+      'payment_status_chk',
+      sql`${table.status} IN ('pending', 'succeeded', 'failed', 'refunded')`,
+    ),
+    check(
+      'payment_currency_chk',
+      sql`${table.currency} IN ('USD', 'AUD', 'EUR', 'GBP', 'CAD', 'SGD')`,
+    ),
+    check('payment_amount_positive_chk', sql`${table.amountMinor} > 0`),
   ],
 )
 
@@ -141,10 +194,11 @@ export const ledgerEntry = pgTable(
     organizationId: text('organization_id')
       .notNull()
       .references(() => organization.id, { onDelete: 'restrict' }),
-    accountCode: text('account_code').notNull(), // e.g. accounts_receivable, cash, revenue, tax_payable
-    entryType: text('entry_type').notNull(), // debit | credit
+    journalGroupId: uuid('journal_group_id').notNull(),
+    accountCode: text('account_code').$type<LedgerAccountCode>().notNull(), // e.g. accounts_receivable, cash, revenue, tax_payable
+    entryType: text('entry_type').$type<LedgerEntryType>().notNull(), // debit | credit
     amountMinor: integer('amount_minor').notNull(),
-    currency: text('currency').notNull(),
+    currency: text('currency').$type<CurrencyCode>().notNull(),
     referenceType: text('reference_type').notNull(), // invoice | payment | change_order
     referenceId: text('reference_id').notNull(),
     description: text('description').notNull(),
@@ -153,6 +207,17 @@ export const ledgerEntry = pgTable(
   (table) => [
     index('ledger_org_recorded_idx').on(table.organizationId, table.recordedAt),
     index('ledger_ref_idx').on(table.referenceType, table.referenceId),
+    index('ledger_journal_group_idx').on(table.journalGroupId),
+    check('ledger_entry_type_chk', sql`${table.entryType} IN ('debit', 'credit')`),
+    check(
+      'ledger_account_code_chk',
+      sql`${table.accountCode} IN ('accounts_receivable', 'cash', 'revenue', 'tax_payable')`,
+    ),
+    check(
+      'ledger_currency_chk',
+      sql`${table.currency} IN ('USD', 'AUD', 'EUR', 'GBP', 'CAD', 'SGD')`,
+    ),
+    check('ledger_amount_positive_chk', sql`${table.amountMinor} > 0`),
   ],
 )
 

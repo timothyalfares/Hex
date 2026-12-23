@@ -2,6 +2,7 @@ import type { CurrencyCode } from '@hex/core/money'
 import type { ChangeOrderStatus, MilestoneStatus, ProjectStatus } from '@hex/core/states'
 import { sql } from 'drizzle-orm'
 import {
+  type AnyPgColumn,
   check,
   index,
   integer,
@@ -12,6 +13,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core'
 import { organization } from './auth'
+import { invoice } from './billing'
 
 export const client = pgTable(
   'client',
@@ -103,6 +105,9 @@ export const milestone = pgTable(
     signedOffBy: text('signed_off_by'),
     revisionNote: text('revision_note'),
     revisionRequestedAt: timestamp('revision_requested_at'),
+    billedInvoiceId: uuid('billed_invoice_id').references((): AnyPgColumn => invoice.id, {
+      onDelete: 'restrict',
+    }),
     createdAt: timestamp('created_at').notNull().defaultNow(),
     updatedAt: timestamp('updated_at')
       .notNull()
@@ -113,6 +118,7 @@ export const milestone = pgTable(
     index('milestone_org_idx').on(table.organizationId),
     index('milestone_project_idx').on(table.projectId),
     index('milestone_project_sort_idx').on(table.projectId, table.sortOrder),
+    index('milestone_billed_invoice_idx').on(table.billedInvoiceId),
     check('milestone_title_non_empty_chk', sql`length(btrim(${table.title})) > 0`),
     check('milestone_amount_non_negative_chk', sql`${table.amountMinor} >= 0`),
     check('milestone_sort_order_non_negative_chk', sql`${table.sortOrder} >= 0`),
@@ -160,6 +166,9 @@ export const changeOrder = pgTable(
     declinedAt: timestamp('declined_at'),
     declinedBy: text('declined_by'),
     declineNote: text('decline_note'),
+    billedInvoiceId: uuid('billed_invoice_id').references((): AnyPgColumn => invoice.id, {
+      onDelete: 'restrict',
+    }),
     createdAt: timestamp('created_at').notNull().defaultNow(),
     updatedAt: timestamp('updated_at')
       .notNull()
@@ -170,6 +179,7 @@ export const changeOrder = pgTable(
     index('change_order_org_idx').on(table.organizationId),
     index('change_order_project_idx').on(table.projectId),
     index('change_order_project_status_idx').on(table.projectId, table.status),
+    index('change_order_billed_invoice_idx').on(table.billedInvoiceId),
     check('change_order_title_non_empty_chk', sql`length(btrim(${table.title})) > 0`),
     check(
       'change_order_status_chk',
