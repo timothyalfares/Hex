@@ -11,6 +11,7 @@ import {
   escapeCsvCell,
   formatInvoiceNumber,
 } from '@hex/core/invoices'
+import { buildIssuerSnapshot, computeDueDate } from '@hex/core/business-profile'
 import { WORKSPACE_SETTINGS_DEFAULTS } from '@hex/core/schemas'
 import { transitionInvoice } from '@hex/core/states'
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm'
@@ -484,12 +485,23 @@ export class DrizzleInvoiceRepository implements InvoiceRepository {
       const isZeroTotal = inv.totalMinor === 0
       const nextStatus = isZeroTotal ? 'paid' : 'sent'
 
+      // Freeze issuer details so later profile edits never alter an issued invoice.
+      const [settings] = await tx
+        .select()
+        .from(workspaceSettings)
+        .where(eq(workspaceSettings.organizationId, organizationId))
+        .limit(1)
+      const issuerSnapshot = buildIssuerSnapshot(settings ?? {})
+
       const [updated] = await tx
         .update(invoice)
         .set({
           status: nextStatus,
           issuedAt: now,
           paidAt: isZeroTotal ? now : null,
+          issuerSnapshot,
+          // Respect an explicit due date chosen at creation; otherwise apply payment terms.
+          dueDate: inv.dueDate ?? computeDueDate(now, issuerSnapshot.paymentTermsDays),
         })
         .where(and(eq(invoice.id, invoiceId), eq(invoice.organizationId, organizationId)))
         .returning()

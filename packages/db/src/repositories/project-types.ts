@@ -6,6 +6,7 @@ import type {
   PublicDeclineChangeOrderInput,
   UpdateChangeOrderInput,
 } from '@hex/core/change-orders'
+import type { IssuerSnapshot } from '@hex/core/business-profile'
 import type { CurrencyCode } from '@hex/core/money'
 import type {
   AgencyMilestoneStatus,
@@ -157,6 +158,26 @@ export interface PublicPortalInvoiceDTO {
   issuedAt: Date | null
   paidAt: Date | null
   voidedAt: Date | null
+}
+
+export interface PublicPortalInvoiceItemDTO {
+  description: string
+  quantity: number
+  unitPriceMinor: number
+  lineTotalMinor: number
+}
+
+/** Client-facing invoice document: allowlisted fields only (no org/client ids, ledger or notes). */
+export interface PublicPortalInvoiceDetail {
+  workspace: { name: string; brandColor: string }
+  client: { name: string; company: string | null }
+  projectTitle: string
+  invoice: PublicPortalInvoiceDTO
+  items: PublicPortalInvoiceItemDTO[]
+  issuer: IssuerSnapshot
+  /** False for legacy invoices issued before Spec 006 (issuer reflects the current profile). */
+  issuerIsSnapshot: boolean
+  canPay: boolean
 }
 
 export interface PortalCheckoutTarget {
@@ -332,6 +353,7 @@ export interface PortalRepository {
     changeOrderId: string,
     input: PublicDeclineChangeOrderInput,
   ): Promise<PublicPortalChangeOrderDTO>
+  getInvoiceDetail(portalToken: string, invoiceId: string): Promise<PublicPortalInvoiceDetail>
   getCheckoutTarget(portalToken: string, invoiceId: string): Promise<PortalCheckoutTarget>
   settleStripeWebhookPayment(
     input: StripeWebhookSettlementInput,

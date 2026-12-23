@@ -194,6 +194,20 @@ export function registerPublicPortalRoutes(
     return c.json(portal)
   })
 
+  app.get('/public/portal/:token/invoices/:invoiceId', async (c) => {
+    const token = c.req.param('token')
+    if (!PORTAL_TOKEN_REGEX.test(token)) {
+      return errorResponse(c, 404, 'NOT_FOUND', 'Client portal link not found.')
+    }
+    const invoiceId = parseUuidParam(c, 'invoiceId', 'invoice')
+    if (!invoiceId.ok) {
+      return invoiceId.response
+    }
+
+    const detail = await portalRepo().getInvoiceDetail(token, invoiceId.id)
+    return c.json(detail)
+  })
+
   app.post('/public/portal/:token/milestones/:milestoneId/sign-off', async (c) => {
     const parsed = await parsePortalMutationRequest(
       c,

@@ -4,6 +4,7 @@ import {
   type PublicDeclineChangeOrderInput,
   computeChangeOrderSummary,
 } from '@hex/core/change-orders'
+import { buildIssuerSnapshot, canClientPayInvoice } from '@hex/core/business-profile'
 import { buildPaymentJournalEntries } from '@hex/core/invoices'
 import {
   PORTAL_TOKEN_REGEX,
@@ -26,6 +27,7 @@ import {
   changeOrder,
   client,
   invoice,
+  invoiceItem,
   ledgerEntry,
   member,
   milestone,
@@ -45,6 +47,7 @@ import type {
   PortalRepository,
   PublicPortalChangeOrderDTO,
   PublicPortalInvoiceDTO,
+  PublicPortalInvoiceDetail,
   PublicPortalMilestoneDTO,
   PublicPortalView,
   StripeWebhookSettlementInput,
@@ -183,6 +186,7 @@ export class DrizzlePortalRepository implements PortalRepository {
             eq(invoice.projectId, found.projectId),
             eq(invoice.organizationId, found.organizationId),
             ne(invoice.status, 'draft'),
+            ne(invoice.status, 'void'),
           ),
         )
         .orderBy(desc(invoice.createdAt), asc(invoice.id)),
@@ -459,6 +463,86 @@ export class DrizzlePortalRepository implements PortalRepository {
 
       return toPublicChangeOrderDto(updated)
     })
+  }
+
+  async getInvoiceDetail(
+    portalToken: string,
+    invoiceId: string,
+  ): Promise<PublicPortalInvoiceDetail> {
+    const notFound = () => new RepoError(404, 'NOT_FOUND', 'Invoice not found for this project.')
+    if (!PORTAL_TOKEN_REGEX.test(portalToken)) {
+      throw new RepoError(404, 'NOT_FOUND', 'Client portal link not found.')
+    }
+
+    // Tenant is resolved from the opaque portal token before touching any invoice row.
+    const [found] = await this.db
+      .select({
+        projectId: project.id,
+        organizationId: project.organizationId,
+        projectTitle: project.title,
+        projectStatus: project.status,
+        orgName: organization.name,
+        clientName: client.name,
+        clientCompany: client.company,
+      })
+      .from(project)
+      .innerJoin(organization, eq(project.organizationId, organization.id))
+      .innerJoin(
+        client,
+        and(eq(project.clientId, client.id), eq(client.organizationId, project.organizationId)),
+      )
+      .where(eq(project.portalToken, portalToken))
+      .limit(1)
+
+    if (!found || found.projectStatus === 'archived') {
+      throw new RepoError(404, 'NOT_FOUND', 'Client portal link not found.')
+    }
+
+    const [inv] = await this.db
+      .select()
+      .from(invoice)
+      .where(
+        and(
+          eq(invoice.id, invoiceId),
+          eq(invoice.projectId, found.projectId),
+          eq(invoice.organizationId, found.organizationId),
+        ),
+      )
+      .limit(1)
+
+    if (!inv || inv.status === 'draft' || inv.status === 'void') throw notFound()
+
+    const [items, [settings]] = await Promise.all([
+      this.db
+        .select()
+        .from(invoiceItem)
+        .where(eq(invoiceItem.invoiceId, inv.id))
+        .orderBy(asc(invoiceItem.sortOrder), asc(invoiceItem.id)),
+      this.db
+        .select()
+        .from(workspaceSettings)
+        .where(eq(workspaceSettings.organizationId, found.organizationId))
+        .limit(1),
+    ])
+
+    return {
+      workspace: {
+        name: found.orgName,
+        brandColor: settings?.brandColor ?? WORKSPACE_SETTINGS_DEFAULTS.brandColor,
+      },
+      client: { name: found.clientName, company: found.clientCompany },
+      projectTitle: found.projectTitle,
+      invoice: toPublicInvoiceDto(inv),
+      items: items.map((item) => ({
+        description: item.description,
+        quantity: item.quantity,
+        unitPriceMinor: item.unitPriceMinor,
+        lineTotalMinor: item.lineTotalMinor,
+      })),
+      issuer: inv.issuerSnapshot ?? buildIssuerSnapshot(settings ?? {}),
+      issuerIsSnapshot: inv.issuerSnapshot != null,
+      canPay: canClientPayInvoice(inv.status) && inv.totalMinor > 0,
+    }
   }
 
   async getCheckoutTarget(portalToken: string, invoiceId: string): Promise<PortalCheckoutTarget> {
