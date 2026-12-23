@@ -37,7 +37,8 @@ export function BusinessProfileForm({ initialProfile, canEdit }: BusinessProfile
   const [error, setError] = useState<string | null>(null)
   const [savedNotice, setSavedNotice] = useState<string | null>(null)
 
-  const set = (key: TextField) => (value: string) => setFields((prev) => ({ ...prev, [key]: value }))
+  const set = (key: TextField) => (value: string) =>
+    setFields((prev) => ({ ...prev, [key]: value }))
 
   function input(key: TextField, id: string, label: string, placeholder?: string) {
     return (

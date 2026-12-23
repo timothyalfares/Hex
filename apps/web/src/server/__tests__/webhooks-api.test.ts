@@ -38,6 +38,7 @@ function createMockPortalRepo() {
     requestMilestoneChanges: vi.fn<PortalRepository['requestMilestoneChanges']>(),
     approveChangeOrder: vi.fn<PortalRepository['approveChangeOrder']>(),
     declineChangeOrder: vi.fn<PortalRepository['declineChangeOrder']>(),
+    getInvoiceDetail: vi.fn<PortalRepository['getInvoiceDetail']>(),
     getCheckoutTarget: vi.fn<PortalRepository['getCheckoutTarget']>(),
     settleStripeWebhookPayment: vi.fn<PortalRepository['settleStripeWebhookPayment']>(),
   } satisfies PortalRepository

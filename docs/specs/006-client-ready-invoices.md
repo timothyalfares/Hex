@@ -1,6 +1,6 @@
 # Spec 006: Client-Ready Invoices & Studio Remittance Profile
 
-- **Status:** Approved
+- **Status:** Implemented (dashboard issuer block deferred)
 - **Phase:** Stage 2 (Slice 6 — Beta → Paid Production Readiness)
 - **Date:** 2026-12-24
 

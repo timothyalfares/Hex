@@ -77,7 +77,6 @@ export function computeDueDate(issuedAt: Date, paymentTermsDays: number): Date {
   return d
 }
 
-
 /** Draft and void invoices must never be exposed to clients. */
 export function isClientVisibleInvoiceStatus(status: string): boolean {
   return status !== 'draft' && status !== 'void'

@@ -10,8 +10,8 @@ import {
 } from '@hex/core/schemas'
 import { InvalidStateTransitionError } from '@hex/core/states'
 import {
-  ClientHasLinkedRecordsError,
   type BusinessProfileRecord,
+  ClientHasLinkedRecordsError,
   type ClientRecord,
   type ClientRepository,
   DuplicateClientEmailError,
@@ -222,7 +222,11 @@ class InMemoryTestStore implements ClientRepository, WorkspaceRepository {
     )
   }
 
-  async upsertBusinessProfile(organizationId: string, actorId: string, input: BusinessProfileInput) {
+  async upsertBusinessProfile(
+    organizationId: string,
+    actorId: string,
+    input: BusinessProfileInput,
+  ) {
     const next: BusinessProfileRecord = {
       legalName: input.legalName ?? null,
       taxIdLabel: input.taxIdLabel,

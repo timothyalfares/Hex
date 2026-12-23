@@ -112,6 +112,7 @@ function createMockPortalRepo() {
     requestMilestoneChanges: vi.fn<PortalRepository['requestMilestoneChanges']>(),
     approveChangeOrder: vi.fn<PortalRepository['approveChangeOrder']>(),
     declineChangeOrder: vi.fn<PortalRepository['declineChangeOrder']>(),
+    getInvoiceDetail: vi.fn<PortalRepository['getInvoiceDetail']>(),
     getCheckoutTarget: vi.fn<PortalRepository['getCheckoutTarget']>(),
     settleStripeWebhookPayment: vi.fn<PortalRepository['settleStripeWebhookPayment']>(),
   } satisfies PortalRepository
@@ -822,5 +823,30 @@ describe('Hono /api/public/portal/* routes', () => {
         expect(rule?.headers).toContainEqual({ key, value })
       }
     }
+  })
+
+  it('GET /:token/invoices/:invoiceId validates ids, maps repo 404, and returns the detail with security headers', async () => {
+    const app = buildApp()
+    const invoiceId = '123e4567-e89b-42d3-a456-426614174000'
+
+    const badToken = await app.request(`/api/public/portal/short/invoices/${invoiceId}`)
+    expect(badToken.status).toBe(404)
+    const badId = await app.request(`/api/public/portal/${VALID_TOKEN}/invoices/not-a-uuid`)
+    expect(badId.status).toBe(400)
+    expect(repo.getInvoiceDetail).not.toHaveBeenCalled()
+
+    repo.getInvoiceDetail.mockRejectedValueOnce(
+      new RepoError(404, 'NOT_FOUND', 'Invoice not found for this project.'),
+    )
+    const missing = await app.request(`/api/public/portal/${VALID_TOKEN}/invoices/${invoiceId}`)
+    expect(missing.status).toBe(404)
+    expectPortalSecurityHeaders(missing)
+
+    repo.getInvoiceDetail.mockResolvedValueOnce({ canPay: false } as never)
+    const ok = await app.request(`/api/public/portal/${VALID_TOKEN}/invoices/${invoiceId}`)
+    expect(ok.status).toBe(200)
+    expect((await ok.json()).canPay).toBe(false)
+    expect(repo.getInvoiceDetail).toHaveBeenLastCalledWith(VALID_TOKEN, invoiceId)
+    expectPortalSecurityHeaders(ok)
   })
 })

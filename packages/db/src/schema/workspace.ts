@@ -47,10 +47,7 @@ export const workspaceSettings = pgTable(
       'workspace_settings_invoice_prefix_chk',
       sql`${table.invoicePrefix} ~ '^[A-Z0-9-]{1,12}$'`,
     ),
-    check(
-      'workspace_settings_payment_terms_chk',
-      sql`${table.paymentTermsDays} BETWEEN 0 AND 365`,
-    ),
+    check('workspace_settings_payment_terms_chk', sql`${table.paymentTermsDays} BETWEEN 0 AND 365`),
     check('workspace_settings_next_invoice_seq_chk', sql`${table.nextInvoiceSeq} >= 1`),
     check(
       'workspace_settings_tax_rate_bps_chk',

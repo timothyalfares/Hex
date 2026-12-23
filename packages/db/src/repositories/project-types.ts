@@ -1,3 +1,4 @@
+import type { IssuerSnapshot } from '@hex/core/business-profile'
 import type {
   AgencyChangeOrderStatus,
   ChangeOrderSummary,
@@ -6,7 +7,6 @@ import type {
   PublicDeclineChangeOrderInput,
   UpdateChangeOrderInput,
 } from '@hex/core/change-orders'
-import type { IssuerSnapshot } from '@hex/core/business-profile'
 import type { CurrencyCode } from '@hex/core/money'
 import type {
   AgencyMilestoneStatus,

@@ -59,6 +59,7 @@ function makeInvoiceRecord(overrides?: Partial<InvoiceRecord>): InvoiceRecord {
     paidAt: null,
     voidedAt: null,
     pdfStorageKey: null,
+    issuerSnapshot: null,
     createdAt: now,
     updatedAt: now,
     ...overrides,

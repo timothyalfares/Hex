@@ -11,8 +11,7 @@ import { INVOICE_STATUS_STYLES } from './invoices-list'
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/
 
 /** ISO strings (serialized from the server component). */
-export interface SerializedPortalInvoiceDetail
-  extends Omit<PublicPortalInvoiceDetail, 'invoice'> {
+export interface SerializedPortalInvoiceDetail extends Omit<PublicPortalInvoiceDetail, 'invoice'> {
   invoice: Omit<
     PublicPortalInvoiceDetail['invoice'],
     'dueDate' | 'issuedAt' | 'paidAt' | 'voidedAt'

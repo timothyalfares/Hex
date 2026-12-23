@@ -23,6 +23,7 @@ function makePortalRepoStub(): PortalRepository {
     requestMilestoneChanges: vi.fn(),
     approveChangeOrder: vi.fn(),
     declineChangeOrder: vi.fn(),
+    getInvoiceDetail: vi.fn(),
     getCheckoutTarget: vi.fn(),
     settleStripeWebhookPayment: vi.fn(),
   } as unknown as PortalRepository

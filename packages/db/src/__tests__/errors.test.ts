@@ -177,6 +177,7 @@ describe('database error helpers', () => {
       paidAt: null,
       voidedAt: null,
       pdfStorageKey: 'private/inv-1.pdf',
+      issuerSnapshot: null,
       createdAt: now,
       updatedAt: now,
     }

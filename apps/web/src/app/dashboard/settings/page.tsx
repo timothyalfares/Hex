@@ -40,10 +40,7 @@ export default async function SettingsPage() {
         canEdit={hasAdminRole(tenant.roles)}
       />
 
-      <BusinessProfileForm
-        initialProfile={businessProfile}
-        canEdit={hasAdminRole(tenant.roles)}
-      />
+      <BusinessProfileForm initialProfile={businessProfile} canEdit={hasAdminRole(tenant.roles)} />
     </div>
   )
 }
