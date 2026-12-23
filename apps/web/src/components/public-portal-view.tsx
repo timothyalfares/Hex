@@ -696,7 +696,7 @@ export function PublicPortalView({
                 ),
               )}
             </span>
-            <p className="truncate font-mono text-[11px] tabular-nums text-on-surface-variant">
+            <p className="font-mono text-[11px] leading-snug tabular-nums text-on-surface-variant">
               {changeOrderSummary.approvedDeltaMinor !== 0
                 ? `Base ${formatMoney(money(summary.totalMinor, summary.currency))} · CO ${formatSignedDelta(
                     changeOrderSummary.approvedDeltaMinor,
@@ -1108,7 +1108,7 @@ export function PublicPortalView({
       </main>
 
       <footer className="border-t border-surface-highest bg-surface py-5 text-center text-xs text-on-surface-variant">
-        Powered by Hex &middot; Zero-login client portal
+        Powered by Hex &middot; Secure client workspace
       </footer>
 
       {/* Approve & Sign Off modal */}

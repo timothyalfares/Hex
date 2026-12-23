@@ -157,7 +157,7 @@ export function WorkspaceSettingsForm({ initialSettings, canEdit }: WorkspaceSet
               className="w-full rounded-lg border border-surface-highest bg-surface-lowest px-3 py-2 text-sm tabular-nums text-on-surface focus:border-primary focus:outline-none disabled:bg-surface-low disabled:text-on-surface-variant"
             />
             <p className="mt-1 text-xs text-on-surface-variant">
-              Stored server-side in integer basis points (e.g. 10.00% = 1000 bps).
+              Applied automatically as the default tax rate on new invoices.
             </p>
           </div>
         </div>

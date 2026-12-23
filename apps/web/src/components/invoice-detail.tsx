@@ -96,6 +96,24 @@ function formatLineAmount(amountMinor: number, currency: CurrencyCode): string {
   return formatMoney(money(amountMinor, currency))
 }
 
+function formatLedgerAccount(code: string): string {
+  switch (code) {
+    case 'accounts_receivable':
+      return 'Accounts Receivable'
+    case 'revenue':
+      return 'Revenue'
+    case 'tax_payable':
+      return 'Tax Payable'
+    case 'cash':
+      return 'Cash'
+    default:
+      return code
+        .split('_')
+        .map((part) => (part ? part[0]?.toUpperCase() + part.slice(1) : ''))
+        .join(' ')
+  }
+}
+
 export function InvoiceDetail({
   workspaceName,
   canManageBilling,
@@ -481,7 +499,7 @@ export function InvoiceDetail({
 
         <section
           aria-label="Ledger entries"
-          className="space-y-3 rounded-xl border border-surface-highest bg-surface-lowest p-5"
+          className="space-y-3 rounded-xl border border-surface-highest bg-surface-lowest p-5 print:hidden"
         >
           <h2 className="font-headline text-[16px] font-bold text-on-surface">
             Double-entry ledger
@@ -499,7 +517,7 @@ export function InvoiceDetail({
                 >
                   <div className="min-w-0">
                     <p className="font-mono text-[11px] font-semibold text-on-surface">
-                      {entry.entryType.toUpperCase()} · {entry.accountCode}
+                      {entry.entryType.toUpperCase()} · {formatLedgerAccount(entry.accountCode)}
                     </p>
                     <p className="truncate text-[11px] text-on-surface-variant">
                       {entry.description}

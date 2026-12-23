@@ -925,7 +925,6 @@ export function ProjectDetail({
                             Due {formatShortDate(milestone.dueDate)}
                           </span>
                         ) : null}
-                        <span className="font-mono text-xs">Order {milestone.sortOrder}</span>
                       </div>
 
                       {milestone.status === 'signed_off' && milestone.signedOffAt ? (

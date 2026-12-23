@@ -12,9 +12,9 @@ export default function DashboardLoading() {
         <div className="h-9 w-36 animate-pulse rounded-lg bg-surface-container" />
       </div>
 
-      {/* 4-column KPI strip skeleton */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {['kpi-1', 'kpi-2', 'kpi-3', 'kpi-4'].map((key) => (
+      {/* 3-column KPI strip skeleton */}
+      <div className="grid gap-4 sm:grid-cols-3">
+        {['kpi-1', 'kpi-2', 'kpi-3'].map((key) => (
           <div
             key={key}
             className="rounded-xl border border-outline-variant/40 bg-surface-lowest p-4"
