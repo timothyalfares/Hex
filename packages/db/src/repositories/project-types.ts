@@ -2,6 +2,8 @@ import type {
   AgencyChangeOrderStatus,
   ChangeOrderSummary,
   CreateChangeOrderInput,
+  PublicApproveChangeOrderInput,
+  PublicDeclineChangeOrderInput,
   UpdateChangeOrderInput,
 } from '@hex/core/change-orders'
 import type { CurrencyCode } from '@hex/core/money'
@@ -148,6 +150,8 @@ export interface PublicPortalView {
   }
   milestones: PublicPortalMilestoneDTO[]
   summary: MilestoneSummary
+  changeOrders: PublicPortalChangeOrderDTO[]
+  changeOrderSummary: ChangeOrderSummary
 }
 
 export interface ProjectRepository {
@@ -260,4 +264,14 @@ export interface PortalRepository {
     milestoneId: string,
     input: PublicRequestChangesInput,
   ): Promise<PublicPortalMilestoneDTO>
+  approveChangeOrder(
+    portalToken: string,
+    changeOrderId: string,
+    input: PublicApproveChangeOrderInput,
+  ): Promise<PublicPortalChangeOrderDTO>
+  declineChangeOrder(
+    portalToken: string,
+    changeOrderId: string,
+    input: PublicDeclineChangeOrderInput,
+  ): Promise<PublicPortalChangeOrderDTO>
 }

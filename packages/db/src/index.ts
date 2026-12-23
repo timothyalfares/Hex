@@ -10,7 +10,11 @@ export {
 export { DrizzleChangeOrderRepository } from './repositories/change-order-repository'
 export { DrizzleClientRepository } from './repositories/client-repository'
 export { DrizzleMilestoneRepository } from './repositories/milestone-repository'
-export { DrizzlePortalRepository, toPublicMilestoneDto } from './repositories/portal-repository'
+export {
+  DrizzlePortalRepository,
+  toPublicChangeOrderDto,
+  toPublicMilestoneDto,
+} from './repositories/portal-repository'
 export { DrizzleProjectRepository, generatePortalToken } from './repositories/project-repository'
 export type {
   ChangeOrderRecord,

@@ -9,7 +9,7 @@ import {
   getPostgresErrorConstraint,
 } from '../errors'
 import { assertProjectWritable, buildPatch } from '../repositories/helpers'
-import { toPublicMilestoneDto } from '../repositories/portal-repository'
+import { toPublicChangeOrderDto, toPublicMilestoneDto } from '../repositories/portal-repository'
 import { generatePortalToken } from '../repositories/project-repository'
 
 describe('database error helpers', () => {
@@ -117,6 +117,41 @@ describe('database error helpers', () => {
     expect(Object.keys(dto)).not.toContain('updatedAt')
     expect(dto.title).toBe('Discovery')
     expect(dto.amountMinor).toBe(150_000)
+  })
+
+  it('strips internal fields in toPublicChangeOrderDto and rejects draft rows', () => {
+    const now = new Date('2026-01-01T00:00:00Z')
+    const base = {
+      id: 'co-1',
+      organizationId: 'org-secret',
+      projectId: 'proj-secret',
+      title: 'Add HubSpot sync',
+      description: 'Webhook integration',
+      amountDeltaMinor: 250_000,
+      currency: 'AUD' as const,
+      daysDelta: 5,
+      sentAt: now,
+      approvedAt: null,
+      approvedBy: null,
+      declinedAt: null,
+      declinedBy: null,
+      declineNote: null,
+      createdAt: now,
+      updatedAt: now,
+    }
+
+    expect(() => toPublicChangeOrderDto({ ...base, status: 'draft', sentAt: null })).toThrow(
+      'Draft change orders cannot be projected to the public portal.',
+    )
+
+    const dto = toPublicChangeOrderDto({ ...base, status: 'sent' })
+    expect(Object.keys(dto)).not.toContain('organizationId')
+    expect(Object.keys(dto)).not.toContain('projectId')
+    expect(Object.keys(dto)).not.toContain('createdAt')
+    expect(Object.keys(dto)).not.toContain('updatedAt')
+    expect(dto.title).toBe('Add HubSpot sync')
+    expect(dto.amountDeltaMinor).toBe(250_000)
+    expect(dto.daysDelta).toBe(5)
   })
 })
 
