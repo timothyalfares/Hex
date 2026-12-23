@@ -1,6 +1,6 @@
 # Spec 003: 30-Second Scope-Creep Change Orders
 
-- **Status:** Approved
+- **Status:** Implemented
 - **Phase:** Phase 1 (Slice 3)
 - **Date:** 2026-12-23
 
@@ -129,11 +129,11 @@ Explicit DTO allowlist (`PublicPortalChangeOrderDTO` excludes `organizationId`, 
 
 ## 7. Acceptance Criteria & Tests
 
-- [ ] `@hex/core` unit tests for `sent → draft` recall, terminal `approved`/`declined`, signed `amountDeltaMinor` & `daysDelta` bounds, no-op `$0 / 0 days` rejection, optional `declineNote`, `computeChangeOrderSummary`, and `computeAdjustedScopeTotal`
-- [ ] `0003_*.sql` inspected line-by-line (all new columns, index, and `CHECK` constraints present; zero dropped data)
-- [ ] `@hex/web` Hono tests covering: `draft`-only edit/delete (`409 CHANGE_ORDER_LOCKED`), `owner`/`admin` delete & negative-credit RBAC (`403 FORBIDDEN_ROLE`), `$0` net-scope floor (`409 CREDIT_EXCEEDS_SCOPE`), no-op `$0 / 0 days` (`400`), agency blocked from `approved`/`declined`, recall `sent → draft`, public portal `draft` invisibility (`404` on direct `approve`/`decline`), cross-project `changeOrderId` `404`, strict Origin/Content-Type/16 KB guards, concurrent approval/credit race (`409`, `FOR UPDATE`), non-PII `audit_log`, and all 6 security headers
-- [ ] `security-audit` & `finops-review` checklists completed on final diff
-- [ ] `pnpm verify` exits `0` + live E2E browser smoke check across agency dashboard and `/p/[token]`
+- [x] `@hex/core` unit tests for `sent → draft` recall, terminal `approved`/`declined`, signed `amountDeltaMinor` & `daysDelta` bounds, no-op `$0 / 0 days` rejection, optional `declineNote`, `computeChangeOrderSummary`, and `computeAdjustedScopeTotal`
+- [x] `0003_*.sql` inspected line-by-line (all new columns, index, and `CHECK` constraints present; zero dropped data)
+- [x] `@hex/web` Hono tests covering: `draft`-only edit/delete (`409 CHANGE_ORDER_LOCKED`), `owner`/`admin` delete & negative-credit RBAC (`403 FORBIDDEN_ROLE`), `$0` net-scope floor (`409 CREDIT_EXCEEDS_SCOPE`), no-op `$0 / 0 days` (`400`), agency blocked from `approved`/`declined`, recall `sent → draft`, public portal `draft` invisibility (`404` on direct `approve`/`decline`), cross-project `changeOrderId` `404`, strict Origin/Content-Type/16 KB guards, concurrent approval/credit race (`409`, `FOR UPDATE`), non-PII `audit_log`, and all 6 security headers
+- [x] `security-audit` & `finops-review` checklists completed on final diff
+- [x] `pnpm verify` exits `0` + live E2E browser smoke check across agency dashboard and `/p/[token]`
 
 ## 8. Confirmed Decisions
 

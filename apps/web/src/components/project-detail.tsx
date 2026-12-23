@@ -675,54 +675,62 @@ export function ProjectDetail({
       {/* Unified quiet 4-column financial, milestone & change-order KPI bar */}
       <section
         aria-label="Project financial summary"
-        className="grid grid-cols-1 divide-y divide-surface-highest rounded-xl border border-surface-highest bg-surface-lowest sm:grid-cols-2 sm:divide-x lg:grid-cols-4 lg:divide-y-0"
+        className="grid grid-cols-1 gap-px overflow-hidden rounded-xl border border-surface-highest bg-surface-highest sm:grid-cols-2 lg:grid-cols-4"
       >
-        <div className="flex flex-col justify-between gap-1 px-5 py-3.5">
-          <div className="flex items-center justify-between gap-3">
-            <span className="text-xs font-semibold text-on-surface-variant">Adjusted scope</span>
-            <span className="font-mono text-[18px] font-medium tabular-nums text-on-surface">
-              {formatMoney(
-                computeAdjustedScopeTotal(
-                  summary.totalMinor,
-                  changeOrderSummary.approvedDeltaMinor,
-                  summary.currency,
-                ),
-              )}
-            </span>
-          </div>
-          {changeOrderSummary.approvedDeltaMinor !== 0 ? (
-            <p className="text-right font-mono text-[11px] tabular-nums text-on-surface-variant">
-              Base {formatMoney(money(summary.totalMinor, summary.currency))} · CO{' '}
-              {formatSignedDelta(
+        <div className="flex flex-col justify-between gap-1.5 bg-surface-lowest px-5 py-4">
+          <span className="whitespace-nowrap text-xs font-semibold text-on-surface-variant">
+            Adjusted scope
+          </span>
+          <span className="whitespace-nowrap font-mono text-[20px] font-semibold leading-7 tabular-nums text-on-surface">
+            {formatMoney(
+              computeAdjustedScopeTotal(
+                summary.totalMinor,
                 changeOrderSummary.approvedDeltaMinor,
-                changeOrderSummary.currency,
-              )}
-            </p>
-          ) : null}
+                summary.currency,
+              ),
+            )}
+          </span>
+          <p className="truncate font-mono text-[11px] tabular-nums text-on-surface-variant">
+            {changeOrderSummary.approvedDeltaMinor !== 0
+              ? `Base ${formatMoney(money(summary.totalMinor, summary.currency))} · CO ${formatSignedDelta(
+                  changeOrderSummary.approvedDeltaMinor,
+                  changeOrderSummary.currency,
+                )}`
+              : 'No approved change orders'}
+          </p>
         </div>
 
-        <div className="flex items-center justify-between gap-4 px-5 py-3.5">
-          <span className="text-xs font-semibold text-on-surface-variant">Signed off</span>
-          <span className="font-mono text-[18px] font-medium tabular-nums text-success">
+        <div className="flex flex-col justify-between gap-1.5 bg-surface-lowest px-5 py-4">
+          <span className="whitespace-nowrap text-xs font-semibold text-on-surface-variant">
+            Signed off
+          </span>
+          <span className="whitespace-nowrap font-mono text-[20px] font-semibold leading-7 tabular-nums text-success">
             {formatMoney(money(summary.signedOffMinor, summary.currency))}
           </span>
+          <p className="truncate text-[11px] text-on-surface-variant">Approved milestone value</p>
         </div>
 
-        <div className="flex items-center justify-between gap-4 px-5 py-3.5">
-          <span className="text-xs font-semibold text-on-surface-variant">Milestones approved</span>
-          <span className="font-headline text-[22px] font-bold tabular-nums text-on-surface">
+        <div className="flex flex-col justify-between gap-1.5 bg-surface-lowest px-5 py-4">
+          <span className="whitespace-nowrap text-xs font-semibold text-on-surface-variant">
+            Milestones
+          </span>
+          <span className="whitespace-nowrap font-headline text-[22px] font-bold leading-7 tabular-nums text-on-surface">
             {summary.signedOffCount} / {summary.totalCount}
           </span>
+          <p className="truncate text-[11px] text-on-surface-variant">Signed off by client</p>
         </div>
 
-        <div className="flex flex-col justify-between gap-1 px-5 py-3.5">
-          <div className="flex items-center justify-between gap-3">
-            <span className="text-xs font-semibold text-on-surface-variant">Change orders</span>
-            <span className="font-headline text-[20px] font-bold tabular-nums text-on-surface">
-              {changeOrderSummary.approvedCount} approved
+        <div className="flex flex-col justify-between gap-1.5 bg-surface-lowest px-5 py-4">
+          <span className="whitespace-nowrap text-xs font-semibold text-on-surface-variant">
+            Change orders
+          </span>
+          <div className="flex items-baseline gap-1.5 whitespace-nowrap">
+            <span className="font-headline text-[22px] font-bold leading-7 tabular-nums text-on-surface">
+              {changeOrderSummary.approvedCount}
             </span>
+            <span className="text-xs font-medium text-on-surface-variant">approved</span>
           </div>
-          <p className="text-right text-[11px] tabular-nums text-on-surface-variant">
+          <p className="truncate text-[11px] tabular-nums text-on-surface-variant">
             {changeOrderSummary.sentCount} pending · {changeOrderSummary.totalCount} total
           </p>
         </div>
