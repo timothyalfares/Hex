@@ -1,10 +1,14 @@
+import { buildInvoiceIssuedEmail, buildPaymentReceiptEmail } from '@hex/core/emails'
 import {
   CreateProjectInvoiceSchema,
   InvoiceQuerySchema,
   MarkInvoicePaidSchema,
 } from '@hex/core/invoices'
+import type { CurrencyCode } from '@hex/core/money'
+import type { EmailPort } from '@hex/core/ports'
 import { hasAdminRole } from '@hex/core/schemas'
 import { type InvoiceRepository, buildInvoiceCsv } from '@hex/db'
+import { getAppBaseUrl, runNotificationBestEffort } from '../services'
 import {
   type ApiHono,
   errorResponse,
@@ -13,7 +17,11 @@ import {
   zodFieldErrors,
 } from './helpers'
 
-export function registerInvoiceRoutes(app: ApiHono, invoiceRepo: () => InvoiceRepository) {
+export function registerInvoiceRoutes(
+  app: ApiHono,
+  invoiceRepo: () => InvoiceRepository,
+  emailPort?: () => EmailPort,
+) {
   app.get('/v1/invoices', async (c) => {
     const tenant = c.get('tenant')
     const parsed = InvoiceQuerySchema.safeParse(c.req.query())
@@ -119,6 +127,24 @@ export function registerInvoiceRoutes(app: ApiHono, invoiceRepo: () => InvoiceRe
     }
 
     const updated = await invoiceRepo().issue(tenant.organizationId, parsedId.id, tenant.userId)
+    if (emailPort) {
+      await runNotificationBestEffort('invoice.issued', async () => {
+        const repo = invoiceRepo()
+        if (typeof repo.findDetailById !== 'function') return
+        const detail = await repo.findDetailById(tenant.organizationId, updated.id)
+        if (!detail?.client.email || !detail.project?.portalToken) return
+        const template = buildInvoiceIssuedEmail({
+          workspaceName: tenant.organization.name,
+          projectTitle: detail.project.title,
+          invoiceNumber: updated.invoiceNumber,
+          totalMinor: updated.totalMinor,
+          currency: updated.currency as CurrencyCode,
+          dueDate: updated.dueDate ? updated.dueDate.toISOString().slice(0, 10) : null,
+          portalUrl: `${getAppBaseUrl()}/p/${encodeURIComponent(detail.project.portalToken)}`,
+        })
+        await emailPort().sendEmail({ to: detail.client.email, ...template })
+      })
+    }
     return c.json({ invoice: updated })
   })
 
@@ -160,6 +186,23 @@ export function registerInvoiceRoutes(app: ApiHono, invoiceRepo: () => InvoiceRe
       tenant.userId,
       parsed.data,
     )
+    if (emailPort) {
+      await runNotificationBestEffort('invoice.paid', async () => {
+        const repo = invoiceRepo()
+        if (typeof repo.findDetailById !== 'function') return
+        const detail = await repo.findDetailById(tenant.organizationId, result.invoice.id)
+        if (!detail?.client.email || !detail.project?.portalToken) return
+        const template = buildPaymentReceiptEmail({
+          workspaceName: tenant.organization.name,
+          projectTitle: detail.project.title,
+          invoiceNumber: result.invoice.invoiceNumber,
+          amountMinor: result.payment.amountMinor,
+          currency: result.payment.currency as CurrencyCode,
+          portalUrl: `${getAppBaseUrl()}/p/${encodeURIComponent(detail.project.portalToken)}`,
+        })
+        await emailPort().sendEmail({ to: detail.client.email, ...template })
+      })
+    }
     return c.json(result)
   })
 

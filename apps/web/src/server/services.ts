@@ -125,14 +125,31 @@ export async function createAuthPostRateLimitResponse(
   )
 }
 
+export function getAppBaseUrl(): string {
+  const raw =
+    process.env.NEXT_PUBLIC_APP_URL?.trim() ||
+    process.env.BETTER_AUTH_URL?.trim() ||
+    'http://localhost:3000'
+  return raw.replace(/\/+$/, '')
+}
+
+export async function runNotificationBestEffort(
+  eventName: string,
+  fn: () => Promise<void>,
+): Promise<void> {
+  try {
+    await fn()
+  } catch {
+    console.error('[hex:email:error]', { event: eventName, status: 'failed' })
+  }
+}
+
 export async function sendEmailBestEffort(
   emailPort: EmailPort,
   input: SendEmailInput,
   eventName: string,
 ): Promise<void> {
-  try {
+  await runNotificationBestEffort(eventName, async () => {
     await emailPort.sendEmail(input)
-  } catch {
-    console.error('[hex:email:error]', { event: eventName, status: 'failed' })
-  }
+  })
 }

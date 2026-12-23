@@ -296,6 +296,13 @@ export interface ChangeOrderRepository {
   ): Promise<boolean>
 }
 
+export interface PortalNotificationTarget {
+  workspaceName: string
+  projectId: string
+  projectTitle: string
+  recipientEmail: string
+}
+
 /**
  * Public portal operations resolve tenancy strictly from `portalToken` and throw `RepoError`:
  * - `404 NOT_FOUND` for invalid, rotated, `archived` tokens, or missing/cross-project `milestoneId`
@@ -304,6 +311,7 @@ export interface ChangeOrderRepository {
  */
 export interface PortalRepository {
   getByToken(portalToken: string): Promise<PublicPortalView | null>
+  getNotificationTarget?(portalToken: string): Promise<PortalNotificationTarget | null>
   signOffMilestone(
     portalToken: string,
     milestoneId: string,

@@ -3,8 +3,11 @@ import {
   TransitionChangeOrderStatusSchema,
   UpdateChangeOrderSchema,
 } from '@hex/core/change-orders'
+import { buildChangeOrderSentEmail } from '@hex/core/emails'
+import type { EmailPort } from '@hex/core/ports'
 import { hasAdminRole } from '@hex/core/schemas'
-import type { ChangeOrderRepository } from '@hex/db'
+import type { ChangeOrderRepository, ProjectRepository } from '@hex/db'
+import { getAppBaseUrl, runNotificationBestEffort } from '../services'
 import {
   type ApiHono,
   errorResponse,
@@ -16,6 +19,8 @@ import {
 export function registerChangeOrderRoutes(
   app: ApiHono,
   changeOrderRepo: () => ChangeOrderRepository,
+  projectRepo?: () => ProjectRepository,
+  emailPort?: () => EmailPort,
 ) {
   app.post('/v1/projects/:id/change-orders', async (c) => {
     const tenant = c.get('tenant')
@@ -157,6 +162,24 @@ export function registerChangeOrderRoutes(
     )
     if (!updated) {
       return errorResponse(c, 404, 'NOT_FOUND', 'Change order not found.')
+    }
+    if (updated.status === 'sent' && projectRepo && emailPort) {
+      await runNotificationBestEffort('change_order.sent', async () => {
+        const repo = projectRepo()
+        if (typeof repo.findDetailById !== 'function') return
+        const detail = await repo.findDetailById(tenant.organizationId, parsedProjectId.id)
+        if (!detail?.client.email || !detail.project.portalToken) return
+        const template = buildChangeOrderSentEmail({
+          workspaceName: tenant.organization.name,
+          projectTitle: detail.project.title,
+          changeOrderTitle: updated.title,
+          amountDeltaMinor: updated.amountDeltaMinor,
+          daysDelta: updated.daysDelta,
+          currency: updated.currency,
+          portalUrl: `${getAppBaseUrl()}/p/${encodeURIComponent(detail.project.portalToken)}`,
+        })
+        await emailPort().sendEmail({ to: detail.client.email, ...template })
+      })
     }
     return c.json({ changeOrder: updated })
   })

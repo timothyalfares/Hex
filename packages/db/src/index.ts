@@ -35,6 +35,7 @@ export type {
   MilestoneRecord,
   MilestoneRepository,
   PortalCheckoutTarget,
+  PortalNotificationTarget,
   PortalRepository,
   ProjectDetailRecord,
   ProjectListItem,

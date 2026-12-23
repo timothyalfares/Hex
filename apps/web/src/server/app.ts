@@ -204,9 +204,9 @@ export function createApiApp(overrides?: Partial<ApiAppDeps>) {
   registerWorkspaceRoutes(app, deps.workspaceRepo)
   registerClientRoutes(app, deps.clientRepo)
   registerProjectRoutes(app, deps.projectRepo)
-  registerMilestoneRoutes(app, deps.milestoneRepo)
-  registerChangeOrderRoutes(app, deps.changeOrderRepo)
-  registerInvoiceRoutes(app, deps.invoiceRepo)
+  registerMilestoneRoutes(app, deps.milestoneRepo, deps.projectRepo, deps.emailPort)
+  registerChangeOrderRoutes(app, deps.changeOrderRepo, deps.projectRepo, deps.emailPort)
+  registerInvoiceRoutes(app, deps.invoiceRepo, deps.emailPort)
   app.use('/public/portal/*', async (c, next) => {
     applyPortalSecurityHeaders(c)
     const method = c.req.method.toUpperCase()
@@ -227,8 +227,14 @@ export function createApiApp(overrides?: Partial<ApiAppDeps>) {
     return next()
   })
 
-  registerPublicPortalRoutes(app, deps.portalRepo, deps.trustedOrigins, deps.paymentPort)
-  registerWebhookRoutes(app, deps.portalRepo, deps.paymentPort)
+  registerPublicPortalRoutes(
+    app,
+    deps.portalRepo,
+    deps.trustedOrigins,
+    deps.paymentPort,
+    deps.emailPort,
+  )
+  registerWebhookRoutes(app, deps.portalRepo, deps.paymentPort, deps.invoiceRepo, deps.emailPort)
 
   return app
 }

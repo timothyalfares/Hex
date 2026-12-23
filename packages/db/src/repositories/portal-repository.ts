@@ -27,10 +27,12 @@ import {
   client,
   invoice,
   ledgerEntry,
+  member,
   milestone,
   organization,
   payment,
   project,
+  user,
   workspaceSettings,
 } from '../schema'
 import { assertAdjustedScopeNonNegative, lockActivePortalProject, writeAuditLog } from './helpers'
@@ -39,6 +41,7 @@ import type {
   ChangeOrderRecord,
   MilestoneRecord,
   PortalCheckoutTarget,
+  PortalNotificationTarget,
   PortalRepository,
   PublicPortalChangeOrderDTO,
   PublicPortalInvoiceDTO,
@@ -614,5 +617,45 @@ export class DrizzlePortalRepository implements PortalRepository {
 
       return { settled: true, duplicate: false }
     })
+  }
+
+  async getNotificationTarget(portalToken: string): Promise<PortalNotificationTarget | null> {
+    if (!PORTAL_TOKEN_REGEX.test(portalToken)) {
+      return null
+    }
+
+    const rows = await this.db
+      .select({
+        workspaceName: organization.name,
+        projectId: project.id,
+        projectTitle: project.title,
+        memberRole: member.role,
+        recipientEmail: user.email,
+      })
+      .from(project)
+      .innerJoin(organization, eq(organization.id, project.organizationId))
+      .innerJoin(member, eq(member.organizationId, project.organizationId))
+      .innerJoin(user, eq(user.id, member.userId))
+      .where(eq(project.portalToken, portalToken))
+      .orderBy(asc(member.createdAt))
+      .limit(10)
+
+    if (rows.length === 0) {
+      return null
+    }
+
+    const owner = rows.find((row) => row.memberRole.includes('owner'))
+    const admin = rows.find((row) => row.memberRole.includes('admin'))
+    const chosen = owner ?? admin ?? rows[0]
+    if (!chosen) {
+      return null
+    }
+
+    return {
+      workspaceName: chosen.workspaceName,
+      projectId: chosen.projectId,
+      projectTitle: chosen.projectTitle,
+      recipientEmail: chosen.recipientEmail,
+    }
   }
 }

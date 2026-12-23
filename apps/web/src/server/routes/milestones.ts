@@ -1,10 +1,13 @@
+import { buildMilestoneReviewEmail } from '@hex/core/emails'
+import type { EmailPort } from '@hex/core/ports'
 import {
   CreateMilestoneSchema,
   TransitionMilestoneStatusSchema,
   UpdateMilestoneSchema,
 } from '@hex/core/projects'
 import { hasAdminRole } from '@hex/core/schemas'
-import type { MilestoneRepository } from '@hex/db'
+import type { MilestoneRepository, ProjectRepository } from '@hex/db'
+import { getAppBaseUrl, runNotificationBestEffort } from '../services'
 import {
   type ApiHono,
   errorResponse,
@@ -13,7 +16,12 @@ import {
   zodFieldErrors,
 } from './helpers'
 
-export function registerMilestoneRoutes(app: ApiHono, milestoneRepo: () => MilestoneRepository) {
+export function registerMilestoneRoutes(
+  app: ApiHono,
+  milestoneRepo: () => MilestoneRepository,
+  projectRepo?: () => ProjectRepository,
+  emailPort?: () => EmailPort,
+) {
   app.post('/v1/projects/:id/milestones', async (c) => {
     const tenant = c.get('tenant')
     const parsedProjectId = parseUuidParam(c, 'id', 'project')
@@ -127,6 +135,23 @@ export function registerMilestoneRoutes(app: ApiHono, milestoneRepo: () => Miles
     )
     if (!updated) {
       return errorResponse(c, 404, 'NOT_FOUND', 'Milestone not found.')
+    }
+    if (updated.status === 'ready_for_review' && projectRepo && emailPort) {
+      await runNotificationBestEffort('milestone.ready_for_review', async () => {
+        const repo = projectRepo()
+        if (typeof repo.findDetailById !== 'function') return
+        const detail = await repo.findDetailById(tenant.organizationId, parsedProjectId.id)
+        if (!detail?.client.email || !detail.project.portalToken) return
+        const template = buildMilestoneReviewEmail({
+          workspaceName: tenant.organization.name,
+          projectTitle: detail.project.title,
+          milestoneTitle: updated.title,
+          amountMinor: updated.amountMinor,
+          currency: updated.currency,
+          portalUrl: `${getAppBaseUrl()}/p/${encodeURIComponent(detail.project.portalToken)}`,
+        })
+        await emailPort().sendEmail({ to: detail.client.email, ...template })
+      })
     }
     return c.json({ milestone: updated })
   })

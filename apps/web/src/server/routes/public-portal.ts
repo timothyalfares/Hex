@@ -3,7 +3,8 @@ import {
   PublicApproveChangeOrderSchema,
   PublicDeclineChangeOrderSchema,
 } from '@hex/core/change-orders'
-import type { PaymentPort } from '@hex/core/ports'
+import { buildClientActionNotificationEmail } from '@hex/core/emails'
+import type { EmailPort, PaymentPort } from '@hex/core/ports'
 import {
   PORTAL_TOKEN_REGEX,
   PublicRequestChangesSchema,
@@ -12,6 +13,7 @@ import {
 import type { PortalRepository } from '@hex/db'
 import type { Context } from 'hono'
 import { z } from 'zod'
+import { getAppBaseUrl, runNotificationBestEffort } from '../services'
 import {
   type ApiHono,
   JSON_CONTENT_TYPE_RE,
@@ -142,11 +144,37 @@ async function parsePortalMutationRequest<T>(
 
 const EmptyCheckoutBodySchema = z.object({}).strict()
 
+async function notifyAgencyClientAction(
+  portalRepo: () => PortalRepository,
+  emailPort: (() => EmailPort) | undefined,
+  token: string,
+  eventName: string,
+  actionLabel: string,
+  itemTitle: string,
+): Promise<void> {
+  if (!emailPort) return
+  await runNotificationBestEffort(eventName, async () => {
+    const repo = portalRepo()
+    if (typeof repo.getNotificationTarget !== 'function') return
+    const target = await repo.getNotificationTarget(token)
+    if (!target?.recipientEmail) return
+    const template = buildClientActionNotificationEmail({
+      workspaceName: target.workspaceName,
+      projectTitle: target.projectTitle,
+      actionLabel,
+      itemTitle,
+      dashboardUrl: `${getAppBaseUrl()}/dashboard/projects/${target.projectId}`,
+    })
+    await emailPort().sendEmail({ to: target.recipientEmail, ...template })
+  })
+}
+
 export function registerPublicPortalRoutes(
   app: ApiHono,
   portalRepo: () => PortalRepository,
   trustedOrigins: string[],
   paymentPort: () => PaymentPort | null = () => null,
+  emailPort?: () => EmailPort,
 ) {
   app.use('/public/portal/*', async (c, next) => {
     applyPortalSecurityHeaders(c)
@@ -185,6 +213,14 @@ export function registerPublicPortalRoutes(
       parsed.entityId,
       parsed.data,
     )
+    await notifyAgencyClientAction(
+      portalRepo,
+      emailPort,
+      parsed.token,
+      'milestone.signed_off',
+      'Milestone signed off',
+      milestone.title,
+    )
     return c.json({ milestone })
   })
 
@@ -205,6 +241,14 @@ export function registerPublicPortalRoutes(
       parsed.token,
       parsed.entityId,
       parsed.data,
+    )
+    await notifyAgencyClientAction(
+      portalRepo,
+      emailPort,
+      parsed.token,
+      'milestone.changes_requested',
+      'Revision requested',
+      milestone.title,
     )
     return c.json({ milestone })
   })
@@ -227,6 +271,14 @@ export function registerPublicPortalRoutes(
       parsed.entityId,
       parsed.data,
     )
+    await notifyAgencyClientAction(
+      portalRepo,
+      emailPort,
+      parsed.token,
+      'change_order.approved',
+      'Change order approved',
+      changeOrder.title,
+    )
     return c.json({ changeOrder })
   })
 
@@ -247,6 +299,14 @@ export function registerPublicPortalRoutes(
       parsed.token,
       parsed.entityId,
       parsed.data,
+    )
+    await notifyAgencyClientAction(
+      portalRepo,
+      emailPort,
+      parsed.token,
+      'change_order.declined',
+      'Change order declined',
+      changeOrder.title,
     )
     return c.json({ changeOrder })
   })
