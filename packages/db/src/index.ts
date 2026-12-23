@@ -9,6 +9,18 @@ export {
 } from './errors'
 export { DrizzleChangeOrderRepository } from './repositories/change-order-repository'
 export { DrizzleClientRepository } from './repositories/client-repository'
+export { DrizzleInvoiceRepository, buildInvoiceCsv } from './repositories/invoice-repository'
+export type {
+  InvoiceCsvRow,
+  InvoiceDetailRecord,
+  InvoiceItemRecord,
+  InvoiceListItem,
+  InvoiceListResult,
+  InvoiceRecord,
+  InvoiceRepository,
+  LedgerEntryRecord,
+  PaymentRecord,
+} from './repositories/invoice-types'
 export { DrizzleMilestoneRepository } from './repositories/milestone-repository'
 export {
   DrizzlePortalRepository,
