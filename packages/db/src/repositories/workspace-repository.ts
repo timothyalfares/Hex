@@ -1,3 +1,4 @@
+import type { BusinessProfileInput } from '@hex/core/business-profile'
 import type { CurrencyCode } from '@hex/core/money'
 import {
   type UpdateWorkspaceSettingsInput,
@@ -7,7 +8,31 @@ import {
 import { and, asc, eq } from 'drizzle-orm'
 import type { Database } from '../client'
 import { auditLog, member, organization, workspaceSettings } from '../schema'
-import type { MembershipWithOrg, WorkspaceRepository, WorkspaceSettingsRecord } from './types'
+import type {
+  BusinessProfileRecord,
+  MembershipWithOrg,
+  WorkspaceRepository,
+  WorkspaceSettingsRecord,
+} from './types'
+
+function mapBusinessProfile(
+  row: typeof workspaceSettings.$inferSelect | undefined,
+): BusinessProfileRecord {
+  return {
+    legalName: row?.legalName ?? null,
+    taxIdLabel: row?.taxIdLabel ?? 'ABN',
+    taxId: row?.taxId ?? null,
+    addressLine1: row?.addressLine1 ?? null,
+    addressLine2: row?.addressLine2 ?? null,
+    city: row?.city ?? null,
+    region: row?.region ?? null,
+    postalCode: row?.postalCode ?? null,
+    country: row?.country ?? null,
+    bankDetails: row?.bankDetails ?? null,
+    invoiceFooter: row?.invoiceFooter ?? null,
+    paymentTermsDays: row?.paymentTermsDays ?? 14,
+  }
+}
 
 function mapSettingsRow(row: typeof workspaceSettings.$inferSelect): WorkspaceSettingsRecord {
   return {
@@ -183,6 +208,66 @@ export class DrizzleWorkspaceRepository implements WorkspaceRepository {
       })
 
       return mapSettingsRow(saved)
+    })
+  }
+
+  async getBusinessProfile(organizationId: string): Promise<BusinessProfileRecord> {
+    const rows = await this.db
+      .select()
+      .from(workspaceSettings)
+      .where(eq(workspaceSettings.organizationId, organizationId))
+      .limit(1)
+    return mapBusinessProfile(rows[0])
+  }
+
+  async upsertBusinessProfile(
+    organizationId: string,
+    actorId: string,
+    input: BusinessProfileInput,
+  ): Promise<BusinessProfileRecord> {
+    const values = {
+      legalName: input.legalName ?? null,
+      taxIdLabel: input.taxIdLabel,
+      taxId: input.taxId ?? null,
+      addressLine1: input.addressLine1 ?? null,
+      addressLine2: input.addressLine2 ?? null,
+      city: input.city ?? null,
+      region: input.region ?? null,
+      postalCode: input.postalCode ?? null,
+      country: input.country ?? null,
+      bankDetails: input.bankDetails ?? null,
+      invoiceFooter: input.invoiceFooter ?? null,
+      paymentTermsDays: input.paymentTermsDays,
+    }
+    return this.db.transaction(async (tx) => {
+      const beforeRows = await tx
+        .select()
+        .from(workspaceSettings)
+        .where(eq(workspaceSettings.organizationId, organizationId))
+        .for('update')
+        .limit(1)
+      const before = mapBusinessProfile(beforeRows[0])
+
+      const [saved] = await tx
+        .insert(workspaceSettings)
+        .values({ organizationId, ...values })
+        .onConflictDoUpdate({
+          target: workspaceSettings.organizationId,
+          set: { ...values, updatedAt: new Date() },
+        })
+        .returning()
+      if (!saved) throw new Error('Failed to save business profile.')
+
+      await tx.insert(auditLog).values({
+        organizationId,
+        actorId,
+        actorType: 'user',
+        action: 'workspace.profile_updated',
+        entityType: 'workspace_settings',
+        entityId: saved.id,
+        metadata: { before, after: mapBusinessProfile(saved) },
+      })
+      return mapBusinessProfile(saved)
     })
   }
 }

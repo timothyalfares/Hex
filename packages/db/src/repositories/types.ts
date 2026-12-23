@@ -1,3 +1,4 @@
+import type { BusinessProfileInput } from '@hex/core/business-profile'
 import type { CurrencyCode } from '@hex/core/money'
 import type {
   ClientQuery,
@@ -55,11 +56,32 @@ export interface MembershipWithOrg {
   roles: string[]
 }
 
+export interface BusinessProfileRecord {
+  legalName: string | null
+  taxIdLabel: string
+  taxId: string | null
+  addressLine1: string | null
+  addressLine2: string | null
+  city: string | null
+  region: string | null
+  postalCode: string | null
+  country: string | null
+  bankDetails: string | null
+  invoiceFooter: string | null
+  paymentTermsDays: number
+}
+
 export interface WorkspaceRepository {
   findMembershipWithOrg(userId: string, organizationId: string): Promise<MembershipWithOrg | null>
   listUserOrganizations(userId: string): Promise<MembershipWithOrg[]>
   getSettings(organizationId: string): Promise<WorkspaceSettingsRecord | null>
   seedDefaultSettings(organizationId: string, defaultCurrency?: CurrencyCode): Promise<void>
+  getBusinessProfile(organizationId: string): Promise<BusinessProfileRecord>
+  upsertBusinessProfile(
+    organizationId: string,
+    actorId: string,
+    input: BusinessProfileInput,
+  ): Promise<BusinessProfileRecord>
   upsertSettings(
     organizationId: string,
     actorId: string,

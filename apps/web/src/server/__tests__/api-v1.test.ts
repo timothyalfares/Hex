@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import type { BusinessProfileInput } from '@hex/core/business-profile'
 import type { CurrencyCode } from '@hex/core/money'
 import {
   type ClientQuery,
@@ -10,6 +11,7 @@ import {
 import { InvalidStateTransitionError } from '@hex/core/states'
 import {
   ClientHasLinkedRecordsError,
+  type BusinessProfileRecord,
   type ClientRecord,
   type ClientRepository,
   DuplicateClientEmailError,
@@ -34,6 +36,7 @@ interface AuditEvent {
 class InMemoryTestStore implements ClientRepository, WorkspaceRepository {
   clients = new Map<string, ClientRecord>()
   settings = new Map<string, WorkspaceSettingsRecord>()
+  profiles = new Map<string, BusinessProfileRecord>()
   linkedClientIds = new Map<string, 'project' | 'invoice'>()
   audits: AuditEvent[] = []
 
@@ -198,6 +201,51 @@ class InMemoryTestStore implements ClientRepository, WorkspaceRepository {
       createdAt: now,
       updatedAt: now,
     })
+  }
+
+  async getBusinessProfile(organizationId: string): Promise<BusinessProfileRecord> {
+    return (
+      this.profiles.get(organizationId) ?? {
+        legalName: null,
+        taxIdLabel: 'ABN',
+        taxId: null,
+        addressLine1: null,
+        addressLine2: null,
+        city: null,
+        region: null,
+        postalCode: null,
+        country: null,
+        bankDetails: null,
+        invoiceFooter: null,
+        paymentTermsDays: 14,
+      }
+    )
+  }
+
+  async upsertBusinessProfile(organizationId: string, actorId: string, input: BusinessProfileInput) {
+    const next: BusinessProfileRecord = {
+      legalName: input.legalName ?? null,
+      taxIdLabel: input.taxIdLabel,
+      taxId: input.taxId ?? null,
+      addressLine1: input.addressLine1 ?? null,
+      addressLine2: input.addressLine2 ?? null,
+      city: input.city ?? null,
+      region: input.region ?? null,
+      postalCode: input.postalCode ?? null,
+      country: input.country ?? null,
+      bankDetails: input.bankDetails ?? null,
+      invoiceFooter: input.invoiceFooter ?? null,
+      paymentTermsDays: input.paymentTermsDays,
+    }
+    this.profiles.set(organizationId, next)
+    this.audits.push({
+      organizationId,
+      actorId,
+      action: 'workspace.profile_updated',
+      entityId: organizationId,
+      metadata: { after: next },
+    })
+    return next
   }
 
   async upsertSettings(
@@ -565,5 +613,31 @@ describe('Hono /api/v1 workspace & client routes', () => {
     } finally {
       errSpy.mockRestore()
     }
+  })
+
+  it('gates business profile PATCH by role, validates, and audits', async () => {
+    const app = buildApp()
+    const patch = (body: unknown) =>
+      app.request('/api/v1/workspace/business-profile', {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json', origin: 'http://localhost:3000' },
+        body: JSON.stringify(body),
+      })
+
+    resolution = { status: 'ok', tenant: makeTenant('org-a', ['member']) }
+    expect((await patch({ legalName: 'Acme' })).status).toBe(403)
+
+    resolution = { status: 'ok', tenant: makeTenant('org-a', ['admin']) }
+    expect((await patch({ paymentTermsDays: 999 })).status).toBe(400)
+
+    const ok = await patch({ legalName: 'Acme Pty', taxId: '12 345', paymentTermsDays: 30 })
+    expect(ok.status).toBe(200)
+    expect((await ok.json()).profile.paymentTermsDays).toBe(30)
+    expect(store.audits.at(-1)?.action).toBe('workspace.profile_updated')
+
+    // Tenant isolation: another org still sees defaults
+    resolution = { status: 'ok', tenant: makeTenant('org-b', ['member']) }
+    const other = await app.request('/api/v1/workspace/business-profile')
+    expect((await other.json()).profile.legalName).toBeNull()
   })
 })

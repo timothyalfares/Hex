@@ -1,3 +1,4 @@
+import { BusinessProfileSchema } from '@hex/core/business-profile'
 import {
   UpdateWorkspaceSettingsSchema,
   WORKSPACE_SETTINGS_DEFAULTS,
@@ -64,5 +65,46 @@ export function registerWorkspaceRoutes(app: ApiHono, workspaceRepo: () => Works
       parsed.data,
     )
     return c.json({ settings })
+  })
+
+  app.get('/v1/workspace/business-profile', async (c) => {
+    const tenant = c.get('tenant')
+    const profile = await workspaceRepo().getBusinessProfile(tenant.organizationId)
+    return c.json({ profile })
+  })
+
+  app.patch('/v1/workspace/business-profile', async (c) => {
+    const tenant = c.get('tenant')
+    if (!hasAdminRole(tenant.roles)) {
+      return errorResponse(
+        c,
+        403,
+        'FORBIDDEN_ROLE',
+        'Only workspace owners or admins can update the business profile.',
+      )
+    }
+
+    const rawBody = await parseJsonBody(c)
+    if (!rawBody.ok) {
+      return errorResponse(c, 400, 'VALIDATION_ERROR', 'Malformed JSON request body.')
+    }
+
+    const parsed = BusinessProfileSchema.safeParse(rawBody.data)
+    if (!parsed.success) {
+      return errorResponse(
+        c,
+        400,
+        'VALIDATION_ERROR',
+        parsed.error.issues[0]?.message ?? 'Invalid business profile.',
+        zodFieldErrors(parsed.error),
+      )
+    }
+
+    const profile = await workspaceRepo().upsertBusinessProfile(
+      tenant.organizationId,
+      tenant.userId,
+      parsed.data,
+    )
+    return c.json({ profile })
   })
 }
