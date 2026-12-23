@@ -8,13 +8,19 @@ import {
 import { getReadableContrastColor } from '@hex/core/color'
 import { type CurrencyCode, formatMoney, money } from '@hex/core/money'
 import { type MilestoneSummary, computeMilestoneSummary } from '@hex/core/projects'
-import type { ChangeOrderStatus, MilestoneStatus, ProjectStatus } from '@hex/core/states'
+import type {
+  ChangeOrderStatus,
+  InvoiceStatus,
+  MilestoneStatus,
+  ProjectStatus,
+} from '@hex/core/states'
 import { hasControlChars } from '@hex/core/validation'
 import {
   AlertTriangle,
   Calendar,
   CheckCircle2,
   Clock,
+  CreditCard,
   Lock,
   MessageSquare,
   Minus,
@@ -24,6 +30,7 @@ import {
 } from 'lucide-react'
 import { useParams, useRouter } from 'next/navigation'
 import { type FormEvent, useEffect, useRef, useState } from 'react'
+import { INVOICE_STATUS_STYLES } from './invoices-list'
 import { formatDaysDelta, formatSignedDelta } from './project-change-orders'
 
 export interface SerializedPortalWorkspace {
@@ -74,6 +81,21 @@ export interface SerializedPortalChangeOrder {
   declineNote: string | null
 }
 
+export interface SerializedPortalInvoice {
+  id: string
+  invoiceNumber: string
+  status: Exclude<InvoiceStatus, 'draft'>
+  currency: CurrencyCode
+  subtotalMinor: number
+  taxRateBps: number
+  taxMinor: number
+  totalMinor: number
+  dueDate: string | null
+  issuedAt: string | null
+  paidAt: string | null
+  voidedAt: string | null
+}
+
 interface PublicPortalViewProps {
   initialWorkspace: SerializedPortalWorkspace
   initialProject: SerializedPortalProject
@@ -82,6 +104,7 @@ interface PublicPortalViewProps {
   initialSummary: MilestoneSummary
   initialChangeOrders: SerializedPortalChangeOrder[]
   initialChangeOrderSummary: ChangeOrderSummary
+  initialInvoices: SerializedPortalInvoice[]
 }
 
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/
@@ -159,6 +182,13 @@ function normalizeMilestone(item: SerializedPortalMilestone): SerializedPortalMi
   }
 }
 
+function normalizeInvoice(item: SerializedPortalInvoice): SerializedPortalInvoice {
+  return {
+    ...item,
+    dueDate: item.dueDate ? item.dueDate.slice(0, 10) : null,
+  }
+}
+
 type ActiveModal =
   | { kind: 'sign-off'; milestone: SerializedPortalMilestone }
   | { kind: 'request-changes'; milestone: SerializedPortalMilestone }
@@ -174,6 +204,7 @@ export function PublicPortalView({
   initialSummary,
   initialChangeOrders,
   initialChangeOrderSummary,
+  initialInvoices,
 }: PublicPortalViewProps) {
   const params = useParams<{ token: string }>()
   const router = useRouter()
@@ -189,6 +220,8 @@ export function PublicPortalView({
     useState<SerializedPortalChangeOrder[]>(initialChangeOrders)
   const [changeOrderSummary, setChangeOrderSummary] =
     useState<ChangeOrderSummary>(initialChangeOrderSummary)
+  const [invoices, setInvoices] = useState<SerializedPortalInvoice[]>(initialInvoices)
+  const [payingInvoiceId, setPayingInvoiceId] = useState<string | null>(null)
 
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -207,6 +240,15 @@ export function PublicPortalView({
   const headerMutedClass = isLightText ? 'text-white/80' : 'text-slate-900/75'
 
   const canActOnMilestones = project.status === 'active'
+
+  useEffect(() => {
+    const paymentParam = new URLSearchParams(window.location.search).get('payment')
+    if (paymentParam === 'success') {
+      setNotice('Payment submitted. Your invoice status updates automatically once confirmed.')
+    } else if (paymentParam === 'cancelled') {
+      setNotice('Checkout was cancelled. You can complete payment anytime below.')
+    }
+  }, [])
 
   useEffect(() => {
     if (!activeModal) return
@@ -242,6 +284,7 @@ export function PublicPortalView({
         summary?: MilestoneSummary
         changeOrders?: SerializedPortalChangeOrder[]
         changeOrderSummary?: ChangeOrderSummary
+        invoices?: SerializedPortalInvoice[]
       } | null
       if (
         !body?.workspace ||
@@ -250,7 +293,8 @@ export function PublicPortalView({
         !body.milestones ||
         !body.summary ||
         !body.changeOrders ||
-        !body.changeOrderSummary
+        !body.changeOrderSummary ||
+        !body.invoices
       ) {
         return
       }
@@ -261,6 +305,7 @@ export function PublicPortalView({
       setSummary(body.summary)
       setChangeOrders(body.changeOrders)
       setChangeOrderSummary(body.changeOrderSummary)
+      setInvoices(body.invoices.map(normalizeInvoice))
     } catch {
       // Keep current rendered state if background refresh fails
     }
@@ -530,6 +575,42 @@ export function PublicPortalView({
       setModalError('Failed to submit decline. Please try again.')
     } finally {
       setSubmitting(false)
+    }
+  }
+
+  async function handlePayInvoice(inv: SerializedPortalInvoice) {
+    setError(null)
+    setNotice(null)
+    setPayingInvoiceId(inv.id)
+    try {
+      const res = await fetch(
+        `/api/public/portal/${encodeURIComponent(token)}/invoices/${inv.id}/checkout`,
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: '{}',
+        },
+      )
+      const body = (await res.json().catch(() => null)) as {
+        checkoutUrl?: string
+        error?: { message?: string }
+      } | null
+      if (!res.ok || !body?.checkoutUrl) {
+        setError(body?.error?.message ?? 'Could not start Stripe Checkout.')
+        if (res.status === 404 || res.status === 409) {
+          await refreshPortal()
+        }
+        return
+      }
+      if (!/^https?:\/\//.test(body.checkoutUrl)) {
+        setError('Received an invalid checkout redirect URL.')
+        return
+      }
+      window.location.assign(body.checkoutUrl)
+    } catch {
+      setError('Failed to start checkout. Please try again.')
+    } finally {
+      setPayingInvoiceId(null)
     }
   }
 
@@ -916,6 +997,107 @@ export function PublicPortalView({
                           </button>
                         </div>
                       ) : null}
+                    </div>
+                  </article>
+                )
+              })}
+            </div>
+          )}
+        </section>
+
+        {/* Invoices */}
+        <section aria-label="Invoices" className="space-y-4">
+          <div>
+            <h2 className="font-headline text-[22px] font-bold tracking-[-0.25px] text-on-surface">
+              Invoices
+            </h2>
+            <p className="text-sm tabular-nums text-on-surface-variant">
+              {invoices.length} {invoices.length === 1 ? 'invoice' : 'invoices'}
+            </p>
+          </div>
+
+          {invoices.length === 0 ? (
+            <div className="rounded-xl border border-surface-highest bg-surface-lowest px-6 py-12 text-center">
+              <p className="font-headline text-[18px] font-bold text-on-surface">
+                No invoices published yet
+              </p>
+              <p className="mt-1 text-sm text-on-surface-variant">
+                Issued invoices from your studio will appear here with secure online payment.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {invoices.map((inv) => {
+                const style = INVOICE_STATUS_STYLES[inv.status]
+                const canPay =
+                  (inv.status === 'sent' || inv.status === 'overdue') && inv.totalMinor > 0
+                const isPaying = payingInvoiceId === inv.id
+
+                return (
+                  <article
+                    key={inv.id}
+                    className="rounded-xl border border-surface-highest bg-surface-lowest p-5 sm:p-6"
+                  >
+                    <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                      <div className="min-w-0 space-y-1.5">
+                        <div className="flex flex-wrap items-center gap-2.5">
+                          <h3 className="font-mono text-[16px] font-bold text-primary">
+                            {inv.invoiceNumber}
+                          </h3>
+                          <span
+                            className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${style.badge}`}
+                          >
+                            <span
+                              className={`h-1.5 w-1.5 rounded-full ${style.dot}`}
+                              aria-hidden="true"
+                            />
+                            {style.label}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs tabular-nums text-on-surface-variant">
+                          {inv.issuedAt ? (
+                            <span>Issued {formatShortDate(inv.issuedAt)}</span>
+                          ) : null}
+                          {inv.dueDate ? (
+                            <span className="inline-flex items-center gap-1">
+                              <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
+                              Due {formatShortDate(inv.dueDate)}
+                            </span>
+                          ) : null}
+                          {inv.status === 'paid' && inv.paidAt ? (
+                            <span className="font-medium text-success">
+                              Paid {formatShortDate(inv.paidAt)}
+                            </span>
+                          ) : null}
+                        </div>
+                      </div>
+
+                      <div className="flex flex-col items-start gap-2.5 sm:items-end">
+                        <div className="sm:text-right">
+                          <p className="font-mono text-[18px] font-semibold tabular-nums text-on-surface">
+                            {formatMoney(money(inv.totalMinor, inv.currency))}
+                          </p>
+                          {inv.taxMinor > 0 ? (
+                            <p className="font-mono text-[11px] tabular-nums text-on-surface-variant">
+                              Subtotal {formatMoney(money(inv.subtotalMinor, inv.currency))} · Tax{' '}
+                              {formatMoney(money(inv.taxMinor, inv.currency))}
+                            </p>
+                          ) : null}
+                        </div>
+
+                        {canPay ? (
+                          <button
+                            type="button"
+                            disabled={payingInvoiceId !== null}
+                            onClick={() => handlePayInvoice(inv)}
+                            style={{ backgroundColor: safeBrandColor, color: brandFg }}
+                            className="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold transition-opacity duration-150 hover:opacity-90 disabled:opacity-50"
+                          >
+                            <CreditCard className="h-3.5 w-3.5" aria-hidden="true" />
+                            {isPaying ? 'Redirecting...' : 'Pay with Stripe'}
+                          </button>
+                        ) : null}
+                      </div>
                     </div>
                   </article>
                 )
