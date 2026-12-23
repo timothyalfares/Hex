@@ -1,7 +1,7 @@
 'use client'
 
 import { authClient } from '@/lib/auth-client'
-import { ChevronsUpDown, FolderOpen, LogOut, Menu, Settings, Users, X } from 'lucide-react'
+import { ChevronsUpDown, FolderOpen, LogOut, Menu, Receipt, Settings, Users, X } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useState } from 'react'
@@ -63,6 +63,7 @@ export function DashboardNav({ activeOrg, organizations, userName, userEmail }: 
 
   const navItems = [
     { href: '/dashboard/projects', label: 'Projects', icon: FolderOpen },
+    { href: '/dashboard/invoices', label: 'Invoices', icon: Receipt },
     { href: '/dashboard/clients', label: 'Clients', icon: Users },
     { href: '/dashboard/settings', label: 'Settings', icon: Settings },
   ]
@@ -158,7 +159,7 @@ export function DashboardNav({ activeOrg, organizations, userName, userEmail }: 
   return (
     <>
       {/* Mobile top bar */}
-      <header className="sticky top-0 z-30 border-b border-surface-highest bg-surface md:hidden">
+      <header className="sticky top-0 z-30 border-b border-surface-highest bg-surface md:hidden print:hidden">
         <div className="flex items-center justify-between gap-3 px-4 py-3">
           <Link href="/dashboard/projects" className="flex items-center gap-2.5">
             <HexBrandMark />
@@ -187,7 +188,7 @@ export function DashboardNav({ activeOrg, organizations, userName, userEmail }: 
       </header>
 
       {/* Desktop left operational sidebar */}
-      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col justify-between border-r border-surface-highest bg-surface p-4 md:flex">
+      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col justify-between border-r border-surface-highest bg-surface p-4 md:flex print:hidden">
         <div className="flex flex-col gap-6">
           <Link
             href="/dashboard/projects"
