@@ -12,7 +12,7 @@ const USD_WHOLE = new Intl.NumberFormat('en-US', {
 
 export function ScopeRoiCalculator() {
   const [projectsPerMonth, setProjectsPerMonth] = useState(4)
-  const [avgUnbilledScope, setAvgUnbilledScope] = useState(650)
+  const [avgUnbilledScope, setAvgUnbilledScope] = useState(700)
 
   const monthlyRecovered = projectsPerMonth * avgUnbilledScope
   const annualRecovered = monthlyRecovered * 12
@@ -44,7 +44,7 @@ export function ScopeRoiCalculator() {
               id="roi-projects"
               type="range"
               min={1}
-              max={15}
+              max={30}
               step={1}
               value={projectsPerMonth}
               onChange={(e) => setProjectsPerMonth(Number(e.target.value))}
@@ -52,7 +52,7 @@ export function ScopeRoiCalculator() {
             />
             <div className="mt-1 flex justify-between font-mono text-[10px] text-outline">
               <span>1</span>
-              <span>15</span>
+              <span>30</span>
             </div>
           </div>
 
@@ -69,15 +69,15 @@ export function ScopeRoiCalculator() {
               id="roi-scope"
               type="range"
               min={200}
-              max={2500}
-              step={50}
+              max={5000}
+              step={100}
               value={avgUnbilledScope}
               onChange={(e) => setAvgUnbilledScope(Number(e.target.value))}
               className="mt-2.5 h-2 w-full cursor-pointer accent-primary"
             />
             <div className="mt-1 flex justify-between font-mono text-[10px] text-outline">
               <span>$200</span>
-              <span>$2,500</span>
+              <span>$5,000</span>
             </div>
           </div>
         </div>

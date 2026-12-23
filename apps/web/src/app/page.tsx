@@ -4,12 +4,51 @@ import {
   ArrowRight,
   Check,
   CheckCircle2,
+  ChevronDown,
   FileCheck2,
   Hexagon,
   ReceiptText,
   Share2,
 } from 'lucide-react'
 import Link from 'next/link'
+
+const STARTER_FEATURES = [
+  '1 active project',
+  'Zero-login client portal',
+  '30-second change orders',
+  'Bank-transfer / manual invoicing & PDF',
+]
+
+const STUDIO_FEATURES = [
+  'Unlimited active projects',
+  'Up to 5 team members (Owner / Admin / Member RBAC)',
+  'Stripe Checkout + ACH / bank-transfer tracking',
+  'Custom studio branding & token rotation',
+  'Accountant-ready CSV export & balanced ledger',
+]
+
+const FAQ_ITEMS = [
+  {
+    question: 'Does a passwordless sign-off hold up if a client disputes it?',
+    answer:
+      'Every milestone sign-off and change-order approval records the typed signer name, UTC timestamp, and immutable audit log behind a 256-bit unguessable link. If a link is ever forwarded, you can rotate it in one click.',
+  },
+  {
+    question: 'Do you take a cut of my invoices? What about ACH or wire transfers?',
+    answer:
+      '0% platform fee—always. Card payments only pay standard Stripe processing fees. For $20k+ milestones paid via ACH or bank transfer, record them with a payment reference in one click.',
+  },
+  {
+    question: 'Can PMs manage projects without accessing billing?',
+    answer:
+      'Yes. Workspace roles (Owner, Admin, Member) restrict issuing or voiding invoices, negative scope credits, and CSV exports to owners and admins.',
+  },
+  {
+    question: 'Do I have to replace Slack, Figma, or Google Docs?',
+    answer:
+      'No. Keep collaborating wherever your team already works. Drop your Hex link only when a milestone is ready for sign-off or a client asks for an out-of-scope extra.',
+  },
+]
 
 export default function HomePage() {
   return (
@@ -34,6 +73,12 @@ export default function HomePage() {
             </a>
             <a href="#roi" className="transition hover:text-primary">
               ROI
+            </a>
+            <a href="#pricing" className="transition hover:text-primary">
+              Pricing
+            </a>
+            <a href="#faq" className="transition hover:text-primary">
+              FAQ
             </a>
           </nav>
 
@@ -315,6 +360,132 @@ export default function HomePage() {
         {/* Interactive Scope-Creep ROI Calculator */}
         <section id="roi" className="scroll-mt-24">
           <ScopeRoiCalculator />
+        </section>
+
+        {/* Transparent Flat Pricing */}
+        <section id="pricing" className="scroll-mt-24">
+          <div className="mb-8 max-w-2xl">
+            <p className="font-mono text-xs font-medium uppercase tracking-wider text-primary">
+              Pricing
+            </p>
+            <h2 className="mt-2 font-headline text-3xl font-bold tracking-tight text-on-surface">
+              Flat pricing. 0% fee on your invoices.
+            </h2>
+            <p className="mt-2 text-sm text-on-surface-variant">
+              One captured change order pays for Hex all year.
+            </p>
+          </div>
+
+          <div className="grid gap-5 md:grid-cols-2">
+            {/* Starter Plan */}
+            <div className="flex flex-col justify-between rounded-3xl border border-outline-variant/60 bg-surface-lowest p-7">
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="font-headline text-xl font-bold text-on-surface">Starter</h3>
+                  <span className="rounded-full bg-surface-container px-2.5 py-0.5 text-[11px] font-semibold text-on-surface-variant">
+                    Free Beta
+                  </span>
+                </div>
+                <p className="mt-4 flex items-baseline gap-1.5">
+                  <span className="font-mono text-4xl font-bold tracking-tight tabular-nums text-on-surface">
+                    $0
+                  </span>
+                  <span className="text-sm text-outline">/ mo</span>
+                </p>
+                <p className="mt-2 text-sm text-on-surface-variant">
+                  Test Hex end-to-end on a live client project.
+                </p>
+
+                <ul className="mt-6 space-y-3 border-t border-outline-variant/40 pt-6 text-sm text-on-surface-variant">
+                  {STARTER_FEATURES.map((item) => (
+                    <li key={item} className="flex items-start gap-2.5">
+                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="mt-8">
+                <Link
+                  href="/signup"
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-outline-variant/70 bg-surface-lowest px-4 py-2.5 text-sm font-semibold text-on-surface transition hover:bg-surface"
+                >
+                  Start free
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              </div>
+            </div>
+
+            {/* Studio Plan */}
+            <div className="flex flex-col justify-between rounded-3xl border border-primary/40 bg-surface-lowest p-7 ring-1 ring-primary/15">
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="font-headline text-xl font-bold text-on-surface">Studio</h3>
+                  <span className="rounded-full bg-primary-tint px-2.5 py-0.5 text-[11px] font-semibold text-primary">
+                    Most popular
+                  </span>
+                </div>
+                <p className="mt-4 flex items-baseline gap-1.5">
+                  <span className="font-mono text-4xl font-bold tracking-tight tabular-nums text-on-surface">
+                    $49
+                  </span>
+                  <span className="text-sm text-outline">/ mo · Founding rate</span>
+                </p>
+                <p className="mt-2 text-sm text-on-surface-variant">
+                  For solo consultants, design studios, and agencies.
+                </p>
+
+                <ul className="mt-6 space-y-3 border-t border-outline-variant/40 pt-6 text-sm text-on-surface">
+                  {STUDIO_FEATURES.map((item) => (
+                    <li key={item} className="flex items-start gap-2.5">
+                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="mt-8">
+                <Link
+                  href="/signup"
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-on-primary transition hover:bg-primary-container"
+                >
+                  Claim founding rate
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Compact Buyer FAQ */}
+        <section id="faq" className="scroll-mt-24">
+          <div className="mb-8">
+            <p className="font-mono text-xs font-medium uppercase tracking-wider text-primary">
+              FAQ
+            </p>
+            <h2 className="mt-2 font-headline text-3xl font-bold tracking-tight text-on-surface">
+              Common questions
+            </h2>
+          </div>
+
+          <div className="divide-y divide-outline-variant/40 rounded-3xl border border-outline-variant/60 bg-surface-lowest">
+            {FAQ_ITEMS.map((item, idx) => (
+              <details key={item.question} open={idx === 0} className="group px-6 py-5 sm:px-7">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-headline text-base font-bold text-on-surface marker:hidden [&::-webkit-details-marker]:hidden">
+                  <span>{item.question}</span>
+                  <ChevronDown
+                    aria-hidden="true"
+                    className="h-4 w-4 shrink-0 text-outline transition-transform duration-200 group-open:rotate-180"
+                  />
+                </summary>
+                <p className="mt-3 max-w-3xl text-sm leading-relaxed text-on-surface-variant">
+                  {item.answer}
+                </p>
+              </details>
+            ))}
+          </div>
         </section>
 
         {/* Deep Petrol Closing CTA Band */}
