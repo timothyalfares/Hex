@@ -193,6 +193,7 @@ export type ApiErrorCode =
   | 'PAYMENT_UNAVAILABLE'
   | 'PROJECT_ARCHIVED'
   | 'PROJECT_COMPLETED'
+  | 'RATE_LIMITED'
   | 'INTERNAL_ERROR'
 
 export interface ApiErrorBody {

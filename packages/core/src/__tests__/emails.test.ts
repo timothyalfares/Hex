@@ -1,0 +1,87 @@
+import { describe, expect, it } from 'vitest'
+import {
+  buildChangeOrderSentEmail,
+  buildClientActionNotificationEmail,
+  buildInvoiceIssuedEmail,
+  buildMilestoneReviewEmail,
+  buildPaymentReceiptEmail,
+  escapeHtml,
+  sanitizeEmailSubject,
+} from '../emails'
+
+describe('@hex/core/emails', () => {
+  it('escapes HTML special characters and sanitizes email subjects', () => {
+    expect(escapeHtml(`<script>alert("x&y'z")</script>`)).toBe(
+      '&lt;script&gt;alert(&quot;x&amp;y&#39;z&quot;)&lt;/script&gt;',
+    )
+    expect(sanitizeEmailSubject('Invoice\r\nBcc: evil@example.com\tNOW')).toBe(
+      'Invoice Bcc: evil@example.com NOW',
+    )
+  })
+
+  it('builds all 5 templates with escaped HTML, sanitized subjects, and safe links', () => {
+    const portalUrl = 'https://app.hex.test/p/abc'
+    const dashboardUrl = 'https://app.hex.test/dashboard/projects/123'
+
+    const milestone = buildMilestoneReviewEmail({
+      workspaceName: 'Hex <b>Studio</b>',
+      projectTitle: 'Web\r\nRedesign',
+      milestoneTitle: 'Discovery <1>',
+      amountMinor: 150_000,
+      currency: 'AUD',
+      portalUrl,
+    })
+    expect(milestone.subject).toBe('Ready for review: Discovery <1> (Web Redesign)')
+    expect(milestone.html).toContain('Hex &lt;b&gt;Studio&lt;/b&gt;')
+    expect(milestone.html).toContain('Discovery &lt;1&gt;')
+    expect(milestone.html).toContain(portalUrl)
+    expect(milestone.text).toContain('A$1,500.00')
+
+    const creditCo = buildChangeOrderSentEmail({
+      workspaceName: 'Hex Studio',
+      projectTitle: 'Web Redesign',
+      changeOrderTitle: 'Drop blog',
+      amountDeltaMinor: -20_000,
+      daysDelta: -2,
+      currency: 'AUD',
+      portalUrl,
+    })
+    expect(creditCo.subject).toContain('Scope credit awaiting approval')
+    expect(creditCo.subject).toContain('-A$200.00')
+    expect(creditCo.text).toContain('-2 days')
+
+    const invoice = buildInvoiceIssuedEmail({
+      workspaceName: 'Hex Studio',
+      projectTitle: 'Web Redesign',
+      invoiceNumber: 'INV-0001',
+      totalMinor: 550_000,
+      currency: 'AUD',
+      dueDate: '2026-05-01',
+      portalUrl,
+    })
+    expect(invoice.subject).toContain('INV-0001')
+    expect(invoice.html).toContain('Due 2026-05-01')
+
+    const clientUpdate = buildClientActionNotificationEmail({
+      workspaceName: 'Hex Studio',
+      projectTitle: 'Web Redesign',
+      actionLabel: 'Milestone signed off',
+      itemTitle: 'Discovery',
+      dashboardUrl,
+    })
+    expect(clientUpdate.subject).toBe('Client update: Milestone signed off — Discovery')
+    expect(clientUpdate.html).toContain(dashboardUrl)
+
+    const receipt = buildPaymentReceiptEmail({
+      workspaceName: 'Hex Studio',
+      projectTitle: 'Web Redesign',
+      invoiceNumber: 'INV-0001',
+      amountMinor: 550_000,
+      currency: 'AUD',
+      portalUrl,
+    })
+    expect(receipt.subject).toBe('Payment receipt: INV-0001 (A$5,500.00)')
+    expect(receipt.html).toContain('Payment received')
+    expect(receipt.text).toContain('INV-0001')
+  })
+})

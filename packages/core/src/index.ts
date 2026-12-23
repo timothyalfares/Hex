@@ -1,5 +1,6 @@
 export * from './change-orders'
 export * from './color'
+export * from './emails'
 export * from './invoices'
 export * from './money'
 export * from './ports'

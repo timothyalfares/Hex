@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./color": "./src/color.ts",
+    "./emails": "./src/emails.ts",
     "./money": "./src/money.ts",
     "./states": "./src/states.ts",
     "./ports": "./src/ports.ts",

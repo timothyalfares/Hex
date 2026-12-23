@@ -85,3 +85,13 @@ export interface PaymentPort {
   createCheckoutSession(input: CreateCheckoutSessionInput): Promise<CheckoutSessionResult>
   verifyWebhookEvent(rawBody: string, signatureHeader: string): VerifiedPaymentWebhookEvent
 }
+
+export interface RateLimitResult {
+  allowed: boolean
+  remaining: number
+  resetAtMs: number
+}
+
+export interface RateLimitPort {
+  check(key: string, limit: number, windowSeconds: number): Promise<RateLimitResult>
+}
