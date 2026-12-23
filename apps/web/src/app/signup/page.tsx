@@ -40,85 +40,114 @@ export default function SignupPage() {
 
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6 py-12">
-      <div className="mb-8 flex items-center gap-3">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-900 text-white">
+      <Link href="/" className="mb-8 flex items-center gap-3 self-start">
+        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-on-primary">
           <Hexagon className="h-5 w-5" />
         </div>
         <div>
-          <p className="text-lg font-semibold tracking-tight text-slate-900">Hex</p>
-          <p className="text-xs text-slate-500">Create your account</p>
+          <p className="font-headline text-lg font-bold leading-none tracking-tight text-on-surface">
+            Hex
+          </p>
+          <p className="mt-1 text-xs text-outline">Start your agency client hub</p>
         </div>
+      </Link>
+
+      <div className="rounded-2xl border border-outline-variant/60 bg-surface-lowest p-6">
+        <h1 className="font-headline text-xl font-bold text-on-surface">Create your account</h1>
+        <p className="mt-1 text-sm text-on-surface-variant">
+          Set up your studio workspace in under two minutes.
+        </p>
+
+        <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+          <div>
+            <label
+              htmlFor="name"
+              className="mb-1.5 block text-xs font-medium text-on-surface-variant"
+            >
+              Full name
+            </label>
+            <input
+              id="name"
+              type="text"
+              required
+              autoComplete="name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Alex Rivera"
+              className="w-full rounded-lg border border-outline-variant/60 bg-surface-lowest px-3 py-2 text-sm text-on-surface transition placeholder:text-outline focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="email"
+              className="mb-1.5 block text-xs font-medium text-on-surface-variant"
+            >
+              Work email
+            </label>
+            <input
+              id="email"
+              type="email"
+              required
+              autoComplete="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="alex@studio.com"
+              className="w-full rounded-lg border border-outline-variant/60 bg-surface-lowest px-3 py-2 text-sm text-on-surface transition placeholder:text-outline focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="password"
+              className="mb-1.5 block text-xs font-medium text-on-surface-variant"
+            >
+              Password
+            </label>
+            <input
+              id="password"
+              type="password"
+              required
+              minLength={8}
+              autoComplete="new-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="w-full rounded-lg border border-outline-variant/60 bg-surface-lowest px-3 py-2 text-sm text-on-surface transition focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15"
+            />
+            <p className="mt-1 text-xs text-outline">Minimum 8 characters.</p>
+          </div>
+
+          {error ? (
+            <p className="rounded-lg border border-danger/30 bg-danger-container/60 px-3 py-2 text-xs text-on-danger-container">
+              {error}
+            </p>
+          ) : null}
+
+          <button
+            type="submit"
+            disabled={submitting}
+            className="w-full rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-on-primary transition hover:bg-primary-container disabled:opacity-50"
+          >
+            {submitting ? 'Creating account...' : 'Create account'}
+          </button>
+
+          <p className="text-center text-xs leading-relaxed text-outline">
+            By creating an account, you agree to our{' '}
+            <Link href="/terms" className="text-on-surface-variant underline underline-offset-2">
+              Terms
+            </Link>{' '}
+            and{' '}
+            <Link href="/privacy" className="text-on-surface-variant underline underline-offset-2">
+              Privacy Policy
+            </Link>
+            .
+          </p>
+        </form>
       </div>
 
-      <form
-        onSubmit={handleSubmit}
-        className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs"
-      >
-        <div>
-          <label htmlFor="name" className="mb-1 block text-xs font-medium text-slate-700">
-            Full name
-          </label>
-          <input
-            id="name"
-            type="text"
-            required
-            autoComplete="name"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
-          />
-        </div>
-
-        <div>
-          <label htmlFor="email" className="mb-1 block text-xs font-medium text-slate-700">
-            Work email
-          </label>
-          <input
-            id="email"
-            type="email"
-            required
-            autoComplete="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
-          />
-        </div>
-
-        <div>
-          <label htmlFor="password" className="mb-1 block text-xs font-medium text-slate-700">
-            Password
-          </label>
-          <input
-            id="password"
-            type="password"
-            required
-            minLength={8}
-            autoComplete="new-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
-          />
-          <p className="mt-1 text-xs text-slate-500">Minimum 8 characters.</p>
-        </div>
-
-        {error ? (
-          <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
-            {error}
-          </p>
-        ) : null}
-
-        <button
-          type="submit"
-          disabled={submitting}
-          className="w-full rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-slate-800 disabled:opacity-50"
-        >
-          {submitting ? 'Creating account...' : 'Create account'}
-        </button>
-      </form>
-
-      <p className="mt-4 text-center text-sm text-slate-600">
+      <p className="mt-5 text-center text-sm text-on-surface-variant">
         Already have an account?{' '}
-        <Link href="/login" className="font-medium text-slate-900 underline underline-offset-4">
+        <Link href="/login" className="font-medium text-primary underline underline-offset-4">
           Sign in
         </Link>
       </p>
