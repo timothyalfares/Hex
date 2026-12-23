@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import {
   PublicApproveChangeOrderSchema,
   PublicDeclineChangeOrderSchema,
@@ -335,8 +334,10 @@ export function registerPublicPortalRoutes(
     }
 
     const target = await portalRepo().getCheckoutTarget(parsed.token, parsed.entityId)
-    const origin = c.req.header('origin')?.trim() ?? ''
-    const basePortalUrl = `${origin}/p/${encodeURIComponent(parsed.token)}`
+    const rawOrigin = c.req.header('origin')?.trim() ?? ''
+    const canonicalOrigin = trustedOrigins.includes(rawOrigin) ? rawOrigin : getAppBaseUrl()
+    const basePortalUrl = `${canonicalOrigin}/p/${encodeURIComponent(parsed.token)}`
+    const bucket = Math.floor(Date.now() / 300_000)
 
     const session = await payments.createCheckoutSession({
       organizationId: target.organizationId,
@@ -347,7 +348,7 @@ export function registerPublicPortalRoutes(
       customerEmail: target.customerEmail,
       successUrl: `${basePortalUrl}?payment=success`,
       cancelUrl: `${basePortalUrl}?payment=cancelled`,
-      idempotencyKey: `checkout:${target.invoiceId}:${randomUUID()}`,
+      idempotencyKey: `checkout:${target.invoiceId}:${target.amountMinor}:${bucket}`,
     })
 
     return c.json({ checkoutUrl: session.checkoutUrl })

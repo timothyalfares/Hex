@@ -40,6 +40,7 @@ export class UpstashRateLimitAdapter implements RateLimitPort {
         ['INCR', bucketKey],
         ['EXPIRE', bucketKey, windowSeconds, 'NX'],
       ]),
+      signal: AbortSignal.timeout(5_000),
     })
 
     if (!res.ok) {

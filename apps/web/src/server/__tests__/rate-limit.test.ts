@@ -52,6 +52,34 @@ describe('extractClientIp', () => {
   it('falls back to unknown when no client IP headers are present', () => {
     expect(extractClientIp(new Headers())).toBe('unknown')
   })
+
+  it('prefers cf-connecting-ip and x-vercel-forwarded-for and rejects malformed values', () => {
+    expect(
+      extractClientIp(
+        new Headers({
+          'cf-connecting-ip': '198.51.100.77',
+          'x-forwarded-for': '203.0.113.10',
+        }),
+      ),
+    ).toBe('198.51.100.77')
+
+    expect(
+      extractClientIp(
+        new Headers({
+          'x-vercel-forwarded-for': '2001:db8::1, 10.0.0.1',
+          'x-forwarded-for': '203.0.113.10',
+        }),
+      ),
+    ).toBe('2001:db8::1')
+
+    expect(
+      extractClientIp(
+        new Headers({
+          'x-forwarded-for': 'not-an-ip;rm -rf /',
+        }),
+      ),
+    ).toBe('unknown')
+  })
 })
 
 describe('portal rate-limit middleware', () => {

@@ -80,6 +80,15 @@ export function registerInvoiceRoutes(
 
   app.post('/v1/projects/:id/invoices', async (c) => {
     const tenant = c.get('tenant')
+    if (!hasAdminRole(tenant.roles)) {
+      return errorResponse(
+        c,
+        403,
+        'FORBIDDEN_ROLE',
+        'Only workspace owners or admins can create invoices.',
+      )
+    }
+
     const parsedProjectId = parseUuidParam(c, 'id', 'project')
     if (!parsedProjectId.ok) {
       return parsedProjectId.response

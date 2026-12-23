@@ -43,6 +43,7 @@ export class ResendEmailAdapter implements EmailPort {
         'content-type': 'application/json',
       },
       body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(10_000),
     })
 
     const body = (await res.json().catch(() => null)) as { id?: unknown; message?: unknown } | null

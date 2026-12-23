@@ -57,18 +57,53 @@ export function getRateLimitPort(): RateLimitPort {
   return inMemoryRateLimiter
 }
 
+const IPV4_RE = /^(?:\d{1,3}\.){3}\d{1,3}$/
+const IPV6_CHARS_RE = /^[0-9a-fA-F:.]+$/
+
+function normalizeClientIp(raw: string | null | undefined): string | null {
+  if (!raw) return null
+  const trimmed = raw.trim()
+  if (!trimmed || trimmed.length > 45) return null
+  if (IPV4_RE.test(trimmed)) {
+    const octets = trimmed.split('.').map(Number)
+    if (octets.every((n) => n >= 0 && n <= 255)) {
+      return trimmed
+    }
+    return null
+  }
+  if (trimmed.includes(':') && IPV6_CHARS_RE.test(trimmed)) {
+    return trimmed.toLowerCase()
+  }
+  return null
+}
+
 export function extractClientIp(headers: Headers): string {
+  const cfIp = normalizeClientIp(headers.get('cf-connecting-ip'))
+  if (cfIp) return cfIp
+
+  const vercelIp = normalizeClientIp(headers.get('x-vercel-forwarded-for')?.split(',')[0])
+  if (vercelIp) return vercelIp
+
   const forwarded = headers.get('x-forwarded-for')
   if (forwarded) {
-    const firstHop = forwarded.split(',')[0]?.trim()
-    if (firstHop) {
-      return firstHop
+    const hops = forwarded
+      .split(',')
+      .map((part) => part.trim())
+      .filter(Boolean)
+    if (hops.length > 0) {
+      const rawProxyHops = Number(process.env.TRUSTED_PROXY_HOPS)
+      const index =
+        Number.isInteger(rawProxyHops) && rawProxyHops > 0
+          ? Math.max(0, hops.length - rawProxyHops)
+          : 0
+      const candidate = normalizeClientIp(hops[index])
+      if (candidate) return candidate
     }
   }
-  const realIp = headers.get('x-real-ip')?.trim()
-  if (realIp) {
-    return realIp
-  }
+
+  const realIp = normalizeClientIp(headers.get('x-real-ip'))
+  if (realIp) return realIp
+
   return 'unknown'
 }
 

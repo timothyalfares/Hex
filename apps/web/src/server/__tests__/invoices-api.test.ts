@@ -170,9 +170,9 @@ describe('Hono /api/v1/invoices* routes', () => {
     expect((await ok.json()).invoice.invoiceNumber).toBe('INV-0001')
   })
 
-  it('POST /projects/:id/invoices allows members, validates strictly, and maps 409 conflicts', async () => {
+  it('POST /projects/:id/invoices allows admins, validates strictly, and maps 409 conflicts', async () => {
     const app = buildApp()
-    resolution = { status: 'ok', tenant: makeTenant('org-a', ['member']) }
+    resolution = { status: 'ok', tenant: makeTenant('org-a', ['admin']) }
     const projectId = randomUUID()
     const milestoneId = randomUUID()
     const path = `/api/v1/projects/${projectId}/invoices`
@@ -237,9 +237,18 @@ describe('Hono /api/v1/invoices* routes', () => {
     expect((await neg.json()).error.code).toBe('INVOICE_TOTAL_NEGATIVE')
   })
 
-  it('enforces admin RBAC before UUID parse on issue, mark-paid, and void routes', async () => {
+  it('enforces admin RBAC before UUID parse on create, issue, mark-paid, and void routes', async () => {
     const app = buildApp()
     resolution = { status: 'ok', tenant: makeTenant('org-a', ['member']) }
+
+    const createRes = await app.request('/api/v1/projects/not-a-uuid/invoices', {
+      method: 'POST',
+      headers: ORIGIN_HEADERS,
+      body: '{}',
+    })
+    expect(createRes.status).toBe(403)
+    expect((await createRes.json()).error.code).toBe('FORBIDDEN_ROLE')
+    expect(repo.createFromProject).not.toHaveBeenCalled()
 
     for (const action of ['issue', 'mark-paid', 'void']) {
       const res = await app.request(`/api/v1/invoices/not-a-uuid/${action}`, {

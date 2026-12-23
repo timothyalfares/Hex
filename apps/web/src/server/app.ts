@@ -116,7 +116,13 @@ export function createApiApp(overrides?: Partial<ApiAppDeps>) {
       return errorResponse(c, 400, 'VALIDATION_ERROR', err.message)
     }
     if (err instanceof PaymentProviderError) {
-      return errorResponse(c, 503, 'PAYMENT_UNAVAILABLE', err.message)
+      console.error('[hex:payment:error]', { status: err.status ?? 503 })
+      return errorResponse(
+        c,
+        503,
+        'PAYMENT_UNAVAILABLE',
+        'Unable to start checkout right now. Please try again later.',
+      )
     }
     console.error('[hex:api:error]', formatSafeDbError(err))
     return errorResponse(c, 500, 'INTERNAL_ERROR', 'An unexpected error occurred.')

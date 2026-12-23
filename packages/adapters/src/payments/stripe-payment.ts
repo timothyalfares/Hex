@@ -115,6 +115,7 @@ export class StripePaymentAdapter implements PaymentPort {
         'idempotency-key': input.idempotencyKey,
       },
       body: params.toString(),
+      signal: AbortSignal.timeout(10_000),
     })
 
     const body = asRecord(await res.json().catch(() => null))

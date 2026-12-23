@@ -1,8 +1,15 @@
 import { PublicPortalView } from '@/components/public-portal-view'
 import { getDb } from '@/server/db'
+import {
+  PORTAL_GET_RATE_LIMIT,
+  checkRateLimitSafe,
+  extractClientIp,
+  getRateLimitPort,
+} from '@/server/services'
 import { PORTAL_TOKEN_REGEX } from '@hex/core/projects'
 import { DrizzlePortalRepository } from '@hex/db'
 import type { Metadata } from 'next'
+import { headers } from 'next/headers'
 import { notFound } from 'next/navigation'
 import { cache } from 'react'
 
@@ -10,9 +17,24 @@ export const dynamic = 'force-dynamic'
 
 const getPublicPortalByToken = cache(async (token: string) => {
   if (!PORTAL_TOKEN_REGEX.test(token)) {
-    return null
+    return { status: 'not_found' as const }
   }
-  return new DrizzlePortalRepository(getDb()).getByToken(token)
+  const reqHeaders = await headers()
+  const ip = extractClientIp(reqHeaders)
+  const limitResult = await checkRateLimitSafe(
+    getRateLimitPort(),
+    `portal:ssr:${ip}`,
+    PORTAL_GET_RATE_LIMIT.limit,
+    PORTAL_GET_RATE_LIMIT.windowSeconds,
+  )
+  if (!limitResult.allowed) {
+    return { status: 'rate_limited' as const }
+  }
+  const portal = await new DrizzlePortalRepository(getDb()).getByToken(token)
+  if (!portal) {
+    return { status: 'not_found' as const }
+  }
+  return { status: 'ok' as const, portal }
 })
 
 interface PublicPortalPageProps {
@@ -21,7 +43,8 @@ interface PublicPortalPageProps {
 
 export async function generateMetadata({ params }: PublicPortalPageProps): Promise<Metadata> {
   const { token } = await params
-  const portal = await getPublicPortalByToken(token)
+  const result = await getPublicPortalByToken(token)
+  const portal = result.status === 'ok' ? result.portal : null
 
   return {
     title: portal ? `${portal.project.title} — ${portal.workspace.name}` : 'Client Portal — Hex',
@@ -35,10 +58,23 @@ export async function generateMetadata({ params }: PublicPortalPageProps): Promi
 
 export default async function PublicPortalPage({ params }: PublicPortalPageProps) {
   const { token } = await params
-  const portal = await getPublicPortalByToken(token)
-  if (!portal) {
+  const result = await getPublicPortalByToken(token)
+  if (result.status === 'rate_limited') {
+    return (
+      <main className="mx-auto flex min-h-screen max-w-md flex-col items-center justify-center px-6 py-16 text-center">
+        <div className="rounded-2xl border border-outline-variant/60 bg-surface-lowest p-8">
+          <h1 className="font-headline text-xl font-bold text-on-surface">Too many requests</h1>
+          <p className="mt-2 text-sm text-on-surface-variant">
+            Please wait a moment and refresh this page.
+          </p>
+        </div>
+      </main>
+    )
+  }
+  if (result.status !== 'ok') {
     notFound()
   }
+  const portal = result.portal
 
   return (
     <PublicPortalView

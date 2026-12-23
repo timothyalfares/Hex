@@ -11,7 +11,7 @@ import {
   type PublicSignOffInput,
   computeMilestoneSummary,
 } from '@hex/core/projects'
-import { WORKSPACE_SETTINGS_DEFAULTS } from '@hex/core/schemas'
+import { WORKSPACE_SETTINGS_DEFAULTS, parseRoleList } from '@hex/core/schemas'
 import {
   InvalidStateTransitionError,
   type ProjectStatus,
@@ -636,7 +636,7 @@ export class DrizzlePortalRepository implements PortalRepository {
       .innerJoin(organization, eq(organization.id, project.organizationId))
       .innerJoin(member, eq(member.organizationId, project.organizationId))
       .innerJoin(user, eq(user.id, member.userId))
-      .where(eq(project.portalToken, portalToken))
+      .where(and(eq(project.portalToken, portalToken), ne(project.status, 'archived')))
       .orderBy(asc(member.createdAt))
       .limit(10)
 
@@ -644,8 +644,8 @@ export class DrizzlePortalRepository implements PortalRepository {
       return null
     }
 
-    const owner = rows.find((row) => row.memberRole.includes('owner'))
-    const admin = rows.find((row) => row.memberRole.includes('admin'))
+    const owner = rows.find((row) => parseRoleList(row.memberRole).includes('owner'))
+    const admin = rows.find((row) => parseRoleList(row.memberRole).includes('admin'))
     const chosen = owner ?? admin ?? rows[0]
     if (!chosen) {
       return null

@@ -203,6 +203,8 @@ describe('@hex/core/invoices', () => {
     expect(escapeCsvCell('+cmd|calc')).toBe("'+cmd|calc")
     expect(escapeCsvCell('-1+1')).toBe("'-1+1")
     expect(escapeCsvCell('@IMPORTXML()')).toBe("'@IMPORTXML()")
+    expect(escapeCsvCell(' =SUM(1,1)')).toBe('"\' =SUM(1,1)"')
+    expect(escapeCsvCell('\n=1+1')).toBe('"\'\n=1+1"')
     expect(escapeCsvCell('\tfoo')).toBe("'\tfoo")
     expect(escapeCsvCell('\rfoo')).toBe('"\'\rfoo"')
     expect(escapeCsvCell('Acme, "Pty" Ltd')).toBe('"Acme, ""Pty"" Ltd"')

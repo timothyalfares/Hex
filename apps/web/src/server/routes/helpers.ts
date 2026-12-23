@@ -151,9 +151,14 @@ export async function parseEmptyJsonBody(
 
 export async function parseJsonBody(
   c: Context,
+  maxBytes = 64 * 1024,
 ): Promise<{ ok: true; data: unknown } | { ok: false }> {
+  const readResult = await readBoundedBodyText(c, maxBytes)
+  if (!readResult.ok) {
+    return { ok: false }
+  }
   try {
-    const data: unknown = await c.req.json()
+    const data: unknown = JSON.parse(readResult.text)
     return { ok: true, data }
   } catch {
     return { ok: false }

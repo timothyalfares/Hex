@@ -337,16 +337,40 @@ export function buildPaymentJournalEntries(
 
 const CSV_FORMULA_PREFIX_RE = /^[=+\-@\t\r]/
 
+function needsCsvFormulaNeutralization(str: string): boolean {
+  if (CSV_FORMULA_PREFIX_RE.test(str)) {
+    return true
+  }
+  let idx = 0
+  while (idx < str.length) {
+    const code = str.charCodeAt(idx)
+    if (
+      code === 0x20 ||
+      code === 0x09 ||
+      code === 0x0a ||
+      code === 0x0d ||
+      code === 0x0b ||
+      code === 0x0c
+    ) {
+      idx++
+      continue
+    }
+    return code === 0x3d || code === 0x2b || code === 0x2d || code === 0x40
+  }
+  return false
+}
+
 /**
  * RFC 4180 CSV cell escaping with formula-injection neutralization
- * (prefixes cells starting with `=`, `+`, `-`, `@`, `\t`, or `\r` with `'`).
+ * (prefixes cells starting with `=`, `+`, `-`, `@`, `\t`, `\r`, or whitespace + formula chars with `'`).
  */
 export function escapeCsvCell(value: string | number | null | undefined): string {
   if (value === null || value === undefined) {
     return ''
   }
   const str = String(value)
-  const neutralized = typeof value === 'string' && CSV_FORMULA_PREFIX_RE.test(str) ? `'${str}` : str
+  const neutralized =
+    typeof value === 'string' && needsCsvFormulaNeutralization(str) ? `'${str}` : str
   if (/[",\n\r]/.test(neutralized)) {
     return `"${neutralized.replace(/"/g, '""')}"`
   }
