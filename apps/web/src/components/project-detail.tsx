@@ -1,5 +1,6 @@
 'use client'
 
+import { type ChangeOrderSummary, computeAdjustedScopeTotal } from '@hex/core/change-orders'
 import { type CurrencyCode, formatMoney, money } from '@hex/core/money'
 import type { MilestoneSummary } from '@hex/core/projects'
 import { type MilestoneStatus, type ProjectStatus, canTransitionProject } from '@hex/core/states'
@@ -26,6 +27,11 @@ import {
 } from 'lucide-react'
 import Link from 'next/link'
 import { type FormEvent, useEffect, useState } from 'react'
+import {
+  ProjectChangeOrders,
+  type SerializedChangeOrder,
+  formatSignedDelta,
+} from './project-change-orders'
 
 export interface SerializedProjectDetail {
   id: string
@@ -68,6 +74,8 @@ interface ProjectDetailProps {
   initialClient: SerializedProjectClient
   initialMilestones: SerializedMilestone[]
   initialSummary: MilestoneSummary
+  initialChangeOrders: SerializedChangeOrder[]
+  initialChangeOrderSummary: ChangeOrderSummary
   canManageLifecycle: boolean
 }
 
@@ -169,12 +177,17 @@ export function ProjectDetail({
   initialClient,
   initialMilestones,
   initialSummary,
+  initialChangeOrders,
+  initialChangeOrderSummary,
   canManageLifecycle,
 }: ProjectDetailProps) {
   const [project, setProject] = useState<SerializedProjectDetail>(initialProject)
   const [client, setClient] = useState<SerializedProjectClient>(initialClient)
   const [milestones, setMilestones] = useState<SerializedMilestone[]>(initialMilestones)
   const [summary, setSummary] = useState<MilestoneSummary>(initialSummary)
+  const [changeOrders, setChangeOrders] = useState<SerializedChangeOrder[]>(initialChangeOrders)
+  const [changeOrderSummary, setChangeOrderSummary] =
+    useState<ChangeOrderSummary>(initialChangeOrderSummary)
 
   const [busyKey, setBusyKey] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -227,9 +240,19 @@ export function ProjectDetail({
         client?: SerializedProjectClient
         milestones?: SerializedMilestone[]
         summary?: MilestoneSummary
+        changeOrders?: SerializedChangeOrder[]
+        changeOrderSummary?: ChangeOrderSummary
         error?: { message?: string }
       } | null
-      if (!res.ok || !body?.project || !body.client || !body.milestones || !body.summary) {
+      if (
+        !res.ok ||
+        !body?.project ||
+        !body.client ||
+        !body.milestones ||
+        !body.summary ||
+        !body.changeOrders ||
+        !body.changeOrderSummary
+      ) {
         setNotice(null)
         setError(body?.error?.message ?? 'Could not refresh project details.')
         return false
@@ -243,6 +266,8 @@ export function ProjectDetail({
         })),
       )
       setSummary(body.summary)
+      setChangeOrders(body.changeOrders)
+      setChangeOrderSummary(body.changeOrderSummary)
       return true
     } catch {
       setNotice(null)
@@ -647,16 +672,33 @@ export function ProjectDetail({
         </div>
       ) : null}
 
-      {/* Unified quiet 3-column financial & milestone KPI bar */}
+      {/* Unified quiet 4-column financial, milestone & change-order KPI bar */}
       <section
         aria-label="Project financial summary"
-        className="grid grid-cols-1 divide-y divide-surface-highest rounded-xl border border-surface-highest bg-surface-lowest sm:grid-cols-3 sm:divide-x sm:divide-y-0"
+        className="grid grid-cols-1 divide-y divide-surface-highest rounded-xl border border-surface-highest bg-surface-lowest sm:grid-cols-2 sm:divide-x lg:grid-cols-4 lg:divide-y-0"
       >
-        <div className="flex items-center justify-between gap-4 px-5 py-3.5">
-          <span className="text-xs font-semibold text-on-surface-variant">Total value</span>
-          <span className="font-mono text-[18px] font-medium tabular-nums text-on-surface">
-            {formatMoney(money(summary.totalMinor, summary.currency))}
-          </span>
+        <div className="flex flex-col justify-between gap-1 px-5 py-3.5">
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-xs font-semibold text-on-surface-variant">Adjusted scope</span>
+            <span className="font-mono text-[18px] font-medium tabular-nums text-on-surface">
+              {formatMoney(
+                computeAdjustedScopeTotal(
+                  summary.totalMinor,
+                  changeOrderSummary.approvedDeltaMinor,
+                  summary.currency,
+                ),
+              )}
+            </span>
+          </div>
+          {changeOrderSummary.approvedDeltaMinor !== 0 ? (
+            <p className="text-right font-mono text-[11px] tabular-nums text-on-surface-variant">
+              Base {formatMoney(money(summary.totalMinor, summary.currency))} · CO{' '}
+              {formatSignedDelta(
+                changeOrderSummary.approvedDeltaMinor,
+                changeOrderSummary.currency,
+              )}
+            </p>
+          ) : null}
         </div>
 
         <div className="flex items-center justify-between gap-4 px-5 py-3.5">
@@ -671,6 +713,18 @@ export function ProjectDetail({
           <span className="font-headline text-[22px] font-bold tabular-nums text-on-surface">
             {summary.signedOffCount} / {summary.totalCount}
           </span>
+        </div>
+
+        <div className="flex flex-col justify-between gap-1 px-5 py-3.5">
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-xs font-semibold text-on-surface-variant">Change orders</span>
+            <span className="font-headline text-[20px] font-bold tabular-nums text-on-surface">
+              {changeOrderSummary.approvedCount} approved
+            </span>
+          </div>
+          <p className="text-right text-[11px] tabular-nums text-on-surface-variant">
+            {changeOrderSummary.sentCount} pending · {changeOrderSummary.totalCount} total
+          </p>
         </div>
       </section>
 
@@ -981,6 +1035,26 @@ export function ProjectDetail({
           </div>
         )}
       </section>
+
+      <ProjectChangeOrders
+        projectId={project.id}
+        currency={project.currency}
+        changeOrders={changeOrders}
+        isReadOnly={isReadOnly}
+        canManageLifecycle={canManageLifecycle}
+        busyKey={busyKey}
+        setBusyKey={setBusyKey}
+        onRefresh={refreshDetail}
+        onError={(message) => {
+          setNotice(null)
+          setError(message)
+        }}
+        onNotice={(message) => {
+          setError(null)
+          setNotice(message)
+        }}
+        onClearFeedback={clearFeedback}
+      />
 
       {/* Edit project modal */}
       {editProjectOpen ? (

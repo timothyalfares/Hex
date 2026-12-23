@@ -59,6 +59,24 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
         updatedAt: row.updatedAt.toISOString(),
       }))}
       initialSummary={detail.summary}
+      initialChangeOrders={detail.changeOrders.map((row) => ({
+        id: row.id,
+        title: row.title,
+        description: row.description,
+        amountDeltaMinor: row.amountDeltaMinor,
+        currency: row.currency,
+        daysDelta: row.daysDelta,
+        status: row.status,
+        sentAt: row.sentAt ? row.sentAt.toISOString() : null,
+        approvedAt: row.approvedAt ? row.approvedAt.toISOString() : null,
+        approvedBy: row.approvedBy,
+        declinedAt: row.declinedAt ? row.declinedAt.toISOString() : null,
+        declinedBy: row.declinedBy,
+        declineNote: row.declineNote,
+        createdAt: row.createdAt.toISOString(),
+        updatedAt: row.updatedAt.toISOString(),
+      }))}
+      initialChangeOrderSummary={detail.changeOrderSummary}
       canManageLifecycle={hasAdminRole(tenant.roles)}
     />
   )
