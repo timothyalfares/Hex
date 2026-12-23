@@ -5,6 +5,7 @@ import {
   type MilestoneRepository,
   type PortalRepository,
   type ProjectRepository,
+  type PublicPortalChangeOrderDTO,
   type PublicPortalMilestoneDTO,
   type PublicPortalView,
   RepoError,
@@ -44,6 +45,27 @@ function makePublicMilestone(
     signedOffBy: null,
     revisionNote: null,
     revisionRequestedAt: null,
+    ...overrides,
+  }
+}
+
+function makePublicChangeOrder(
+  overrides?: Partial<PublicPortalChangeOrderDTO>,
+): PublicPortalChangeOrderDTO {
+  return {
+    id: randomUUID(),
+    title: 'Additional landing page',
+    description: 'Extra responsive campaign page',
+    amountDeltaMinor: 50_000,
+    currency: 'AUD',
+    daysDelta: 5,
+    status: 'sent',
+    sentAt: new Date('2026-03-02T00:00:00Z'),
+    approvedAt: null,
+    approvedBy: null,
+    declinedAt: null,
+    declinedBy: null,
+    declineNote: null,
     ...overrides,
   }
 }
@@ -130,7 +152,20 @@ describe('Hono /api/public/portal/* routes', () => {
     expect((await missing.json()).error.code).toBe('NOT_FOUND')
     expectPortalSecurityHeaders(missing)
 
-    const view = makePortalView()
+    const co = makePublicChangeOrder()
+    const view = makePortalView({
+      changeOrders: [co],
+      changeOrderSummary: {
+        currency: 'AUD',
+        approvedDeltaMinor: 0,
+        pendingDeltaMinor: co.amountDeltaMinor,
+        approvedDaysDelta: 0,
+        totalCount: 1,
+        sentCount: 1,
+        approvedCount: 0,
+        declinedCount: 0,
+      },
+    })
     repo.getByToken.mockResolvedValueOnce(view)
     const ok = await app.request(`/api/public/portal/${VALID_TOKEN}`)
     expect(ok.status).toBe(200)
@@ -144,13 +179,27 @@ describe('Hono /api/public/portal/* routes', () => {
     expect(body.milestones).toHaveLength(1)
     expect(body.milestones[0]).not.toHaveProperty('organizationId')
     expect(body.milestones[0]).not.toHaveProperty('projectId')
+    expect(body.changeOrders).toHaveLength(1)
+    expect(body.changeOrders[0]).toMatchObject({
+      id: co.id,
+      title: co.title,
+      description: co.description,
+      amountDeltaMinor: co.amountDeltaMinor,
+      currency: co.currency,
+      daysDelta: co.daysDelta,
+      status: 'sent',
+    })
+    expect(body.changeOrders[0]).not.toHaveProperty('organizationId')
+    expect(body.changeOrders[0]).not.toHaveProperty('projectId')
+    expect(body.changeOrderSummary).toEqual(view.changeOrderSummary)
     expect(repo.getByToken).toHaveBeenLastCalledWith(VALID_TOKEN)
     expect(resolveTenant).not.toHaveBeenCalled()
   })
 
-  it('enforces strict Origin, Sec-Fetch-Site, Content-Type, and 16 KB body guards on both POST endpoints', async () => {
+  it('enforces strict Origin, Sec-Fetch-Site, Content-Type, and 16 KB body guards on all POST endpoints', async () => {
     const app = buildApp()
     const milestoneId = randomUUID()
+    const changeOrderId = randomUUID()
     const endpoints = [
       {
         path: `/api/public/portal/${VALID_TOKEN}/milestones/${milestoneId}/sign-off`,
@@ -161,6 +210,17 @@ describe('Hono /api/public/portal/* routes', () => {
         validBody: JSON.stringify({
           signerName: 'Jane Doe',
           note: 'Please adjust header spacing.',
+        }),
+      },
+      {
+        path: `/api/public/portal/${VALID_TOKEN}/change-orders/${changeOrderId}/approve`,
+        validBody: JSON.stringify({ signerName: 'Jane Doe' }),
+      },
+      {
+        path: `/api/public/portal/${VALID_TOKEN}/change-orders/${changeOrderId}/decline`,
+        validBody: JSON.stringify({
+          signerName: 'Jane Doe',
+          note: 'Out of budget for Q2.',
         }),
       },
     ]
@@ -230,6 +290,8 @@ describe('Hono /api/public/portal/* routes', () => {
 
     expect(repo.signOffMilestone).not.toHaveBeenCalled()
     expect(repo.requestMilestoneChanges).not.toHaveBeenCalled()
+    expect(repo.approveChangeOrder).not.toHaveBeenCalled()
+    expect(repo.declineChangeOrder).not.toHaveBeenCalled()
     expect(resolveTenant).not.toHaveBeenCalled()
   })
 
@@ -304,8 +366,36 @@ describe('Hono /api/public/portal/* routes', () => {
     expect(badJsonBody.error.message).toBe('Malformed JSON request body.')
     expectPortalSecurityHeaders(badJson)
 
+    const badCoToken = await app.request(
+      '/api/public/portal/invalid-token/change-orders/not-a-uuid/approve',
+      {
+        method: 'POST',
+        headers: ORIGIN_JSON_HEADERS,
+        body: '{bad',
+      },
+    )
+    expect(badCoToken.status).toBe(404)
+    expect((await badCoToken.json()).error.code).toBe('NOT_FOUND')
+    expectPortalSecurityHeaders(badCoToken)
+
+    const badCoUuid = await app.request(
+      `/api/public/portal/${VALID_TOKEN}/change-orders/not-a-uuid/approve`,
+      {
+        method: 'POST',
+        headers: ORIGIN_JSON_HEADERS,
+        body: '{bad',
+      },
+    )
+    expect(badCoUuid.status).toBe(400)
+    const badCoUuidBody = await badCoUuid.json()
+    expect(badCoUuidBody.error.code).toBe('VALIDATION_ERROR')
+    expect(badCoUuidBody.error.message).toBe('Invalid change order ID format.')
+    expectPortalSecurityHeaders(badCoUuid)
+
     expect(repo.signOffMilestone).not.toHaveBeenCalled()
     expect(repo.requestMilestoneChanges).not.toHaveBeenCalled()
+    expect(repo.approveChangeOrder).not.toHaveBeenCalled()
+    expect(repo.declineChangeOrder).not.toHaveBeenCalled()
     expect(resolveTenant).not.toHaveBeenCalled()
   })
 
@@ -468,6 +558,218 @@ describe('Hono /api/public/portal/* routes', () => {
       method: 'POST',
       headers: ORIGIN_JSON_HEADERS,
       body: JSON.stringify({ signerName: 'Jane Doe', note: 'Please adjust spacing.' }),
+    })
+    expect(conflict.status).toBe(409)
+    expect((await conflict.json()).error.code).toBe('INVALID_STATE_TRANSITION')
+    expectPortalSecurityHeaders(conflict)
+    expect(resolveTenant).not.toHaveBeenCalled()
+  })
+
+  it('POST .../change-orders/:changeOrderId/approve validates schema, trims signerName, and maps 200/404/409 with security headers', async () => {
+    const app = buildApp()
+    const changeOrderId = randomUUID()
+    const path = `/api/public/portal/${VALID_TOKEN}/change-orders/${changeOrderId}/approve`
+
+    for (const payload of [
+      { signerName: 'A' },
+      { signerName: 'Jane\nDoe' },
+      { signerName: 'Jane Doe', extra: true },
+    ]) {
+      const invalid = await app.request(path, {
+        method: 'POST',
+        headers: ORIGIN_JSON_HEADERS,
+        body: JSON.stringify(payload),
+      })
+      expect(invalid.status).toBe(400)
+      expect((await invalid.json()).error.code).toBe('VALIDATION_ERROR')
+      expectPortalSecurityHeaders(invalid)
+    }
+    expect(repo.approveChangeOrder).not.toHaveBeenCalled()
+
+    const approved = makePublicChangeOrder({
+      id: changeOrderId,
+      status: 'approved',
+      approvedAt: new Date('2026-03-03T12:00:00Z'),
+      approvedBy: 'Jane Doe',
+    })
+    repo.approveChangeOrder.mockResolvedValueOnce(approved)
+
+    const ok = await app.request(path, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json; charset=utf-8',
+        origin: TRUSTED_ORIGIN,
+      },
+      body: JSON.stringify({ signerName: '  Jane Doe  ' }),
+    })
+    expect(ok.status).toBe(200)
+    expectPortalSecurityHeaders(ok)
+    expect((await ok.json()).changeOrder.status).toBe('approved')
+    expect(repo.approveChangeOrder).toHaveBeenCalledWith(VALID_TOKEN, changeOrderId, {
+      signerName: 'Jane Doe',
+    })
+
+    repo.approveChangeOrder.mockRejectedValueOnce(
+      new RepoError(404, 'NOT_FOUND', 'Change order not found for this project.'),
+    )
+    const notFound = await app.request(path, {
+      method: 'POST',
+      headers: ORIGIN_JSON_HEADERS,
+      body: JSON.stringify({ signerName: 'Jane Doe' }),
+    })
+    expect(notFound.status).toBe(404)
+    expect((await notFound.json()).error.code).toBe('NOT_FOUND')
+    expectPortalSecurityHeaders(notFound)
+
+    repo.approveChangeOrder.mockRejectedValueOnce(
+      new RepoError(409, 'CREDIT_EXCEEDS_SCOPE', 'Credit exceeds adjusted project scope.'),
+    )
+    const exceedsScope = await app.request(path, {
+      method: 'POST',
+      headers: ORIGIN_JSON_HEADERS,
+      body: JSON.stringify({ signerName: 'Jane Doe' }),
+    })
+    expect(exceedsScope.status).toBe(409)
+    expect((await exceedsScope.json()).error.code).toBe('CREDIT_EXCEEDS_SCOPE')
+    expectPortalSecurityHeaders(exceedsScope)
+
+    repo.approveChangeOrder.mockRejectedValueOnce(
+      new RepoError(409, 'PROJECT_COMPLETED', 'Project is completed and read-only.'),
+    )
+    const completed = await app.request(path, {
+      method: 'POST',
+      headers: ORIGIN_JSON_HEADERS,
+      body: JSON.stringify({ signerName: 'Jane Doe' }),
+    })
+    expect(completed.status).toBe(409)
+    expect((await completed.json()).error.code).toBe('PROJECT_COMPLETED')
+    expectPortalSecurityHeaders(completed)
+
+    repo.approveChangeOrder.mockRejectedValueOnce(
+      new InvalidStateTransitionError('change_order', 'approved', 'approved'),
+    )
+    const conflict = await app.request(path, {
+      method: 'POST',
+      headers: ORIGIN_JSON_HEADERS,
+      body: JSON.stringify({ signerName: 'Jane Doe' }),
+    })
+    expect(conflict.status).toBe(409)
+    expect((await conflict.json()).error.code).toBe('INVALID_STATE_TRANSITION')
+    expectPortalSecurityHeaders(conflict)
+    expect(resolveTenant).not.toHaveBeenCalled()
+  })
+
+  it('POST .../change-orders/:changeOrderId/decline validates schema, normalizes note, and maps 200/404/409 with security headers', async () => {
+    const app = buildApp()
+    const changeOrderId = randomUUID()
+    const path = `/api/public/portal/${VALID_TOKEN}/change-orders/${changeOrderId}/decline`
+
+    for (const payload of [
+      { signerName: 'A' },
+      { signerName: 'Jane\nDoe' },
+      { signerName: 'Jane Doe', note: 'x'.repeat(1001) },
+      { signerName: 'Jane Doe', extra: true },
+    ]) {
+      const invalid = await app.request(path, {
+        method: 'POST',
+        headers: ORIGIN_JSON_HEADERS,
+        body: JSON.stringify(payload),
+      })
+      expect(invalid.status).toBe(400)
+      expect((await invalid.json()).error.code).toBe('VALIDATION_ERROR')
+      expectPortalSecurityHeaders(invalid)
+    }
+    expect(repo.declineChangeOrder).not.toHaveBeenCalled()
+
+    const declinedWithoutNote = makePublicChangeOrder({
+      id: changeOrderId,
+      status: 'declined',
+      declinedAt: new Date('2026-03-03T12:00:00Z'),
+      declinedBy: 'Jane Doe',
+      declineNote: null,
+    })
+
+    repo.declineChangeOrder.mockResolvedValueOnce(declinedWithoutNote)
+    const omittedRes = await app.request(path, {
+      method: 'POST',
+      headers: ORIGIN_JSON_HEADERS,
+      body: JSON.stringify({ signerName: 'Jane Doe' }),
+    })
+    expect(omittedRes.status).toBe(200)
+    expectPortalSecurityHeaders(omittedRes)
+    expect((await omittedRes.json()).changeOrder.status).toBe('declined')
+    expect(repo.declineChangeOrder).toHaveBeenLastCalledWith(VALID_TOKEN, changeOrderId, {
+      signerName: 'Jane Doe',
+    })
+
+    for (const blankNote of [null, '   ']) {
+      repo.declineChangeOrder.mockResolvedValueOnce(declinedWithoutNote)
+      const res = await app.request(path, {
+        method: 'POST',
+        headers: ORIGIN_JSON_HEADERS,
+        body: JSON.stringify({ signerName: 'Jane Doe', note: blankNote }),
+      })
+      expect(res.status).toBe(200)
+      expectPortalSecurityHeaders(res)
+      expect(repo.declineChangeOrder).toHaveBeenLastCalledWith(VALID_TOKEN, changeOrderId, {
+        signerName: 'Jane Doe',
+        note: null,
+      })
+    }
+
+    repo.declineChangeOrder.mockResolvedValueOnce(
+      makePublicChangeOrder({
+        id: changeOrderId,
+        status: 'declined',
+        declinedAt: new Date('2026-03-03T12:00:00Z'),
+        declinedBy: 'Jane Doe',
+        declineNote: 'Out of budget for Q2.',
+      }),
+    )
+    const notedRes = await app.request(path, {
+      method: 'POST',
+      headers: ORIGIN_JSON_HEADERS,
+      body: JSON.stringify({ signerName: 'Jane Doe', note: '  Out of budget for Q2.  ' }),
+    })
+    expect(notedRes.status).toBe(200)
+    expectPortalSecurityHeaders(notedRes)
+    expect((await notedRes.json()).changeOrder.declineNote).toBe('Out of budget for Q2.')
+    expect(repo.declineChangeOrder).toHaveBeenLastCalledWith(VALID_TOKEN, changeOrderId, {
+      signerName: 'Jane Doe',
+      note: 'Out of budget for Q2.',
+    })
+
+    repo.declineChangeOrder.mockRejectedValueOnce(
+      new RepoError(404, 'NOT_FOUND', 'Change order not found for this project.'),
+    )
+    const notFound = await app.request(path, {
+      method: 'POST',
+      headers: ORIGIN_JSON_HEADERS,
+      body: JSON.stringify({ signerName: 'Jane Doe' }),
+    })
+    expect(notFound.status).toBe(404)
+    expect((await notFound.json()).error.code).toBe('NOT_FOUND')
+    expectPortalSecurityHeaders(notFound)
+
+    repo.declineChangeOrder.mockRejectedValueOnce(
+      new RepoError(409, 'PROJECT_COMPLETED', 'Project is completed and read-only.'),
+    )
+    const completed = await app.request(path, {
+      method: 'POST',
+      headers: ORIGIN_JSON_HEADERS,
+      body: JSON.stringify({ signerName: 'Jane Doe' }),
+    })
+    expect(completed.status).toBe(409)
+    expect((await completed.json()).error.code).toBe('PROJECT_COMPLETED')
+    expectPortalSecurityHeaders(completed)
+
+    repo.declineChangeOrder.mockRejectedValueOnce(
+      new InvalidStateTransitionError('change_order', 'declined', 'declined'),
+    )
+    const conflict = await app.request(path, {
+      method: 'POST',
+      headers: ORIGIN_JSON_HEADERS,
+      body: JSON.stringify({ signerName: 'Jane Doe' }),
     })
     expect(conflict.status).toBe(409)
     expect((await conflict.json()).error.code).toBe('INVALID_STATE_TRANSITION')
