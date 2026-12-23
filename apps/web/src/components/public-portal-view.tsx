@@ -28,6 +28,7 @@ import {
   X,
   XCircle,
 } from 'lucide-react'
+import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { INVOICE_STATUS_STYLES } from './invoices-list'
@@ -1084,6 +1085,13 @@ export function PublicPortalView({
                             </p>
                           ) : null}
                         </div>
+
+                        <Link
+                          href={`/p/${encodeURIComponent(token)}/invoices/${inv.id}`}
+                          className="text-xs font-semibold text-on-surface-variant underline-offset-2 hover:text-on-surface hover:underline"
+                        >
+                          View invoice
+                        </Link>
 
                         {canPay ? (
                           <button
