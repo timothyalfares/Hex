@@ -100,6 +100,7 @@ function makePortalView(overrides?: Partial<PublicPortalView>): PublicPortalView
       approvedCount: 0,
       declinedCount: 0,
     },
+    invoices: [],
     ...overrides,
   }
 }
@@ -111,6 +112,8 @@ function createMockPortalRepo() {
     requestMilestoneChanges: vi.fn<PortalRepository['requestMilestoneChanges']>(),
     approveChangeOrder: vi.fn<PortalRepository['approveChangeOrder']>(),
     declineChangeOrder: vi.fn<PortalRepository['declineChangeOrder']>(),
+    getCheckoutTarget: vi.fn<PortalRepository['getCheckoutTarget']>(),
+    settleStripeWebhookPayment: vi.fn<PortalRepository['settleStripeWebhookPayment']>(),
   } satisfies PortalRepository
 }
 

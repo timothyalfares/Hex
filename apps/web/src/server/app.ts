@@ -5,10 +5,12 @@ import {
   type ClientRepository,
   DrizzleChangeOrderRepository,
   DrizzleClientRepository,
+  DrizzleInvoiceRepository,
   DrizzleMilestoneRepository,
   DrizzlePortalRepository,
   DrizzleProjectRepository,
   DrizzleWorkspaceRepository,
+  type InvoiceRepository,
   type MilestoneRepository,
   type PortalRepository,
   type ProjectRepository,
@@ -23,6 +25,7 @@ import { getDb } from './db'
 import { registerChangeOrderRoutes } from './routes/change-orders'
 import { registerClientRoutes } from './routes/clients'
 import { type AppVariables, errorResponse } from './routes/helpers'
+import { registerInvoiceRoutes } from './routes/invoices'
 import { registerMilestoneRoutes } from './routes/milestones'
 import { registerProjectRoutes } from './routes/projects'
 import { applyPortalSecurityHeaders, registerPublicPortalRoutes } from './routes/public-portal'
@@ -36,6 +39,7 @@ export interface ApiAppDeps {
   projectRepo: () => ProjectRepository
   milestoneRepo: () => MilestoneRepository
   changeOrderRepo: () => ChangeOrderRepository
+  invoiceRepo: () => InvoiceRepository
   portalRepo: () => PortalRepository
   trustedOrigins: string[]
 }
@@ -49,6 +53,7 @@ export function createApiApp(overrides?: Partial<ApiAppDeps>) {
     milestoneRepo: overrides?.milestoneRepo ?? (() => new DrizzleMilestoneRepository(getDb())),
     changeOrderRepo:
       overrides?.changeOrderRepo ?? (() => new DrizzleChangeOrderRepository(getDb())),
+    invoiceRepo: overrides?.invoiceRepo ?? (() => new DrizzleInvoiceRepository(getDb())),
     portalRepo: overrides?.portalRepo ?? (() => new DrizzlePortalRepository(getDb())),
     trustedOrigins: overrides?.trustedOrigins ?? getTrustedOrigins(),
   }
@@ -164,6 +169,7 @@ export function createApiApp(overrides?: Partial<ApiAppDeps>) {
   registerProjectRoutes(app, deps.projectRepo)
   registerMilestoneRoutes(app, deps.milestoneRepo)
   registerChangeOrderRoutes(app, deps.changeOrderRepo)
+  registerInvoiceRoutes(app, deps.invoiceRepo)
   registerPublicPortalRoutes(app, deps.portalRepo, deps.trustedOrigins)
 
   return app
