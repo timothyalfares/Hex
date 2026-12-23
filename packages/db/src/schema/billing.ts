@@ -1,3 +1,4 @@
+import type { IssuerSnapshot } from '@hex/core/business-profile'
 import type { InvoiceItemSourceType, LedgerAccountCode, LedgerEntryType } from '@hex/core/invoices'
 import type { CurrencyCode } from '@hex/core/money'
 import type { InvoiceStatus, PaymentStatus } from '@hex/core/states'
@@ -87,6 +88,7 @@ export const invoice = pgTable(
     paidAt: timestamp('paid_at'),
     voidedAt: timestamp('voided_at'),
     pdfStorageKey: text('pdf_storage_key'),
+    issuerSnapshot: jsonb('issuer_snapshot').$type<IssuerSnapshot>(),
     createdAt: timestamp('created_at').notNull().defaultNow(),
     updatedAt: timestamp('updated_at')
       .notNull()

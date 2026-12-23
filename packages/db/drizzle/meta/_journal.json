@@ -43,6 +43,13 @@
       "when": 1797999214978,
       "tag": "0005_powerful_pride",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798057110516,
+      "tag": "0006_stale_slayback",
+      "breakpoints": true
     }
   ]
 }
