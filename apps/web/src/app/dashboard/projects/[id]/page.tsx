@@ -2,7 +2,7 @@ import { ProjectDetail } from '@/components/project-detail'
 import { getDb } from '@/server/db'
 import { requirePageTenant } from '@/server/session'
 import { UuidParamSchema, hasAdminRole } from '@hex/core/schemas'
-import { DrizzleProjectRepository } from '@hex/db'
+import { DrizzleProjectRepository, DrizzleWorkspaceRepository } from '@hex/db'
 import { notFound } from 'next/navigation'
 
 export const dynamic = 'force-dynamic'
@@ -20,10 +20,11 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
     notFound()
   }
 
-  const detail = await new DrizzleProjectRepository(getDb()).findDetailById(
-    tenant.organizationId,
-    parsedId.data,
-  )
+  const db = getDb()
+  const [detail, settings] = await Promise.all([
+    new DrizzleProjectRepository(db).findDetailById(tenant.organizationId, parsedId.data),
+    new DrizzleWorkspaceRepository(db).getSettings(tenant.organizationId),
+  ])
   if (!detail) {
     notFound()
   }
@@ -55,6 +56,7 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
         signedOffBy: row.signedOffBy,
         revisionNote: row.revisionNote,
         revisionRequestedAt: row.revisionRequestedAt ? row.revisionRequestedAt.toISOString() : null,
+        billedInvoiceId: row.billedInvoiceId ?? null,
         createdAt: row.createdAt.toISOString(),
         updatedAt: row.updatedAt.toISOString(),
       }))}
@@ -73,10 +75,12 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
         declinedAt: row.declinedAt ? row.declinedAt.toISOString() : null,
         declinedBy: row.declinedBy,
         declineNote: row.declineNote,
+        billedInvoiceId: row.billedInvoiceId ?? null,
         createdAt: row.createdAt.toISOString(),
         updatedAt: row.updatedAt.toISOString(),
       }))}
       initialChangeOrderSummary={detail.changeOrderSummary}
+      defaultTaxRateBps={settings?.defaultTaxRateBps ?? 0}
       canManageLifecycle={hasAdminRole(tenant.roles)}
     />
   )

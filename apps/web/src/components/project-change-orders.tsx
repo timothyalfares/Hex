@@ -33,6 +33,7 @@ export interface SerializedChangeOrder {
   declinedAt: string | null
   declinedBy: string | null
   declineNote: string | null
+  billedInvoiceId?: string | null
   createdAt: string
   updatedAt: string
 }
@@ -421,6 +422,11 @@ export function ProjectChangeOrders({
                         <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-danger-container px-2.5 py-0.5 text-xs font-semibold text-on-danger-container">
                           <Minus className="h-3 w-3" aria-hidden="true" />
                           Scope credit
+                        </span>
+                      ) : null}
+                      {co.billedInvoiceId ? (
+                        <span className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full bg-primary-tint px-2.5 py-0.5 text-xs font-semibold text-primary">
+                          Invoiced
                         </span>
                       ) : null}
                     </div>

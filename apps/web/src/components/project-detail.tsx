@@ -19,6 +19,7 @@ import {
   Pencil,
   Play,
   Plus,
+  Receipt,
   RefreshCw,
   RotateCcw,
   Send,
@@ -27,6 +28,7 @@ import {
 } from 'lucide-react'
 import Link from 'next/link'
 import { type FormEvent, useEffect, useState } from 'react'
+import { GenerateInvoiceModal } from './generate-invoice-modal'
 import {
   ProjectChangeOrders,
   type SerializedChangeOrder,
@@ -65,6 +67,7 @@ export interface SerializedMilestone {
   signedOffBy: string | null
   revisionNote: string | null
   revisionRequestedAt: string | null
+  billedInvoiceId?: string | null
   createdAt: string
   updatedAt: string
 }
@@ -76,6 +79,7 @@ interface ProjectDetailProps {
   initialSummary: MilestoneSummary
   initialChangeOrders: SerializedChangeOrder[]
   initialChangeOrderSummary: ChangeOrderSummary
+  defaultTaxRateBps: number
   canManageLifecycle: boolean
 }
 
@@ -179,6 +183,7 @@ export function ProjectDetail({
   initialSummary,
   initialChangeOrders,
   initialChangeOrderSummary,
+  defaultTaxRateBps,
   canManageLifecycle,
 }: ProjectDetailProps) {
   const [project, setProject] = useState<SerializedProjectDetail>(initialProject)
@@ -211,10 +216,19 @@ export function ProjectDetail({
   const [msDescription, setMsDescription] = useState('')
   const [msSaving, setMsSaving] = useState(false)
   const [msFormError, setMsFormError] = useState<string | null>(null)
+  const [invoiceModalOpen, setInvoiceModalOpen] = useState(false)
 
   const isReadOnly = project.status === 'completed' || project.status === 'archived'
   const isArchived = project.status === 'archived'
   const projectStatusStyle = PROJECT_STATUS_STYLES[project.status]
+  const billableMilestones = milestones.filter(
+    (m) => m.status === 'signed_off' && !m.billedInvoiceId,
+  )
+  const billableChangeOrders = changeOrders.filter(
+    (co) => co.status === 'approved' && !co.billedInvoiceId,
+  )
+  const canGenerateInvoice =
+    !isArchived && (billableMilestones.length > 0 || billableChangeOrders.length > 0)
 
   useEffect(() => {
     if (!editProjectOpen && !milestoneModalOpen) return
@@ -594,6 +608,21 @@ export function ProjectDetail({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {canGenerateInvoice ? (
+              <button
+                type="button"
+                disabled={busyKey !== null}
+                onClick={() => {
+                  clearFeedback()
+                  setInvoiceModalOpen(true)
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-xs font-semibold text-on-primary transition-colors duration-150 hover:bg-primary-container disabled:opacity-50"
+              >
+                <Receipt className="h-3.5 w-3.5" aria-hidden="true" />
+                Generate invoice
+              </button>
+            ) : null}
+
             {!isReadOnly ? (
               <button
                 type="button"
@@ -875,6 +904,11 @@ export function ProjectDetail({
                           />
                           {style.label}
                         </span>
+                        {milestone.billedInvoiceId ? (
+                          <span className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full bg-primary-tint px-2.5 py-0.5 text-xs font-semibold text-primary">
+                            Invoiced
+                          </span>
+                        ) : null}
                       </div>
 
                       {milestone.description ? (
@@ -1305,6 +1339,21 @@ export function ProjectDetail({
             </form>
           </dialog>
         </div>
+      ) : null}
+      {invoiceModalOpen ? (
+        <GenerateInvoiceModal
+          projectId={project.id}
+          currency={project.currency}
+          defaultTaxRateBps={defaultTaxRateBps}
+          milestones={billableMilestones}
+          changeOrders={billableChangeOrders}
+          onClose={() => setInvoiceModalOpen(false)}
+          onCreated={async (created) => {
+            setInvoiceModalOpen(false)
+            await refreshDetail()
+            setNotice(`Draft invoice ${created.invoiceNumber} created.`)
+          }}
+        />
       ) : null}
     </div>
   )
