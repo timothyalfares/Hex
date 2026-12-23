@@ -1,3 +1,4 @@
+import { BusinessProfileForm } from '@/components/business-profile-form'
 import { WorkspaceSettingsForm } from '@/components/workspace-settings-form'
 import { getDb } from '@/server/db'
 import { requirePageTenant } from '@/server/session'
@@ -10,6 +11,8 @@ export default async function SettingsPage() {
   const { tenant } = await requirePageTenant()
   const repo = new DrizzleWorkspaceRepository(getDb())
   const settingsRow = await repo.getSettings(tenant.organizationId)
+
+  const businessProfile = await repo.getBusinessProfile(tenant.organizationId)
 
   const initialSettings = settingsRow
     ? {
@@ -34,6 +37,11 @@ export default async function SettingsPage() {
 
       <WorkspaceSettingsForm
         initialSettings={initialSettings}
+        canEdit={hasAdminRole(tenant.roles)}
+      />
+
+      <BusinessProfileForm
+        initialProfile={businessProfile}
         canEdit={hasAdminRole(tenant.roles)}
       />
     </div>

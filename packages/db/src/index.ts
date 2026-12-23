@@ -49,6 +49,7 @@ export type {
   StripeWebhookSettlementResult,
 } from './repositories/project-types'
 export type {
+  BusinessProfileRecord,
   ClientRecord,
   ClientRepository,
   MembershipWithOrg,
