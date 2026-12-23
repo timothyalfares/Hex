@@ -1,8 +1,18 @@
 'use client'
 
 import { authClient } from '@/lib/auth-client'
-import { ChevronsUpDown, FolderOpen, LogOut, Menu, Receipt, Settings, Users, X } from 'lucide-react'
-import Link from 'next/link'
+import {
+  ChevronsUpDown,
+  FolderOpen,
+  Loader2,
+  LogOut,
+  Menu,
+  Receipt,
+  Settings,
+  Users,
+  X,
+} from 'lucide-react'
+import Link, { useLinkStatus } from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useState } from 'react'
 
@@ -34,6 +44,17 @@ function HexBrandMark() {
 
 function getInitial(value: string): string {
   return value.trim().charAt(0).toUpperCase() || 'H'
+}
+
+function NavLinkPendingIndicator() {
+  const { pending } = useLinkStatus()
+  if (!pending) return null
+  return (
+    <Loader2
+      className="ml-auto h-3.5 w-3.5 shrink-0 animate-spin text-primary"
+      aria-hidden="true"
+    />
+  )
 }
 
 export function DashboardNav({ activeOrg, organizations, userName, userEmail }: DashboardNavProps) {
@@ -124,6 +145,7 @@ export function DashboardNav({ activeOrg, organizations, userName, userEmail }: 
           >
             <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
             {label}
+            <NavLinkPendingIndicator />
           </Link>
         )
       })}

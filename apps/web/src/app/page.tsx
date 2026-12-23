@@ -1,63 +1,43 @@
-import { ArrowRight, CheckCircle2, FileCheck2, Hexagon, ReceiptText, Share2 } from 'lucide-react'
+import { HeroDemoPlayer } from '@/components/hero-demo-player'
+import { ScopeRoiCalculator } from '@/components/scope-roi-calculator'
+import {
+  ArrowRight,
+  Check,
+  CheckCircle2,
+  FileCheck2,
+  Hexagon,
+  ReceiptText,
+  Share2,
+} from 'lucide-react'
 import Link from 'next/link'
-
-const PILLARS = [
-  {
-    icon: Share2,
-    title: 'Zero-Login Client Portal',
-    description:
-      'Share a single branded /p/[token] link where clients review deliverables, sign off milestones, and pay invoices without creating an account.',
-  },
-  {
-    icon: FileCheck2,
-    title: '30-Second Change Orders',
-    description:
-      'Capture out-of-scope requests with exact price and timeline impact. Clients approve or decline online with a timestamped audit trail.',
-  },
-  {
-    icon: ReceiptText,
-    title: 'Triggered Billing & Ledger',
-    description:
-      'Convert signed-off milestones and approved change orders into numbered invoices with Stripe Checkout, double-entry ledger rows, and CSV export.',
-  },
-]
-
-const STEPS = [
-  {
-    step: '01',
-    title: 'Share portal link',
-    detail: 'Create a project, outline milestones, and send one secure client portal URL.',
-  },
-  {
-    step: '02',
-    title: 'Collect sign-offs & scope approvals',
-    detail: 'Clients approve deliverables and 30-second change orders with zero password friction.',
-  },
-  {
-    step: '03',
-    title: 'Trigger invoice & get paid',
-    detail: 'Generate invoices directly from approved work and settle via Stripe or bank transfer.',
-  },
-]
 
 export default function HomePage() {
   return (
     <div className="min-h-screen bg-surface-low text-on-surface">
-      <header className="border-b border-outline-variant/60 bg-surface-lowest">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
+      <header className="sticky top-0 z-20 border-b border-outline-variant/50 bg-surface-lowest/90 backdrop-blur-md">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-3.5">
           <Link href="/" className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-on-primary">
-              <Hexagon className="h-5 w-5" />
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-on-primary">
+              <Hexagon className="h-4 w-4" />
             </div>
-            <div>
-              <p className="font-headline text-base font-bold leading-none tracking-tight text-on-surface">
-                Hex
-              </p>
-              <p className="mt-0.5 text-[11px] text-outline">Client Hub &amp; Billing</p>
-            </div>
+            <span className="font-headline text-base font-bold tracking-tight text-on-surface">
+              Hex
+            </span>
           </Link>
 
-          <nav className="flex items-center gap-2.5">
+          <nav className="hidden items-center gap-6 text-sm font-medium text-on-surface-variant md:flex">
+            <a href="#walkthrough" className="transition hover:text-primary">
+              Walkthrough
+            </a>
+            <a href="#features" className="transition hover:text-primary">
+              Features
+            </a>
+            <a href="#roi" className="transition hover:text-primary">
+              ROI
+            </a>
+          </nav>
+
+          <div className="flex items-center gap-2.5">
             <Link
               href="/login"
               className="rounded-lg px-3.5 py-2 text-sm font-medium text-on-surface-variant transition hover:bg-surface-low hover:text-on-surface"
@@ -71,75 +51,295 @@ export default function HomePage() {
               Start free
               <ArrowRight className="h-4 w-4" />
             </Link>
-          </nav>
+          </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-6 py-16 sm:py-24">
-        <section className="max-w-3xl">
-          <span className="inline-flex items-center gap-2 rounded-full bg-primary-tint px-3.5 py-1 text-xs font-semibold text-primary">
-            <CheckCircle2 className="h-3.5 w-3.5" />
-            For agencies &amp; consulting studios
-          </span>
-          <h1 className="mt-6 font-headline text-4xl font-bold leading-[1.1] tracking-tight text-on-surface sm:text-5xl">
-            Sign off milestones. Bill change orders in 30 seconds.
-          </h1>
-          <p className="mt-5 max-w-2xl text-base leading-relaxed text-on-surface-variant sm:text-lg">
-            Hex replaces scattered email approvals and unpaid scope creep with one zero-login client
-            portal, signed change orders, and Stripe-triggered double-entry invoicing.
-          </p>
-          <div className="mt-8 flex flex-wrap items-center gap-3">
-            <Link
-              href="/signup"
-              className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-sm font-medium text-on-primary transition hover:bg-primary-container"
-            >
-              Create your studio
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-            <Link
-              href="/login"
-              className="rounded-lg border border-outline-variant/60 bg-surface-lowest px-5 py-2.5 text-sm font-medium text-on-surface transition hover:bg-surface"
-            >
-              Sign in
-            </Link>
-            <Link
-              href="/dashboard/projects"
-              className="rounded-lg px-4 py-2.5 text-sm font-medium text-on-surface-variant transition hover:text-primary"
-            >
-              Open dashboard
-            </Link>
+      {/* Architectural dot-grid hero backdrop */}
+      <div
+        id="walkthrough"
+        className="scroll-mt-20 border-b border-outline-variant/40 bg-surface-low"
+        style={{
+          backgroundImage: 'radial-gradient(rgba(0, 52, 65, 0.08) 1px, transparent 1px)',
+          backgroundSize: '20px 20px',
+        }}
+      >
+        <section className="mx-auto grid max-w-6xl gap-10 px-6 pt-8 pb-12 sm:pt-10 sm:pb-16 lg:grid-cols-12 lg:items-center">
+          <div className="lg:col-span-6">
+            <span className="inline-flex items-center gap-2 rounded-full bg-primary-tint px-3.5 py-1 text-xs font-semibold text-primary">
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              For agencies &amp; studios
+            </span>
+            <h1 className="mt-5 font-headline text-4xl font-bold leading-[1.08] tracking-tight text-on-surface sm:text-5xl">
+              Get milestones signed. Bill scope creep in 30 seconds.
+            </h1>
+            <p className="mt-4 max-w-lg text-base leading-relaxed text-on-surface-variant sm:text-lg">
+              One client link for approvals, paid change orders, and instant Stripe invoices—no
+              client passwords required.
+            </p>
+            <div className="mt-7 flex flex-wrap items-center gap-3">
+              <Link
+                href="/signup"
+                className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-sm font-medium text-on-primary transition hover:bg-primary-container"
+              >
+                Start free
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+              <a
+                href="#roi"
+                className="rounded-lg border border-outline-variant/60 bg-surface-lowest px-5 py-2.5 text-sm font-medium text-on-surface transition hover:bg-surface"
+              >
+                Calculate your ROI
+              </a>
+            </div>
+
+            <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-outline-variant/50 pt-5 text-xs font-medium text-on-surface-variant">
+              <span className="inline-flex items-center gap-1.5">
+                <Check className="h-3.5 w-3.5 text-primary" />
+                No client logins
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <Check className="h-3.5 w-3.5 text-primary" />
+                Instant Stripe billing
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <Check className="h-3.5 w-3.5 text-primary" />
+                Accountant-ready
+              </span>
+            </div>
+          </div>
+
+          <div className="lg:col-span-6">
+            <div className="rounded-2xl shadow-[0_20px_50px_-24px_rgba(0,52,65,0.32)] ring-1 ring-primary/10">
+              <HeroDemoPlayer />
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <main className="mx-auto max-w-6xl space-y-16 px-6 py-16">
+        {/* Asymmetric Editorial Bento Grid */}
+        <section id="features" className="scroll-mt-24">
+          <div className="mb-8">
+            <p className="font-mono text-xs font-medium uppercase tracking-wider text-primary">
+              How it works
+            </p>
+            <h2 className="mt-2 font-headline text-3xl font-bold tracking-tight text-on-surface">
+              From client approval to paid invoice—automatically.
+            </h2>
+          </div>
+
+          <div className="grid gap-5 lg:grid-cols-12">
+            {/* Card 1: Deep Petrol Zero-Login Portal */}
+            <div className="relative flex flex-col justify-between overflow-hidden rounded-3xl bg-primary p-7 text-on-primary ring-1 ring-inset ring-white/10 lg:col-span-7">
+              <Hexagon
+                aria-hidden="true"
+                strokeWidth={1}
+                className="pointer-events-none absolute -right-10 -bottom-10 h-56 w-56 text-white/[0.05]"
+              />
+              <div className="relative z-10">
+                <div className="flex items-center justify-between">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/12 text-on-primary">
+                    <Share2 className="h-5 w-5" />
+                  </div>
+                  <span className="font-mono text-xs font-semibold text-on-primary/55">01</span>
+                </div>
+                <h3 className="mt-5 font-headline text-2xl font-bold tracking-tight">
+                  One Link. Zero Client Logins.
+                </h3>
+                <p className="mt-2 max-w-md text-sm leading-relaxed text-on-primary/80">
+                  Share a branded project link where clients approve work and pay invoices in one
+                  click.
+                </p>
+              </div>
+
+              <div className="relative z-10 mt-7 rounded-2xl border border-white/15 bg-white/8 p-4 backdrop-blur-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/12 pb-3">
+                  <span className="font-mono text-[11px] text-on-primary/75">
+                    yourstudio.hex.app/acme
+                  </span>
+                  <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-medium">
+                    No passwords
+                  </span>
+                </div>
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-semibold">Milestone 02 · Homepage Prototype</p>
+                    <p className="mt-0.5 text-xs text-on-primary/70">
+                      Approved by Jane · Tue 2:14 PM
+                    </p>
+                  </div>
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-success-container px-3 py-1 text-xs font-semibold text-on-success-container">
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    Signed off
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Card 2: 30-Second Change Orders */}
+            <div className="flex flex-col justify-between rounded-3xl border border-outline-variant/60 bg-surface-lowest p-7 lg:col-span-5">
+              <div>
+                <div className="flex items-center justify-between">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-tint text-primary">
+                    <FileCheck2 className="h-5 w-5" />
+                  </div>
+                  <span className="font-mono text-xs font-semibold text-outline">02</span>
+                </div>
+                <h3 className="mt-5 font-headline text-xl font-bold text-on-surface">
+                  30-Second Change Orders
+                </h3>
+                <p className="mt-2 text-sm leading-relaxed text-on-surface-variant">
+                  Price extra requests and timeline shifts upfront. Clients approve before you start
+                  work.
+                </p>
+              </div>
+
+              <div className="mt-7 rounded-2xl border border-outline-variant/50 bg-surface p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-semibold text-on-surface">Extra Landing Page</p>
+                  <span className="rounded-full bg-success-container px-2.5 py-0.5 text-[11px] font-semibold text-on-success-container">
+                    Approved
+                  </span>
+                </div>
+                <div className="mt-3 flex flex-wrap items-center gap-2 font-mono text-xs font-semibold">
+                  <span className="rounded-md bg-primary-tint px-2.5 py-1 text-primary">
+                    +$1,200
+                  </span>
+                  <span className="rounded-md bg-surface-container px-2.5 py-1 text-on-surface-variant">
+                    +3 days
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Card 3: Instant Triggered Invoicing */}
+            <div className="flex flex-col justify-between rounded-3xl border border-outline-variant/60 bg-surface-lowest p-7 lg:col-span-5">
+              <div>
+                <div className="flex items-center justify-between">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-tint text-primary">
+                    <ReceiptText className="h-5 w-5" />
+                  </div>
+                  <span className="font-mono text-xs font-semibold text-outline">03</span>
+                </div>
+                <h3 className="mt-5 font-headline text-xl font-bold text-on-surface">
+                  Instant Triggered Invoicing
+                </h3>
+                <p className="mt-2 text-sm leading-relaxed text-on-surface-variant">
+                  Turn approved milestones and extras into Stripe-ready invoices—with zero
+                  double-billing and clean CSV exports.
+                </p>
+              </div>
+
+              <div className="mt-7 rounded-2xl border border-outline-variant/50 bg-surface p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-xs font-semibold text-on-surface">
+                    Invoice #HEX-0001
+                  </span>
+                  <span className="rounded-full bg-success-container px-2.5 py-0.5 text-[11px] font-semibold text-on-success-container">
+                    Paid via Stripe
+                  </span>
+                </div>
+                <div className="mt-3 flex items-center justify-between border-t border-outline-variant/40 pt-2.5">
+                  <span className="font-mono text-sm font-bold tabular-nums text-on-surface">
+                    $6,270
+                  </span>
+                  <span className="font-mono text-[11px] text-outline">Synced to ledger</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Card 4: Visual Slack Chaos -> Paid Change Order */}
+            <div className="flex flex-col justify-between rounded-3xl border border-outline-variant/60 bg-surface-lowest p-7 lg:col-span-7">
+              <div>
+                <p className="font-mono text-xs font-medium uppercase tracking-wider text-outline">
+                  The difference
+                </p>
+                <h3 className="mt-2 font-headline text-xl font-bold text-on-surface">
+                  Turn &ldquo;quick tweaks&rdquo; into approved revenue.
+                </h3>
+              </div>
+
+              <div className="mt-6 grid items-center gap-4 sm:grid-cols-[1fr_auto_1fr]">
+                {/* Faded Slack snippet */}
+                <div className="rounded-2xl border border-outline-variant/40 bg-surface p-4 opacity-90">
+                  <div className="flex items-center justify-between gap-2 text-[11px] text-outline">
+                    <span className="font-semibold text-on-surface-variant">Sarah · Client</span>
+                    <span className="font-mono">Slack · 4:42 PM</span>
+                  </div>
+                  <p className="mt-2.5 text-sm leading-relaxed text-on-surface-variant">
+                    &ldquo;Hey! Could you also add a pricing page before Friday?&rdquo;
+                  </p>
+                  <div className="mt-3.5">
+                    <span className="inline-flex rounded-full bg-warning-container px-2.5 py-0.5 text-[11px] font-semibold text-on-warning-container">
+                      Unbilled scope
+                    </span>
+                  </div>
+                </div>
+
+                {/* Connector arrow */}
+                <div className="flex justify-center">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-surface-container text-on-surface-variant">
+                    <ArrowRight className="h-4 w-4 rotate-90 sm:rotate-0" aria-hidden="true" />
+                  </span>
+                </div>
+
+                {/* Crisp Hex change-order card */}
+                <div className="rounded-2xl border border-primary/20 bg-primary-tint/50 p-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-xs font-semibold text-on-surface">
+                      CO-04 · Pricing Page
+                    </span>
+                    <span className="inline-flex items-center gap-1 rounded-full bg-success-container px-2 py-0.5 text-[11px] font-semibold text-on-success-container">
+                      <CheckCircle2 className="h-3 w-3" />
+                      Approved
+                    </span>
+                  </div>
+                  <div className="mt-3 flex flex-wrap items-center gap-2 font-mono text-xs font-semibold">
+                    <span className="rounded-md bg-surface-lowest px-2.5 py-1 text-primary">
+                      +$1,200
+                    </span>
+                    <span className="rounded-md bg-surface-lowest px-2.5 py-1 text-on-surface-variant">
+                      +2 days
+                    </span>
+                  </div>
+                  <p className="mt-3 text-[11px] font-medium text-on-surface-variant">
+                    Auto-added to next invoice
+                  </p>
+                </div>
+              </div>
+            </div>
           </div>
         </section>
 
-        <section className="mt-16 grid gap-5 sm:grid-cols-3">
-          {PILLARS.map(({ icon: Icon, title, description }) => (
-            <div
-              key={title}
-              className="rounded-2xl border border-outline-variant/60 bg-surface-lowest p-6"
-            >
-              <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-primary-tint text-primary">
-                <Icon className="h-5 w-5" />
-              </div>
-              <h2 className="font-headline text-base font-bold text-on-surface">{title}</h2>
-              <p className="mt-2 text-sm leading-relaxed text-on-surface-variant">{description}</p>
-            </div>
-          ))}
+        {/* Interactive Scope-Creep ROI Calculator */}
+        <section id="roi" className="scroll-mt-24">
+          <ScopeRoiCalculator />
         </section>
 
-        <section className="mt-16 rounded-2xl border border-outline-variant/60 bg-surface-lowest p-6 sm:p-8">
-          <p className="font-mono text-xs font-medium uppercase tracking-wider text-outline">
-            How it works
-          </p>
-          <div className="mt-6 grid gap-6 sm:grid-cols-3">
-            {STEPS.map(({ step, title, detail }) => (
-              <div key={step} className="border-t border-outline-variant/60 pt-4">
-                <span className="font-mono text-xs font-semibold text-primary">{step}</span>
-                <h3 className="mt-1.5 font-headline text-base font-bold text-on-surface">
-                  {title}
-                </h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-on-surface-variant">{detail}</p>
-              </div>
-            ))}
+        {/* Deep Petrol Closing CTA Band */}
+        <section className="relative overflow-hidden rounded-3xl bg-primary px-8 py-12 text-center text-on-primary ring-1 ring-inset ring-white/10 sm:px-12 sm:py-16">
+          <Hexagon
+            aria-hidden="true"
+            strokeWidth={1}
+            className="pointer-events-none absolute -right-10 -bottom-10 h-56 w-56 text-white/[0.05]"
+          />
+          <div className="relative z-10">
+            <h2 className="mx-auto max-w-xl font-headline text-3xl font-bold tracking-tight sm:text-4xl">
+              Stop chasing approvals in email.
+            </h2>
+            <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-on-primary/80 sm:text-base">
+              Launch your first client portal in under 2 minutes.
+            </p>
+            <div className="mt-7 flex justify-center">
+              <Link
+                href="/signup"
+                className="inline-flex items-center gap-2 rounded-lg bg-surface-lowest px-6 py-2.5 text-sm font-semibold text-primary transition hover:bg-primary-tint"
+              >
+                Start free
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+            </div>
           </div>
         </section>
       </main>
@@ -158,7 +358,7 @@ export default function HomePage() {
               Sign in
             </Link>
             <Link href="/signup" className="transition hover:text-on-surface">
-              Get started
+              Start free
             </Link>
           </div>
         </div>
