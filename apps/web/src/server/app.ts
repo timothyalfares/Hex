@@ -23,6 +23,7 @@ import {
   RepoError,
   type WorkspaceRepository,
   formatSafeDbError,
+  pingDb,
 } from '@hex/db'
 import { Hono } from 'hono'
 import { csrf } from 'hono/csrf'
@@ -69,6 +70,7 @@ export interface ApiAppDeps {
   paymentPort: () => PaymentPort | null
   emailPort: () => EmailPort
   rateLimitPort: () => RateLimitPort
+  checkDb: () => Promise<boolean>
   trustedOrigins: string[]
 }
 
@@ -86,6 +88,15 @@ export function createApiApp(overrides?: Partial<ApiAppDeps>) {
     paymentPort: overrides?.paymentPort ?? createDefaultPaymentPort,
     emailPort: overrides?.emailPort ?? getEmailPort,
     rateLimitPort: overrides?.rateLimitPort ?? getRateLimitPort,
+    checkDb:
+      overrides?.checkDb ??
+      (async () => {
+        try {
+          return await pingDb(getDb())
+        } catch {
+          return false
+        }
+      }),
     trustedOrigins: overrides?.trustedOrigins ?? getTrustedOrigins(),
   }
 
@@ -111,13 +122,21 @@ export function createApiApp(overrides?: Partial<ApiAppDeps>) {
     return errorResponse(c, 500, 'INTERNAL_ERROR', 'An unexpected error occurred.')
   })
 
-  app.get('/health', (c) => {
-    return c.json({
+  app.get('/health', async (c) => {
+    const base = {
       status: 'ok',
       service: 'hex-api',
       timestamp: new Date().toISOString(),
       version: '0.1.0',
-    })
+    }
+    if (c.req.query('check') === 'db') {
+      const dbOk = await deps.checkDb()
+      if (!dbOk) {
+        return c.json({ ...base, status: 'degraded', db: 'error' }, 503)
+      }
+      return c.json({ ...base, db: 'ok' }, 200)
+    }
+    return c.json(base, 200)
   })
 
   app.get('/v1/meta', (c) => {

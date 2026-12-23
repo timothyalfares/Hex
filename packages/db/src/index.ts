@@ -1,4 +1,4 @@
-export { createDb, type Database } from './client'
+export { createDb, pingDb, type Database } from './client'
 export {
   ClientHasLinkedRecordsError,
   DuplicateClientEmailError,

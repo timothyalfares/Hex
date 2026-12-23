@@ -1,6 +1,6 @@
 # Spec 005: Zero-AWS MVP Launch Readiness
 
-- **Status:** Approved
+- **Status:** Implemented
 - **Phase:** Phase 1 (Slice 5 — Launch Readiness)
 - **Date:** 2026-12-23
 
@@ -97,11 +97,11 @@ On denial: HTTP `429`, `Retry-After: <seconds>`, standard JSON envelope `{ error
 
 ## 7. Acceptance Criteria & Tests
 
-- [ ] `@hex/core` tests for `escapeHtml`, control-char stripping in subjects, and all 5 email templates (HTML + text)
-- [ ] `@hex/adapters` tests for `ResendEmailAdapter`, `InMemoryRateLimitAdapter`, and `UpstashRateLimitAdapter`
-- [ ] `@hex/web` tests for `429 RATE_LIMITED` + `Retry-After` on portal/auth routes and non-blocking email failure handling
-- [ ] All public/auth/legal pages styled in Hex Studio palette, `next build` exits `0` offline
-- [ ] `security-audit` checklist passes + `docs/deploy-mvp.md` ready + `pnpm verify` exits `0`
+- [x] `@hex/core` tests for `escapeHtml`, control-char stripping in subjects, and all 5 email templates (HTML + text)
+- [x] `@hex/adapters` tests for `ResendEmailAdapter`, `InMemoryRateLimitAdapter`, and `UpstashRateLimitAdapter`
+- [x] `@hex/web` tests for `429 RATE_LIMITED` + `Retry-After` on portal/auth routes and non-blocking email failure handling
+- [x] All public/auth/legal pages styled in Hex Studio palette, `next build` exits `0` offline
+- [x] `security-audit` checklist passes + `docs/deploy-mvp.md` ready + `pnpm verify` exits `0`
 
 ## 8. Confirmed Decisions
 
