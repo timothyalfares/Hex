@@ -35,32 +35,34 @@ Hex/
 - `packages/adapters` depends on `packages/core` and concrete driver libraries (`nodemailer`, future AWS SDKs).
 - `apps/web` and `apps/worker` compose the packages and stay thin.
 
-## Local → AWS Adapter Mapping
+## Local → Zero-AWS MVP → AWS Adapter Mapping
 
-| Capability | Port (`@hex/core/ports`) | Local / Phase 0–1 | AWS Production (Phase 3) |
-| :--- | :--- | :--- | :--- |
-| Database | Drizzle (`@hex/db`) | Docker PostgreSQL 16 | Amazon RDS / Aurora PostgreSQL |
-| Object Storage | `StoragePort` | `LocalStorageAdapter` (disk) | `S3StorageAdapter` (Amazon S3) |
-| Email | `EmailPort` | `SmtpEmailAdapter` (Mailpit) / `ConsoleEmailAdapter` | `SesEmailAdapter` (Amazon SES) |
-| Job Queue | `QueuePort` | `InMemoryQueueAdapter` (Phase 2: `pg-boss`) | `SqsQueueAdapter` (Amazon SQS) |
-| Payments | Stripe SDK (Phase 1) | Stripe test mode + webhooks | Stripe live mode + webhook verification |
-| Secrets | Env config | `.env` | AWS Secrets Manager / SSM |
+| Capability | Port (`@hex/core/ports`) | Local / Phase 0–1 | Zero-AWS MVP Launch (Slice 5) | AWS Production (Phase 3, Optional) |
+| :--- | :--- | :--- | :--- | :--- |
+| Database | Drizzle (`@hex/db`) | Docker PostgreSQL 16 | Neon / Railway PostgreSQL 16 | Amazon RDS / Aurora PostgreSQL |
+| App Compute | Next.js + Hono | Local dev server | Vercel (or Railway) — single `apps/web` deploy (no `apps/worker`) | ECS / Lambda / SST v3 |
+| Object Storage | `StoragePort` | `LocalStorageAdapter` (disk) | Deferred (print-to-PDF HTML; no file uploads in MVP) | `S3StorageAdapter` (Amazon S3) |
+| Email | `EmailPort` | `SmtpEmailAdapter` (Mailpit) / `ConsoleEmailAdapter` | `ResendEmailAdapter` (Resend) | `SesEmailAdapter` (Amazon SES) |
+| Job Queue | `QueuePort` | `InMemoryQueueAdapter` | Deferred (inline / Next.js `after()` in MVP) | `SqsQueueAdapter` (Amazon SQS) |
+| Payments | Stripe SDK (Phase 1) | Stripe test mode + webhooks | Stripe Checkout + signed webhooks | Stripe live mode + webhook verification |
+| Safety & Secrets | Env config | `.env` | Platform env vars + Upstash Redis rate limiting + Sentry | AWS Secrets Manager / SSM + WAF |
 
 ## Domain Model Summary
 
 - **Tenant & Auth:** `user`, `session`, `account`, `verification`, `organization`, `member`, `invitation`
-- **CRM & Projects:** `client`, `project` (with unique `portalToken`), `milestone` *(Phase 1 Slice 2)*, `change_order` *(Phase 1 Slice 3)*
+- **CRM & Projects:** `client`, `project` (with unique `portalToken`), `milestone` *(Phase 1 Slice 2 — Done)*, `change_order` *(Phase 1 Slice 3)*
 - **Scheduling (Dormant until Phase 4):** `event_type`, `availability_rule`, `booking` (unique active slot protection + optional deposit invoice)
 - **Commercials & Financial Core:** `workspace_settings`, `proposal`, `proposal_item`, `invoice`, `invoice_item`, `payment` (idempotent), `ledger_entry` (append-only), `audit_log` (append-only)
 
 ## Roadmap
 
 - **Phase 0 *(Done)*:** Foundation, monorepo, tooling, schema, Better Auth base, Hono API, CI, AI workflow docs.
-- **Phase 1 (Milestone & Change-Order Wedge — Launchable v1):**
+- **Phase 1 (Milestone & Change-Order Wedge — Launchable Zero-AWS MVP):**
   - *Slice 1 (Done):* Auth, Workspace Settings & Client Directory
-  - *Slice 2:* Projects, Deliverable Milestones & Zero-Login Branded Client Portal (`/p/[token]`)
+  - *Slice 2 (Done):* Projects, Deliverable Milestones & Zero-Login Branded Client Portal (`/p/[token]`)
   - *Slice 3:* 30-Second Scope-Creep Change Orders (price/days delta, client approve/decline, audit trail)
-  - *Slice 4:* Triggered Milestone & Change-Order Invoicing, Stripe Checkout, Double-Entry Ledger & CSV/PDF Export
+  - *Slice 4 (Lean):* Triggered Milestone & Change-Order Invoicing, Stripe Checkout, Double-Entry Ledger, CSV & Print-to-PDF Export
+  - *Slice 5 (Launch Readiness — Zero-AWS MVP):* `ResendEmailAdapter` transactional notifications & password reset, Hex Studio landing/auth/legal pages, `/api/public/portal/*` & `/api/auth/*` rate limiting, Sentry, deploy `apps/web` to Vercel/Railway + Neon
 - **Phase 2 (Expand Upstream):** Baseline proposals that auto-seed milestones, SOW-to-milestone importer, and durable `pg-boss` reminders.
-- **Phase 3 (AWS Deployment):** Swap adapters to S3/SES/SQS, deploy RDS + compute + Secrets Manager via AWS CDK or SST v3.
+- **Phase 3 (AWS Deployment — Optional Future):** Swap adapters to S3/SES/SQS, deploy RDS + compute + Secrets Manager via AWS CDK or SST v3.
 - **Phase 4 (Optional Expansion):** Activate dormant booking/scheduling tables, AI change-order drafting (`packages/ai`), Xero/QuickBooks sync, and milestone escrow holds.
