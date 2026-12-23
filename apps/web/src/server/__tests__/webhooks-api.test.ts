@@ -238,6 +238,29 @@ describe('Public portal checkout & Stripe webhook routes', () => {
     expect(ignoredRes.status).toBe(200)
     expect(await ignoredRes.json()).toEqual({ received: true, ignored: true })
 
+    const nonUuidPayload = JSON.stringify({
+      id: 'evt_bad_uuid',
+      type: 'checkout.session.completed',
+      data: {
+        object: {
+          id: 'cs_bad_uuid',
+          payment_status: 'paid',
+          amount_total: 165_000,
+          currency: 'aud',
+          metadata: { organizationId: 'org-a', invoiceId: 'not-a-uuid' },
+        },
+      },
+    })
+    const nonUuidRes = await app.request('/api/webhooks/stripe', {
+      method: 'POST',
+      headers: {
+        'stripe-signature': computeStripeSignatureHeader(nonUuidPayload, WEBHOOK_SECRET, NOW_SEC),
+      },
+      body: nonUuidPayload,
+    })
+    expect(nonUuidRes.status).toBe(400)
+    expect((await nonUuidRes.json()).error.code).toBe('VALIDATION_ERROR')
+
     repo.settleStripeWebhookPayment.mockRejectedValueOnce(
       new RepoError(409, 'VALIDATION_ERROR', 'Webhook payment amount or currency does not match.'),
     )

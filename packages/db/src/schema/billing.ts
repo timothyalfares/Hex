@@ -171,7 +171,7 @@ export const payment = pgTable(
     index('payment_invoice_idx').on(table.invoiceId),
     uniqueIndex('payment_provider_ref_uidx')
       .on(table.provider, table.providerRef)
-      .where(sql`${table.providerRef} IS NOT NULL`),
+      .where(sql`${table.provider} = 'stripe' AND ${table.providerRef} IS NOT NULL`),
     check(
       'payment_status_chk',
       sql`${table.status} IN ('pending', 'succeeded', 'failed', 'refunded')`,

@@ -1,4 +1,5 @@
 import type { PaymentPort } from '@hex/core/ports'
+import { UuidParamSchema } from '@hex/core/schemas'
 import type { PortalRepository } from '@hex/db'
 import { type ApiHono, errorResponse, readBoundedBodyText } from './helpers'
 
@@ -38,6 +39,7 @@ export function registerWebhookRoutes(
     if (
       !event.organizationId ||
       !event.invoiceId ||
+      !UuidParamSchema.safeParse(event.invoiceId).success ||
       event.amountMinor === undefined ||
       !event.currency
     ) {
@@ -45,7 +47,7 @@ export function registerWebhookRoutes(
         c,
         400,
         'VALIDATION_ERROR',
-        'Stripe webhook payload is missing required invoice metadata.',
+        'Stripe webhook payload is missing valid invoice metadata.',
       )
     }
 

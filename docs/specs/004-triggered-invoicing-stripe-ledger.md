@@ -1,6 +1,6 @@
 # Spec 004: Triggered Invoicing, Stripe Checkout & Double-Entry Ledger
 
-- **Status:** Approved
+- **Status:** Implemented
 - **Phase:** Phase 1 (Slice 4)
 - **Date:** 2026-12-23
 
@@ -183,12 +183,12 @@ export interface PaymentPort {
 
 ## 7. Acceptance Criteria & Tests
 
-- [ ] `@hex/core` unit tests for `buildInvoiceTotals` (incl. credit lines & negative floor), `buildIssuedJournalEntries`, `buildVoidReversalEntries`, `buildPaymentJournalEntries`, `assertBalancedJournal`, and `escapeCsvCell`
-- [ ] `@hex/adapters` unit tests for `MockPaymentAdapter` and `StripePaymentAdapter` webhook signature verification
-- [ ] `0004_*.sql` inspected line-by-line (all new columns, indexes, partial unique index, and `CHECK` constraints present; zero dropped data)
-- [ ] `@hex/web` Hono tests for double-billing (`409 ALREADY_BILLED`), negative total (`409 INVOICE_TOTAL_NEGATIVE`), `$0` auto-paid fast-path, RBAC (`owner`/`admin` issue/mark-paid/void/export), void releasing `billedInvoiceId` + reversing ledger rows, draft invisibility on `/p/[token]`, Stripe webhook raw-body signature + replay idempotency + amount mismatch rejection, and CSV formula escaping
-- [ ] `security-audit` & `finops-review` checklists completed on final diff
-- [ ] `pnpm verify` exits `0` + live E2E browser smoke check across `/dashboard/projects/[id]`, `/dashboard/invoices`, and `/p/[token]`
+- [x] `@hex/core` unit tests for `buildInvoiceTotals` (incl. credit lines & negative floor), `buildIssuedJournalEntries`, `buildVoidReversalEntries`, `buildPaymentJournalEntries`, `assertBalancedJournal`, and `escapeCsvCell`
+- [x] `@hex/adapters` unit tests for `MockPaymentAdapter` and `StripePaymentAdapter` webhook signature verification
+- [x] `0004_*.sql` inspected line-by-line (all new columns, indexes, partial unique index, and `CHECK` constraints present; zero dropped data)
+- [x] `@hex/web` Hono tests for double-billing (`409 ALREADY_BILLED`), negative total (`409 INVOICE_TOTAL_NEGATIVE`), `$0` auto-paid fast-path, RBAC (`owner`/`admin` issue/mark-paid/void/export), void releasing `billedInvoiceId` + reversing ledger rows, draft invisibility on `/p/[token]`, Stripe webhook raw-body signature + replay idempotency + amount mismatch rejection, and CSV formula escaping
+- [x] `security-audit` & `finops-review` checklists completed on final diff
+- [x] `pnpm verify` exits `0` + live E2E browser smoke check across `/dashboard/projects/[id]`, `/dashboard/invoices`, and `/p/[token]`
 
 ## 8. Confirmed Decisions
 

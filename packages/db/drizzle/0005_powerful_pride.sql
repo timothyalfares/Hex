@@ -1,0 +1,2 @@
+DROP INDEX "payment_provider_ref_uidx";--> statement-breakpoint
+CREATE UNIQUE INDEX "payment_provider_ref_uidx" ON "payment" USING btree ("provider","provider_ref") WHERE "payment"."provider" = 'stripe' AND "payment"."provider_ref" IS NOT NULL;

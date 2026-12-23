@@ -61,7 +61,7 @@ Hex/
   - *Slice 1 (Done):* Auth, Workspace Settings & Client Directory
   - *Slice 2 (Done):* Projects, Deliverable Milestones & Zero-Login Branded Client Portal (`/p/[token]`)
   - *Slice 3 (Done):* 30-Second Scope-Creep Change Orders (price/days delta, client approve/decline, audit trail)
-  - *Slice 4 (Lean):* Triggered Milestone & Change-Order Invoicing, Stripe Checkout, Double-Entry Ledger, CSV & Print-to-PDF Export
+  - *Slice 4 (Done):* Triggered Milestone & Change-Order Invoicing, Stripe Checkout, Double-Entry Ledger, CSV & Print-to-PDF Export
   - *Slice 5 (Launch Readiness — Zero-AWS MVP):* `ResendEmailAdapter` transactional notifications & password reset, Hex Studio landing/auth/legal pages, `/api/public/portal/*` & `/api/auth/*` rate limiting, Sentry, deploy `apps/web` to Vercel/Railway + Neon
 - **Phase 2 (Expand Upstream):** Baseline proposals that auto-seed milestones, SOW-to-milestone importer, and durable `pg-boss` reminders.
 - **Phase 3 (AWS Deployment — Optional Future):** Swap adapters to S3/SES/SQS, deploy RDS + compute + Secrets Manager via AWS CDK or SST v3.
