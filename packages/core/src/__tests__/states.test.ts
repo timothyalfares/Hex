@@ -42,9 +42,12 @@ describe('domain state machines', () => {
     )
   })
 
-  it('enforces change order lifecycle', () => {
+  it('enforces change order lifecycle including agency recall', () => {
     expect(canTransitionChangeOrder('draft', 'sent')).toBe(true)
+    expect(transitionChangeOrder('sent', 'draft')).toBe('draft')
     expect(transitionChangeOrder('sent', 'approved')).toBe('approved')
+    expect(transitionChangeOrder('sent', 'declined')).toBe('declined')
+    expect(() => transitionChangeOrder('approved', 'draft')).toThrow(InvalidStateTransitionError)
     expect(() => transitionChangeOrder('declined', 'approved')).toThrow(InvalidStateTransitionError)
   })
 })

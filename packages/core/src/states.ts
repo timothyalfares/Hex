@@ -65,7 +65,7 @@ const INVOICE_TRANSITIONS: Record<InvoiceStatus, readonly InvoiceStatus[]> = {
 
 const CHANGE_ORDER_TRANSITIONS: Record<ChangeOrderStatus, readonly ChangeOrderStatus[]> = {
   draft: ['sent'],
-  sent: ['approved', 'declined'],
+  sent: ['approved', 'declined', 'draft'],
   approved: [],
   declined: [],
 }

@@ -11,6 +11,7 @@
     "./ports": "./src/ports.ts",
     "./schemas": "./src/schemas.ts",
     "./projects": "./src/projects.ts",
+    "./change-orders": "./src/change-orders.ts",
     "./validation": "./src/validation.ts"
   },
   "scripts": {

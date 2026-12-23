@@ -1,6 +1,6 @@
 # Spec 003: 30-Second Scope-Creep Change Orders
 
-- **Status:** Draft
+- **Status:** Approved
 - **Phase:** Phase 1 (Slice 3)
 - **Date:** 2026-12-23
 

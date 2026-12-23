@@ -1,5 +1,5 @@
 import type { CurrencyCode } from '@hex/core/money'
-import type { MilestoneStatus, ProjectStatus } from '@hex/core/states'
+import type { ChangeOrderStatus, MilestoneStatus, ProjectStatus } from '@hex/core/states'
 import { sql } from 'drizzle-orm'
 import {
   check,
@@ -151,11 +151,15 @@ export const changeOrder = pgTable(
     title: text('title').notNull(),
     description: text('description'),
     amountDeltaMinor: integer('amount_delta_minor').notNull(),
-    currency: text('currency').notNull().default('USD'),
+    currency: text('currency').$type<CurrencyCode>().notNull().default('USD'),
     daysDelta: integer('days_delta').notNull().default(0),
-    status: text('status').notNull().default('draft'),
+    status: text('status').$type<ChangeOrderStatus>().notNull().default('draft'),
+    sentAt: timestamp('sent_at'),
     approvedAt: timestamp('approved_at'),
     approvedBy: text('approved_by'),
+    declinedAt: timestamp('declined_at'),
+    declinedBy: text('declined_by'),
+    declineNote: text('decline_note'),
     createdAt: timestamp('created_at').notNull().defaultNow(),
     updatedAt: timestamp('updated_at')
       .notNull()
@@ -165,5 +169,33 @@ export const changeOrder = pgTable(
   (table) => [
     index('change_order_org_idx').on(table.organizationId),
     index('change_order_project_idx').on(table.projectId),
+    index('change_order_project_status_idx').on(table.projectId, table.status),
+    check('change_order_title_non_empty_chk', sql`length(btrim(${table.title})) > 0`),
+    check(
+      'change_order_status_chk',
+      sql`${table.status} IN ('draft', 'sent', 'approved', 'declined')`,
+    ),
+    check(
+      'change_order_currency_chk',
+      sql`${table.currency} IN ('USD', 'AUD', 'EUR', 'GBP', 'CAD', 'SGD')`,
+    ),
+    check('change_order_days_delta_chk', sql`${table.daysDelta} BETWEEN -3650 AND 3650`),
+    check(
+      'change_order_non_noop_chk',
+      sql`${table.amountDeltaMinor} <> 0 OR ${table.daysDelta} <> 0`,
+    ),
+    check('change_order_sent_at_chk', sql`(${table.status} = 'draft') = (${table.sentAt} IS NULL)`),
+    check(
+      'change_order_approved_pair_chk',
+      sql`((${table.status} = 'approved') = (${table.approvedAt} IS NOT NULL AND ${table.approvedBy} IS NOT NULL)) AND (${table.approvedBy} IS NULL OR length(btrim(${table.approvedBy})) >= 2)`,
+    ),
+    check(
+      'change_order_declined_pair_chk',
+      sql`((${table.status} = 'declined') = (${table.declinedAt} IS NOT NULL AND ${table.declinedBy} IS NOT NULL)) AND (${table.declinedBy} IS NULL OR length(btrim(${table.declinedBy})) >= 2)`,
+    ),
+    check(
+      'change_order_decline_note_chk',
+      sql`(${table.declineNote} IS NULL) OR (${table.status} = 'declined' AND length(btrim(${table.declineNote})) > 0)`,
+    ),
   ],
 )
