@@ -134,6 +134,13 @@ describe('Hono /api/public/portal/* routes', () => {
       projectRepo: () => ({}) as ProjectRepository,
       milestoneRepo: () => ({}) as MilestoneRepository,
       portalRepo: () => repo,
+      rateLimitPort: () => ({
+        check: async () => ({
+          allowed: true,
+          remaining: 100,
+          resetAtMs: Date.now() + 60_000,
+        }),
+      }),
       trustedOrigins: [TRUSTED_ORIGIN],
     })
   }

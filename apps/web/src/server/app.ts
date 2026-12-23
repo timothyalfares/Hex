@@ -4,7 +4,7 @@ import {
   StripePaymentAdapter,
 } from '@hex/adapters'
 import { CurrencyCodeSchema } from '@hex/core/money'
-import type { PaymentPort } from '@hex/core/ports'
+import type { EmailPort, PaymentPort, RateLimitPort } from '@hex/core/ports'
 import { InvalidStateTransitionError } from '@hex/core/states'
 import {
   type ChangeOrderRepository,
@@ -37,6 +37,15 @@ import { registerProjectRoutes } from './routes/projects'
 import { applyPortalSecurityHeaders, registerPublicPortalRoutes } from './routes/public-portal'
 import { registerWebhookRoutes } from './routes/webhooks'
 import { registerWorkspaceRoutes } from './routes/workspace'
+import {
+  PORTAL_GET_RATE_LIMIT,
+  PORTAL_POST_RATE_LIMIT,
+  checkRateLimitSafe,
+  computeRetryAfterSeconds,
+  extractClientIp,
+  getEmailPort,
+  getRateLimitPort,
+} from './services'
 import { type TenantResolution, resolveTenantFromHeaders } from './session'
 
 function createDefaultPaymentPort(): PaymentPort | null {
@@ -58,6 +67,8 @@ export interface ApiAppDeps {
   invoiceRepo: () => InvoiceRepository
   portalRepo: () => PortalRepository
   paymentPort: () => PaymentPort | null
+  emailPort: () => EmailPort
+  rateLimitPort: () => RateLimitPort
   trustedOrigins: string[]
 }
 
@@ -73,6 +84,8 @@ export function createApiApp(overrides?: Partial<ApiAppDeps>) {
     invoiceRepo: overrides?.invoiceRepo ?? (() => new DrizzleInvoiceRepository(getDb())),
     portalRepo: overrides?.portalRepo ?? (() => new DrizzlePortalRepository(getDb())),
     paymentPort: overrides?.paymentPort ?? createDefaultPaymentPort,
+    emailPort: overrides?.emailPort ?? getEmailPort,
+    rateLimitPort: overrides?.rateLimitPort ?? getRateLimitPort,
     trustedOrigins: overrides?.trustedOrigins ?? getTrustedOrigins(),
   }
 
@@ -194,6 +207,26 @@ export function createApiApp(overrides?: Partial<ApiAppDeps>) {
   registerMilestoneRoutes(app, deps.milestoneRepo)
   registerChangeOrderRoutes(app, deps.changeOrderRepo)
   registerInvoiceRoutes(app, deps.invoiceRepo)
+  app.use('/public/portal/*', async (c, next) => {
+    applyPortalSecurityHeaders(c)
+    const method = c.req.method.toUpperCase()
+    const isRead = method === 'GET' || method === 'HEAD'
+    const policy = isRead ? PORTAL_GET_RATE_LIMIT : PORTAL_POST_RATE_LIMIT
+    const ip = extractClientIp(c.req.raw.headers)
+    const key = isRead ? `portal:get:${ip}` : `portal:post:${ip}`
+    const result = await checkRateLimitSafe(
+      deps.rateLimitPort(),
+      key,
+      policy.limit,
+      policy.windowSeconds,
+    )
+    if (!result.allowed) {
+      c.header('Retry-After', String(computeRetryAfterSeconds(result.resetAtMs)))
+      return errorResponse(c, 429, 'RATE_LIMITED', 'Too many requests. Please try again shortly.')
+    }
+    return next()
+  })
+
   registerPublicPortalRoutes(app, deps.portalRepo, deps.trustedOrigins, deps.paymentPort)
   registerWebhookRoutes(app, deps.portalRepo, deps.paymentPort)
 
