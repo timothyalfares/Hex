@@ -50,7 +50,7 @@ Hex/
 ## Domain Model Summary
 
 - **Tenant & Auth:** `user`, `session`, `account`, `verification`, `organization`, `member`, `invitation`
-- **CRM & Projects:** `client`, `project` (with unique `portalToken`), `milestone` *(Phase 1 Slice 2 — Done)*, `change_order` *(Phase 1 Slice 3)*
+- **CRM & Projects:** `client`, `project` (with unique `portalToken`), `milestone` *(Phase 1 Slice 2 — Done)*, `change_order` *(Phase 1 Slice 3 — Done)*
 - **Scheduling (Dormant until Phase 4):** `event_type`, `availability_rule`, `booking` (unique active slot protection + optional deposit invoice)
 - **Commercials & Financial Core:** `workspace_settings`, `proposal`, `proposal_item`, `invoice`, `invoice_item`, `payment` (idempotent), `ledger_entry` (append-only), `audit_log` (append-only)
 
@@ -60,7 +60,7 @@ Hex/
 - **Phase 1 (Milestone & Change-Order Wedge — Launchable Zero-AWS MVP):**
   - *Slice 1 (Done):* Auth, Workspace Settings & Client Directory
   - *Slice 2 (Done):* Projects, Deliverable Milestones & Zero-Login Branded Client Portal (`/p/[token]`)
-  - *Slice 3:* 30-Second Scope-Creep Change Orders (price/days delta, client approve/decline, audit trail)
+  - *Slice 3 (Done):* 30-Second Scope-Creep Change Orders (price/days delta, client approve/decline, audit trail)
   - *Slice 4 (Lean):* Triggered Milestone & Change-Order Invoicing, Stripe Checkout, Double-Entry Ledger, CSV & Print-to-PDF Export
   - *Slice 5 (Launch Readiness — Zero-AWS MVP):* `ResendEmailAdapter` transactional notifications & password reset, Hex Studio landing/auth/legal pages, `/api/public/portal/*` & `/api/auth/*` rate limiting, Sentry, deploy `apps/web` to Vercel/Railway + Neon
 - **Phase 2 (Expand Upstream):** Baseline proposals that auto-seed milestones, SOW-to-milestone importer, and durable `pg-boss` reminders.

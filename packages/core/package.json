@@ -12,6 +12,7 @@
     "./schemas": "./src/schemas.ts",
     "./projects": "./src/projects.ts",
     "./change-orders": "./src/change-orders.ts",
+    "./invoices": "./src/invoices.ts",
     "./validation": "./src/validation.ts"
   },
   "scripts": {

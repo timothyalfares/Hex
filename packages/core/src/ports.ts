@@ -1,3 +1,5 @@
+import type { CurrencyCode } from './money'
+
 export interface PutObjectInput {
   key: string
   body: Uint8Array
@@ -49,4 +51,37 @@ export interface QueuePort {
 
 export interface ClockPort {
   now(): Date
+}
+
+export interface CreateCheckoutSessionInput {
+  organizationId: string
+  invoiceId: string
+  invoiceNumber: string
+  amountMinor: number
+  currency: CurrencyCode
+  customerEmail?: string
+  successUrl: string
+  cancelUrl: string
+  idempotencyKey: string
+}
+
+export interface CheckoutSessionResult {
+  sessionId: string
+  checkoutUrl: string
+}
+
+export interface VerifiedPaymentWebhookEvent {
+  eventId: string
+  type: 'checkout.session.completed' | 'checkout.session.expired' | 'ignored'
+  sessionId?: string
+  paymentIntentId?: string
+  amountMinor?: number
+  currency?: CurrencyCode
+  organizationId?: string
+  invoiceId?: string
+}
+
+export interface PaymentPort {
+  createCheckoutSession(input: CreateCheckoutSessionInput): Promise<CheckoutSessionResult>
+  verifyWebhookEvent(rawBody: string, signatureHeader: string): VerifiedPaymentWebhookEvent
 }
