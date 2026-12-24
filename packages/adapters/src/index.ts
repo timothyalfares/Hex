@@ -1,3 +1,4 @@
+export { StripeBillingAdapter, type StripeBillingConfig } from './billing/stripe-billing'
 export { ConsoleEmailAdapter } from './email/console-email'
 export { ResendEmailAdapter, type ResendEmailConfig } from './email/resend-email'
 export { SmtpEmailAdapter, type SmtpEmailConfig } from './email/smtp-email'
