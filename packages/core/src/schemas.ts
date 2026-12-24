@@ -198,6 +198,9 @@ export type ApiErrorCode =
   | 'ALREADY_MEMBER'
   | 'LAST_OWNER'
   | 'EMAIL_NOT_VERIFIED'
+  | 'TRIAL_EXPIRED'
+  | 'TRIAL_LIMIT_REACHED'
+  | 'BILLING_UNAVAILABLE'
   | 'INTERNAL_ERROR'
 
 export interface ApiErrorBody {

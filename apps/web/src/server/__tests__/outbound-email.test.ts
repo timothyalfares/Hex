@@ -15,6 +15,7 @@ import {
   sendDirectOutboundEmailWithGuard,
 } from '../outbound-email'
 import type { TenantContext } from '../session'
+import { makeActiveTrialBillingRepo } from './test-billing'
 
 const ORG_ID = 'org-quota-1'
 const PROJECT_ID = '00000000-0000-4000-8000-000000000010'
@@ -185,6 +186,7 @@ describe('unverified email route guards (403 EMAIL_NOT_VERIFIED)', () => {
 
     const app = createApiApp({
       resolveTenant: async () => ({ status: 'ok', tenant: makeUnverifiedTenant() }),
+      billingRepo: () => makeActiveTrialBillingRepo(),
       teamRepo: () => ({ createInvitation, resendInvitation }) as unknown as TeamRepository,
       milestoneRepo: () =>
         ({ transitionStatus: milestoneTransition }) as unknown as MilestoneRepository,

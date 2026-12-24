@@ -78,20 +78,28 @@ openssl rand -base64 32
 | `RESEND_API_KEY` | Resend API key |
 | `UPSTASH_REDIS_REST_URL` | Upstash REST URL |
 | `UPSTASH_REDIS_REST_TOKEN` | Upstash REST token |
+| `TRUSTED_PROXY_HOPS` | Number of trusted reverse-proxy hops (e.g., `1` on Vercel/single proxy) to prevent spoofed `X-Forwarded-For` IPs |
 | `STRIPE_SECRET_KEY` | `sk_test_...` (staging) or `sk_live_...` (prod) |
-| `STRIPE_WEBHOOK_SECRET` | Set in Step 5 below |
+| `STRIPE_WEBHOOK_SECRET` | Invoice payment webhook signing secret (Step 5) |
+| `STRIPE_STUDIO_PRICE_ID` | Recurring `$49/mo` USD Studio Price ID (optional; disables upgrades if unset) |
+| `STRIPE_BILLING_WEBHOOK_SECRET` | Subscription billing webhook signing secret (Step 5) |
 
 5. Deploy and attach your custom domain.
 
 ---
 
-## 5. Configure Stripe Webhook
+## 5. Configure Stripe Webhooks
 
-1. In the Stripe Dashboard → **Developers → Webhooks → Add endpoint**:
+1. In the Stripe Dashboard → **Developers → Webhooks → Add endpoint** for **invoice payments**:
    - **Endpoint URL:** `https://app.yourdomain.com/api/webhooks/stripe`
    - **Events to listen to:** `checkout.session.completed`
-2. Reveal the **Signing secret** (`whsec_...`) and set `STRIPE_WEBHOOK_SECRET` in Vercel.
-3. Trigger a redeploy so the new signing secret is active.
+   - Reveal the **Signing secret** (`whsec_...`) and set `STRIPE_WEBHOOK_SECRET` in Vercel.
+2. Add a second webhook endpoint for **Studio subscriptions**:
+   - **Endpoint URL:** `https://app.yourdomain.com/api/webhooks/stripe-billing`
+   - **Events to listen to:** `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.payment_failed`
+   - Reveal the **Signing secret** (`whsec_...`) and set `STRIPE_BILLING_WEBHOOK_SECRET` in Vercel.
+3. Configure Stripe **Customer Portal** (Settings → Billing → Customer portal) so active/past-due agencies can update payment methods and cancel subscriptions.
+4. Trigger a redeploy so the new signing secrets are active.
 
 ---
 

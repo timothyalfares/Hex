@@ -1,14 +1,18 @@
 import {
   PaymentProviderError,
   PaymentWebhookSignatureError,
+  StripeBillingAdapter,
   StripePaymentAdapter,
 } from '@hex/adapters'
+import { canWriteWorkspace } from '@hex/core/billing'
 import { CurrencyCodeSchema } from '@hex/core/money'
-import type { EmailPort, PaymentPort, RateLimitPort } from '@hex/core/ports'
+import type { BillingPort, EmailPort, PaymentPort, RateLimitPort } from '@hex/core/ports'
 import { InvalidStateTransitionError } from '@hex/core/states'
 import {
+  type BillingRepository,
   type ChangeOrderRepository,
   type ClientRepository,
+  DrizzleBillingRepository,
   DrizzleChangeOrderRepository,
   DrizzleClientRepository,
   DrizzleInvoiceRepository,
@@ -31,6 +35,7 @@ import { Hono } from 'hono'
 import { csrf } from 'hono/csrf'
 import { getTrustedOrigins } from './auth'
 import { getDb } from './db'
+import { registerBillingRoutes, registerBillingWebhookRoutes } from './routes/billing'
 import { registerChangeOrderRoutes } from './routes/change-orders'
 import { registerClientRoutes } from './routes/clients'
 import { type AppVariables, errorResponse } from './routes/helpers'
@@ -61,10 +66,21 @@ function createDefaultPaymentPort(): PaymentPort | null {
   return new StripePaymentAdapter({ secretKey, webhookSecret })
 }
 
+function createDefaultBillingPort(): BillingPort | null {
+  const secretKey = process.env.STRIPE_SECRET_KEY?.trim()
+  const priceId = process.env.STRIPE_STUDIO_PRICE_ID?.trim()
+  const webhookSecret = process.env.STRIPE_BILLING_WEBHOOK_SECRET?.trim()
+  if (!secretKey || !priceId || !webhookSecret) {
+    return null
+  }
+  return new StripeBillingAdapter({ secretKey, priceId, webhookSecret })
+}
+
 export interface ApiAppDeps {
   resolveTenant: (headers: Headers) => Promise<TenantResolution>
   clientRepo: () => ClientRepository
   workspaceRepo: () => WorkspaceRepository
+  billingRepo: () => BillingRepository
   projectRepo: () => ProjectRepository
   milestoneRepo: () => MilestoneRepository
   changeOrderRepo: () => ChangeOrderRepository
@@ -72,6 +88,7 @@ export interface ApiAppDeps {
   portalRepo: () => PortalRepository
   teamRepo: () => TeamRepository
   paymentPort: () => PaymentPort | null
+  billingPort: () => BillingPort | null
   emailPort: () => EmailPort
   rateLimitPort: () => RateLimitPort
   checkDb: () => Promise<boolean>
@@ -83,6 +100,7 @@ export function createApiApp(overrides?: Partial<ApiAppDeps>) {
     resolveTenant: overrides?.resolveTenant ?? resolveTenantFromHeaders,
     clientRepo: overrides?.clientRepo ?? (() => new DrizzleClientRepository(getDb())),
     workspaceRepo: overrides?.workspaceRepo ?? (() => new DrizzleWorkspaceRepository(getDb())),
+    billingRepo: overrides?.billingRepo ?? (() => new DrizzleBillingRepository(getDb())),
     projectRepo: overrides?.projectRepo ?? (() => new DrizzleProjectRepository(getDb())),
     milestoneRepo: overrides?.milestoneRepo ?? (() => new DrizzleMilestoneRepository(getDb())),
     changeOrderRepo:
@@ -91,6 +109,7 @@ export function createApiApp(overrides?: Partial<ApiAppDeps>) {
     portalRepo: overrides?.portalRepo ?? (() => new DrizzlePortalRepository(getDb())),
     teamRepo: overrides?.teamRepo ?? (() => new DrizzleTeamRepository(getDb())),
     paymentPort: overrides?.paymentPort ?? createDefaultPaymentPort,
+    billingPort: overrides?.billingPort ?? createDefaultBillingPort,
     emailPort: overrides?.emailPort ?? getEmailPort,
     rateLimitPort: overrides?.rateLimitPort ?? getRateLimitPort,
     checkDb:
@@ -228,12 +247,33 @@ export function createApiApp(overrides?: Partial<ApiAppDeps>) {
     }
 
     c.set('tenant', resolution.tenant)
+
+    const isMutating =
+      method === 'POST' || method === 'PATCH' || method === 'PUT' || method === 'DELETE'
+    const isBillingAction =
+      c.req.path === '/api/v1/billing/checkout' || c.req.path === '/api/v1/billing/portal'
+    if (isMutating && !isBillingAction) {
+      const billingState = await deps
+        .billingRepo()
+        .getBillingState(resolution.tenant.organizationId)
+      c.set('billingState', billingState)
+      if (!canWriteWorkspace(billingState, new Date())) {
+        return errorResponse(
+          c,
+          402,
+          'TRIAL_EXPIRED',
+          'Your trial has expired or your subscription is inactive. Upgrade to Studio to make changes.',
+        )
+      }
+    }
+
     return next()
   })
 
   registerWorkspaceRoutes(app, deps.workspaceRepo)
+  registerBillingRoutes(app, deps.billingRepo, deps.billingPort, deps.rateLimitPort)
   registerClientRoutes(app, deps.clientRepo)
-  registerProjectRoutes(app, deps.projectRepo)
+  registerProjectRoutes(app, deps.projectRepo, deps.billingRepo)
   registerMilestoneRoutes(
     app,
     deps.milestoneRepo,
@@ -249,7 +289,7 @@ export function createApiApp(overrides?: Partial<ApiAppDeps>) {
     deps.rateLimitPort,
   )
   registerInvoiceRoutes(app, deps.invoiceRepo, deps.emailPort, deps.rateLimitPort)
-  registerTeamRoutes(app, deps.teamRepo, deps.emailPort, deps.rateLimitPort)
+  registerTeamRoutes(app, deps.teamRepo, deps.emailPort, deps.rateLimitPort, deps.billingRepo)
   app.use('/public/portal/*', async (c, next) => {
     applyPortalSecurityHeaders(c)
     const method = c.req.method.toUpperCase()
@@ -278,6 +318,7 @@ export function createApiApp(overrides?: Partial<ApiAppDeps>) {
     deps.emailPort,
   )
   registerWebhookRoutes(app, deps.portalRepo, deps.paymentPort, deps.invoiceRepo, deps.emailPort)
+  registerBillingWebhookRoutes(app, deps.billingRepo, deps.billingPort)
 
   return app
 }

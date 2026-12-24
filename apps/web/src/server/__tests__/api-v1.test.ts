@@ -24,6 +24,7 @@ import {
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApiApp } from '../app'
 import type { TenantContext, TenantResolution } from '../session'
+import { makeActiveTrialBillingRepo } from './test-billing'
 
 interface AuditEvent {
   organizationId: string
@@ -340,6 +341,7 @@ describe('Hono /api/v1 workspace & client routes', () => {
       resolveTenant: async () => resolution,
       clientRepo: () => store,
       workspaceRepo: () => store,
+      billingRepo: () => makeActiveTrialBillingRepo(),
       trustedOrigins: ['http://localhost:3000'],
     })
   }

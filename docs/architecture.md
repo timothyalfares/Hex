@@ -67,7 +67,7 @@ Hex/
   - *Slice 6 (Done):* Client-ready invoices & studio legal/remittance profile (legal name, ABN/Tax ID, address, payment terms, EFT/bank details, clickable client portal invoice/PDF view, linked project invoices list)
   - *Slice 7 (Done):* Team invites & workspace role management UI (`Owner` / `Admin` / `Member`, `sendInvitationEmail` hook, `/accept-invite` — zero DB migration)
   - *Slice 8 (Done):* Password recovery (`/forgot-password`, `/reset-password` — zero DB migration)
-  - *Slice 9:* 14-day free trial, Tier 1 anti-abuse guardrails (email verification gate, 1-trial-org cap, outbound email quotas) & Stripe Subscriptions (`$49/mo` Studio plan + Customer Portal)
+  - *Slice 9 (Done):* 14-day free trial, Tier 1 anti-abuse guardrails (email verification gate, 1-trial-org cap, outbound email quotas) & Stripe Subscriptions (`$49/mo` Studio plan + Customer Portal)
   - *Tier 2 Polish:* Remaining AppSec follow-ups (`M-1`, `M-2`, `M-4`, `L-6`), clickable `/demo` sample client portal, studio logo upload, Turnstile/disposable-email blocklist if needed
   - *Slice 10 (Post-Beta):* Per-agency Stripe Connect Express payouts
 - **Phase 2 (Expand Upstream):** Baseline proposals that auto-seed milestones, SOW-to-milestone importer, and durable `pg-boss` reminders.

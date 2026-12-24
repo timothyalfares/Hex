@@ -12,6 +12,7 @@ import {
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApiApp } from '../app'
 import type { TenantContext, TenantResolution } from '../session'
+import { makeActiveTrialBillingRepo } from './test-billing'
 
 const ORIGIN_HEADERS = {
   'content-type': 'application/json',
@@ -84,6 +85,7 @@ describe('Hono /api/v1/projects/:id/milestones routes', () => {
       workspaceRepo: () => ({}) as WorkspaceRepository,
       projectRepo: () => ({}) as ProjectRepository,
       milestoneRepo: () => repo,
+      billingRepo: () => makeActiveTrialBillingRepo(),
       trustedOrigins: ['http://localhost:3000'],
     })
   }

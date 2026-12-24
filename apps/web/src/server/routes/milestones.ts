@@ -1,3 +1,4 @@
+import { getPlanLimits } from '@hex/core/billing'
 import { buildMilestoneReviewEmail } from '@hex/core/emails'
 import type { EmailPort, RateLimitPort } from '@hex/core/ports'
 import {
@@ -144,6 +145,7 @@ export function registerMilestoneRoutes(
     if (!updated) {
       return errorResponse(c, 404, 'NOT_FOUND', 'Milestone not found.')
     }
+    const billingState = c.get('billingState')
     if (updated.status === 'ready_for_review' && projectRepo && emailPort) {
       await runNotificationBestEffort('milestone.ready_for_review', async () => {
         const repo = projectRepo()
@@ -166,6 +168,7 @@ export function registerMilestoneRoutes(
             emailPort: emailPort(),
             rateLimitPort: rateLimitPort(),
             eventName: 'milestone.ready_for_review',
+            limits: billingState ? getPlanLimits(billingState) : undefined,
           })
           return
         }

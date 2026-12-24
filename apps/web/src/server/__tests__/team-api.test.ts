@@ -4,6 +4,7 @@ import { RepoError, type TeamInvitationRecord, type TeamRepository } from '@hex/
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApiApp } from '../app'
 import type { TenantContext, TenantResolution } from '../session'
+import { makeActiveTrialBillingRepo } from './test-billing'
 
 const HEADERS = { 'content-type': 'application/json', origin: 'http://localhost:3000' }
 
@@ -61,6 +62,7 @@ describe('Hono /api/v1/team* routes', () => {
     const limiter = new InMemoryRateLimitAdapter()
     return createApiApp({
       resolveTenant: async () => resolution,
+      billingRepo: () => makeActiveTrialBillingRepo(),
       teamRepo: () => repo,
       emailPort: () => ({ sendEmail }) as unknown as EmailPort,
       rateLimitPort: () => limiter,

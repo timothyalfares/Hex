@@ -1,3 +1,4 @@
+import { getPlanLimits } from '@hex/core/billing'
 import { buildInvoiceIssuedEmail, buildPaymentReceiptEmail } from '@hex/core/emails'
 import {
   CreateProjectInvoiceSchema,
@@ -158,6 +159,7 @@ export function registerInvoiceRoutes(
           portalUrl: `${getAppBaseUrl()}/p/${encodeURIComponent(detail.project.portalToken)}`,
         })
         if (rateLimitPort) {
+          const billingState = c.get('billingState')
           await sendDirectOutboundEmailWithGuard({
             emailVerified: tenant.userEmailVerified,
             organizationId: tenant.organizationId,
@@ -165,6 +167,7 @@ export function registerInvoiceRoutes(
             emailPort: emailPort(),
             rateLimitPort: rateLimitPort(),
             eventName: 'invoice.issued',
+            limits: billingState ? getPlanLimits(billingState) : undefined,
           })
           return
         }
@@ -227,6 +230,7 @@ export function registerInvoiceRoutes(
           portalUrl: `${getAppBaseUrl()}/p/${encodeURIComponent(detail.project.portalToken)}`,
         })
         if (rateLimitPort) {
+          const billingState = c.get('billingState')
           await sendDirectOutboundEmailWithGuard({
             emailVerified: tenant.userEmailVerified,
             organizationId: tenant.organizationId,
@@ -234,6 +238,7 @@ export function registerInvoiceRoutes(
             emailPort: emailPort(),
             rateLimitPort: rateLimitPort(),
             eventName: 'invoice.paid',
+            limits: billingState ? getPlanLimits(billingState) : undefined,
           })
           return
         }

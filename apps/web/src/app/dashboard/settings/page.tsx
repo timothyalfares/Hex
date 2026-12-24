@@ -36,12 +36,20 @@ export default async function SettingsPage() {
         </p>
       </header>
 
-      <Link
-        href="/dashboard/settings/team"
-        className="inline-block text-sm font-semibold text-primary hover:underline"
-      >
-        Manage team and roles →
-      </Link>
+      <div className="flex flex-wrap gap-6">
+        <Link
+          href="/dashboard/settings/team"
+          className="inline-block text-sm font-semibold text-primary hover:underline"
+        >
+          Manage team and roles →
+        </Link>
+        <Link
+          href="/dashboard/settings/billing"
+          className="inline-block text-sm font-semibold text-primary hover:underline"
+        >
+          Billing and subscription →
+        </Link>
+      </div>
 
       <WorkspaceSettingsForm
         initialSettings={initialSettings}

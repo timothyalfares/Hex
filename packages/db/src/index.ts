@@ -7,6 +7,14 @@ export {
   getPostgresErrorCode,
   getPostgresErrorConstraint,
 } from './errors'
+export { DrizzleBillingRepository } from './repositories/billing-repository'
+export type {
+  ApplySubscriptionWebhookInput,
+  ApplySubscriptionWebhookResult,
+  BillingRecord,
+  BillingRepository,
+  BillingUsageCounts,
+} from './repositories/billing-repository'
 export { DrizzleChangeOrderRepository } from './repositories/change-order-repository'
 export { DrizzleClientRepository } from './repositories/client-repository'
 export { DrizzleInvoiceRepository, buildInvoiceCsv } from './repositories/invoice-repository'

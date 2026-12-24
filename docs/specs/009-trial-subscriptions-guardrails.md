@@ -75,14 +75,15 @@ Mutating `/v1/*` routes enforce `canWriteWorkspace()` (`402 TRIAL_EXPIRED` when 
 - [x] 9.2 Drizzle schema update + migration for `workspace_settings` trial/billing columns (`db-migration` skill)
 - [x] 9.3 Email verification hook + outbound email quota helper (`RateLimitPort`) + 1-trial-org cap in `auth.ts` + tests
 - [x] 9.4 `StripeBillingAdapter` in `@hex/adapters` + tests
-- [ ] 9.5 Billing repository + `/v1/billing`, `/webhooks/stripe-billing`, and trial/quota enforcement + tests
-- [ ] 9.6 UI: `/dashboard/settings/billing` + trial status/expired banner & email-verify banner
-- [ ] 9.7 `security-audit` pass, `pnpm verify`, docs & roadmap update
+- [x] 9.5a Billing repository (`DrizzleBillingRepository`) + billing `ApiErrorCode`s + tests
+- [x] 9.5b `/v1/billing`, `/webhooks/stripe-billing`, and trial/quota enforcement + tests
+- [x] 9.6 UI: `/dashboard/settings/billing` + trial status/expired banner & email-verify banner
+- [x] 9.7 `security-audit` pass, `pnpm verify`, docs & roadmap update
 
 ## 7. Acceptance Criteria & Tests
 
-- [ ] Unit tests in `@hex/core` cover `canWriteWorkspace`, `canCreateProject`, and trial vs studio limits
-- [ ] Tests cover unverified-email outbound block, 2nd-trial-org block, and email quota rate limits
-- [ ] Adapter tests cover Stripe checkout, portal, and webhook signature verification
-- [ ] API tests cover `403 FORBIDDEN_ROLE` for members, `402 TRIAL_EXPIRED`, `402 TRIAL_LIMIT_REACHED`, and out-of-order webhook guard
-- [ ] `pnpm verify` passes
+- [x] Unit tests in `@hex/core` cover `canWriteWorkspace`, `canCreateProject`, and trial vs studio limits
+- [x] Tests cover unverified-email outbound block, 2nd-trial-org block, and email quota rate limits
+- [x] Adapter tests cover Stripe checkout, portal, and webhook signature verification
+- [x] API tests cover `403 FORBIDDEN_ROLE` for members, `402 TRIAL_EXPIRED`, `402 TRIAL_LIMIT_REACHED`, and out-of-order webhook guard
+- [x] `pnpm verify` passes

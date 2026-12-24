@@ -1,3 +1,4 @@
+import { canCreateInvite, canWriteWorkspace, getPlanLimits } from '@hex/core/billing'
 import type { EmailPort, RateLimitPort } from '@hex/core/ports'
 import {
   type InviteTeamMemberInput,
@@ -6,7 +7,7 @@ import {
   canManageTeam,
   guardInvite,
 } from '@hex/core/roles'
-import type { TeamInvitationRecord, TeamRepository } from '@hex/db'
+import type { BillingRepository, TeamInvitationRecord, TeamRepository } from '@hex/db'
 import { sendInvitationEmailHook } from '../invitation-email'
 import { checkOutboundEmailQuota } from '../outbound-email'
 import { checkRateLimitSafe, computeRetryAfterSeconds } from '../services'
@@ -65,6 +66,7 @@ export function registerTeamRoutes(
   teamRepo: () => TeamRepository,
   emailPort: () => EmailPort,
   rateLimitPort: () => RateLimitPort,
+  billingRepo?: () => BillingRepository,
 ) {
   const forbidden = (c: Parameters<typeof errorResponse>[0], message: string) =>
     errorResponse(c, 403, 'FORBIDDEN_ROLE', message)
@@ -127,9 +129,34 @@ export function registerTeamRoutes(
     const limited = await rateLimited(c, tenant.organizationId)
     if (limited) return limited
 
+    const billingState = c.get('billingState')
+    if (billingRepo) {
+      const bRepo = billingRepo()
+      const state = billingState ?? (await bRepo.getBillingState(tenant.organizationId))
+      const { pendingInviteCount } = await bRepo.getUsageCounts(tenant.organizationId)
+      const now = new Date()
+      if (!canCreateInvite(state, pendingInviteCount, now)) {
+        if (!canWriteWorkspace(state, now)) {
+          return errorResponse(
+            c,
+            402,
+            'TRIAL_EXPIRED',
+            'Your trial has expired or your subscription is inactive. Upgrade to Studio to invite teammates.',
+          )
+        }
+        return errorResponse(
+          c,
+          402,
+          'TRIAL_LIMIT_REACHED',
+          'Trial workspaces can have up to 5 pending invitations. Upgrade to Studio for unlimited invites.',
+        )
+      }
+    }
+
     const emailQuota = await checkOutboundEmailQuota(rateLimitPort(), {
       organizationId: tenant.organizationId,
       recipientEmail: input.email,
+      limits: billingState ? getPlanLimits(billingState) : undefined,
     })
     if (!emailQuota.allowed) {
       c.header('Retry-After', String(computeRetryAfterSeconds(emailQuota.resetAtMs)))
@@ -161,9 +188,11 @@ export function registerTeamRoutes(
 
     const updated = await teamRepo().resendInvitation(tenant.organizationId, id)
     if (!updated) return errorResponse(c, 404, 'NOT_FOUND', 'Invitation not found.')
+    const billingState = c.get('billingState')
     const emailQuota = await checkOutboundEmailQuota(rateLimitPort(), {
       organizationId: tenant.organizationId,
       recipientEmail: updated.email,
+      limits: billingState ? getPlanLimits(billingState) : undefined,
     })
     if (!emailQuota.allowed) {
       c.header('Retry-After', String(computeRetryAfterSeconds(emailQuota.resetAtMs)))

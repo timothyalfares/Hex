@@ -1,3 +1,4 @@
+import { canCreateProject, canWriteWorkspace } from '@hex/core/billing'
 import {
   CreateProjectSchema,
   ProjectQuerySchema,
@@ -5,7 +6,7 @@ import {
   UpdateProjectSchema,
 } from '@hex/core/projects'
 import { hasAdminRole } from '@hex/core/schemas'
-import type { ProjectRepository } from '@hex/db'
+import type { BillingRepository, ProjectRepository } from '@hex/db'
 import {
   type ApiHono,
   errorResponse,
@@ -15,7 +16,11 @@ import {
   zodFieldErrors,
 } from './helpers'
 
-export function registerProjectRoutes(app: ApiHono, projectRepo: () => ProjectRepository) {
+export function registerProjectRoutes(
+  app: ApiHono,
+  projectRepo: () => ProjectRepository,
+  billingRepo?: () => BillingRepository,
+) {
   app.get('/v1/projects', async (c) => {
     const tenant = c.get('tenant')
     const parsedQuery = ProjectQuerySchema.safeParse({
@@ -56,6 +61,30 @@ export function registerProjectRoutes(app: ApiHono, projectRepo: () => ProjectRe
         parsed.error.issues[0]?.message ?? 'Invalid project details.',
         zodFieldErrors(parsed.error),
       )
+    }
+
+    if (billingRepo) {
+      const bRepo = billingRepo()
+      const billingState =
+        c.get('billingState') ?? (await bRepo.getBillingState(tenant.organizationId))
+      const { activeProjectCount } = await bRepo.getUsageCounts(tenant.organizationId)
+      const now = new Date()
+      if (!canCreateProject(billingState, activeProjectCount, now)) {
+        if (!canWriteWorkspace(billingState, now)) {
+          return errorResponse(
+            c,
+            402,
+            'TRIAL_EXPIRED',
+            'Your trial has expired or your subscription is inactive. Upgrade to Studio to create projects.',
+          )
+        }
+        return errorResponse(
+          c,
+          402,
+          'TRIAL_LIMIT_REACHED',
+          'Trial workspaces can have up to 5 active projects. Upgrade to Studio for unlimited projects.',
+        )
+      }
     }
 
     const created = await projectRepo().create(tenant.organizationId, tenant.userId, parsed.data)

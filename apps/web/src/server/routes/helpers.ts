@@ -1,3 +1,4 @@
+import type { BillingState } from '@hex/core/billing'
 import { type ApiErrorBody, type ApiErrorCode, UuidParamSchema } from '@hex/core/schemas'
 import type { Context, Hono } from 'hono'
 import type { ContentfulStatusCode } from 'hono/utils/http-status'
@@ -6,6 +7,7 @@ import type { TenantContext } from '../session'
 
 export type AppVariables = {
   tenant: TenantContext
+  billingState?: BillingState
 }
 
 export type ApiHono = Hono<{ Variables: AppVariables }>

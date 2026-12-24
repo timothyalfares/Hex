@@ -1,0 +1,311 @@
+import { describe, expect, it } from 'vitest'
+import type { Database } from '../client'
+import { DrizzleBillingRepository } from '../repositories/billing-repository'
+import { auditLog, invitation, project, workspaceSettings } from '../schema'
+
+const BASE_TIME = new Date('2026-12-01T00:00:00Z')
+const LATER_TIME = new Date('2026-12-02T00:00:00Z')
+const EARLIER_TIME = new Date('2026-11-30T00:00:00Z')
+const PERIOD_END = new Date('2027-01-01T00:00:00Z')
+
+function makeSettingsRow(overrides?: Partial<typeof workspaceSettings.$inferSelect>) {
+  return {
+    id: 'ws-1',
+    organizationId: 'org-a',
+    defaultCurrency: 'USD',
+    brandColor: '#0f172a',
+    invoicePrefix: 'INV',
+    nextInvoiceSeq: 1,
+    defaultTaxRateBps: 0,
+    legalName: null,
+    taxIdLabel: 'ABN',
+    taxId: null,
+    addressLine1: null,
+    addressLine2: null,
+    city: null,
+    region: null,
+    postalCode: null,
+    country: null,
+    bankDetails: null,
+    invoiceFooter: null,
+    paymentTermsDays: 14,
+    plan: 'trial' as const,
+    subscriptionStatus: 'trialing' as const,
+    trialEndsAt: new Date('2026-12-15T00:00:00Z'),
+    stripeCustomerId: null,
+    stripeSubscriptionId: null,
+    subscriptionCurrentPeriodEnd: null,
+    subscriptionUpdatedAt: null,
+    createdAt: BASE_TIME,
+    updatedAt: BASE_TIME,
+    ...overrides,
+  }
+}
+
+function createMockDb(options?: {
+  settingsRow?: typeof workspaceSettings.$inferSelect | null
+  activeProjectCount?: number
+  pendingInviteCount?: number
+}) {
+  const updates: Array<{ table: unknown; set: Record<string, unknown> }> = []
+  const inserts: Array<{ table: unknown; values: Record<string, unknown> }> = []
+  let row = options?.settingsRow ?? null
+
+  const makeSelectChain = (rows: unknown[]) => {
+    const chain = {
+      where: () => chain,
+      for: () => chain,
+      limit: async () => rows,
+      // biome-ignore lint/suspicious/noThenProperty: minimal drizzle count() query mock
+      then: (resolve: (value: unknown[]) => unknown, reject?: (err: unknown) => unknown) =>
+        Promise.resolve(rows).then(resolve, reject),
+    }
+    return chain
+  }
+
+  const selectFn = () => ({
+    from: (table: unknown) => {
+      if (table === workspaceSettings) {
+        return makeSelectChain(row ? [row] : [])
+      }
+      if (table === project) {
+        return makeSelectChain([{ total: options?.activeProjectCount ?? 0 }])
+      }
+      if (table === invitation) {
+        return makeSelectChain([{ total: options?.pendingInviteCount ?? 0 }])
+      }
+      return makeSelectChain([])
+    },
+  })
+
+  const updateFn = (table: unknown) => ({
+    set: (values: Record<string, unknown>) => {
+      updates.push({ table, set: values })
+      if (table === workspaceSettings && row) {
+        row = { ...row, ...values } as typeof workspaceSettings.$inferSelect
+      }
+      return {
+        where: async () => undefined,
+      }
+    },
+  })
+
+  const insertFn = (table: unknown) => ({
+    values: async (values: Record<string, unknown>) => {
+      inserts.push({ table, values })
+    },
+  })
+
+  const tx = { select: selectFn, update: updateFn, insert: insertFn }
+  const db = {
+    select: selectFn,
+    update: updateFn,
+    insert: insertFn,
+    transaction: async <T>(fn: (trx: typeof tx) => Promise<T>) => fn(tx),
+  } as unknown as Database
+
+  return { db, updates, inserts, getRow: () => row }
+}
+
+describe('DrizzleBillingRepository', () => {
+  it('maps stored billing state and fails closed when settings row is missing', async () => {
+    const present = createMockDb({
+      settingsRow: makeSettingsRow({
+        plan: 'studio',
+        subscriptionStatus: 'active',
+        stripeCustomerId: 'cus_1',
+        stripeSubscriptionId: 'sub_1',
+        subscriptionCurrentPeriodEnd: PERIOD_END,
+        subscriptionUpdatedAt: BASE_TIME,
+      }),
+    })
+    const repo = new DrizzleBillingRepository(present.db)
+    expect(await repo.getBillingState('org-a')).toEqual({
+      plan: 'studio',
+      subscriptionStatus: 'active',
+      trialEndsAt: new Date('2026-12-15T00:00:00Z'),
+      stripeCustomerId: 'cus_1',
+      stripeSubscriptionId: 'sub_1',
+      currentPeriodEnd: PERIOD_END,
+      subscriptionUpdatedAt: BASE_TIME,
+    })
+
+    const missing = createMockDb({ settingsRow: null })
+    const missingRepo = new DrizzleBillingRepository(missing.db)
+    expect(await missingRepo.getBillingState('org-missing')).toEqual({
+      plan: 'trial',
+      subscriptionStatus: 'trialing',
+      trialEndsAt: null,
+      stripeCustomerId: null,
+      stripeSubscriptionId: null,
+      currentPeriodEnd: null,
+      subscriptionUpdatedAt: null,
+    })
+  })
+
+  it('returns active project and pending invite usage counts', async () => {
+    const mock = createMockDb({ activeProjectCount: 4, pendingInviteCount: 2 })
+    const repo = new DrizzleBillingRepository(mock.db)
+    expect(await repo.getUsageCounts('org-a')).toEqual({
+      activeProjectCount: 4,
+      pendingInviteCount: 2,
+    })
+  })
+
+  it('activates Studio on checkout.session.completed and writes non-PII audit log', async () => {
+    const mock = createMockDb({ settingsRow: makeSettingsRow() })
+    const repo = new DrizzleBillingRepository(mock.db)
+
+    const result = await repo.applySubscriptionWebhook({
+      eventId: 'evt_1',
+      eventType: 'checkout.session.completed',
+      eventCreatedAt: BASE_TIME,
+      organizationId: 'org-a',
+      customerId: 'cus_1',
+      subscriptionId: 'sub_1',
+      status: 'active',
+    })
+
+    expect(result).toEqual({ applied: true, organizationId: 'org-a' })
+    expect(mock.getRow()?.plan).toBe('studio')
+    expect(mock.getRow()?.subscriptionStatus).toBe('active')
+    expect(mock.getRow()?.stripeCustomerId).toBe('cus_1')
+    expect(mock.getRow()?.stripeSubscriptionId).toBe('sub_1')
+    expect(mock.inserts).toEqual([
+      {
+        table: auditLog,
+        values: {
+          organizationId: 'org-a',
+          actorId: null,
+          actorType: 'system',
+          action: 'billing.subscription_updated',
+          entityType: 'workspace_settings',
+          entityId: 'ws-1',
+          metadata: {
+            plan: 'studio',
+            status: 'active',
+            previousStatus: 'trialing',
+            eventId: 'evt_1',
+            eventType: 'checkout.session.completed',
+          },
+        },
+      },
+    ])
+  })
+
+  it('rejects stale out-of-order events, duplicate redeliveries, and customer mismatches', async () => {
+    const mock = createMockDb({
+      settingsRow: makeSettingsRow({
+        plan: 'studio',
+        subscriptionStatus: 'active',
+        stripeCustomerId: 'cus_1',
+        stripeSubscriptionId: 'sub_1',
+        subscriptionCurrentPeriodEnd: PERIOD_END,
+        subscriptionUpdatedAt: BASE_TIME,
+      }),
+    })
+    const repo = new DrizzleBillingRepository(mock.db)
+
+    expect(
+      await repo.applySubscriptionWebhook({
+        eventId: 'evt_old',
+        eventType: 'customer.subscription.updated',
+        eventCreatedAt: EARLIER_TIME,
+        organizationId: 'org-a',
+        customerId: 'cus_1',
+        subscriptionId: 'sub_1',
+        status: 'past_due',
+      }),
+    ).toEqual({ applied: false, reason: 'stale', organizationId: 'org-a' })
+
+    expect(
+      await repo.applySubscriptionWebhook({
+        eventId: 'evt_dup',
+        eventType: 'customer.subscription.updated',
+        eventCreatedAt: BASE_TIME,
+        organizationId: 'org-a',
+        customerId: 'cus_1',
+        subscriptionId: 'sub_1',
+        status: 'active',
+        currentPeriodEnd: PERIOD_END,
+      }),
+    ).toEqual({ applied: false, reason: 'duplicate', organizationId: 'org-a' })
+
+    expect(
+      await repo.applySubscriptionWebhook({
+        eventId: 'evt_hijack',
+        eventType: 'customer.subscription.updated',
+        eventCreatedAt: LATER_TIME,
+        organizationId: 'org-a',
+        customerId: 'cus_other',
+        subscriptionId: 'sub_other',
+        status: 'canceled',
+      }),
+    ).toEqual({ applied: false, reason: 'customer_mismatch', organizationId: 'org-a' })
+
+    expect(mock.updates).toHaveLength(0)
+    expect(mock.inserts).toHaveLength(0)
+  })
+
+  it('handles past_due preserving period end, canceled preserving plan, no_status, and not_found', async () => {
+    const mock = createMockDb({
+      settingsRow: makeSettingsRow({
+        plan: 'studio',
+        subscriptionStatus: 'active',
+        stripeCustomerId: 'cus_1',
+        stripeSubscriptionId: 'sub_1',
+        subscriptionCurrentPeriodEnd: PERIOD_END,
+        subscriptionUpdatedAt: BASE_TIME,
+      }),
+    })
+    const repo = new DrizzleBillingRepository(mock.db)
+
+    expect(
+      await repo.applySubscriptionWebhook({
+        eventId: 'evt_nostatus',
+        eventType: 'customer.subscription.updated',
+        eventCreatedAt: LATER_TIME,
+        organizationId: 'org-a',
+      }),
+    ).toEqual({ applied: false, reason: 'no_status' })
+
+    expect(
+      await repo.applySubscriptionWebhook({
+        eventId: 'evt_fail',
+        eventType: 'invoice.payment_failed',
+        eventCreatedAt: LATER_TIME,
+        customerId: 'cus_1',
+        subscriptionId: 'sub_1',
+        status: 'past_due',
+      }),
+    ).toEqual({ applied: true, organizationId: 'org-a' })
+    expect(mock.getRow()?.plan).toBe('studio')
+    expect(mock.getRow()?.subscriptionStatus).toBe('past_due')
+    expect(mock.getRow()?.subscriptionCurrentPeriodEnd).toEqual(PERIOD_END)
+
+    const cancelTime = new Date('2026-12-03T00:00:00Z')
+    expect(
+      await repo.applySubscriptionWebhook({
+        eventId: 'evt_cancel',
+        eventType: 'customer.subscription.deleted',
+        eventCreatedAt: cancelTime,
+        subscriptionId: 'sub_1',
+        status: 'canceled',
+      }),
+    ).toEqual({ applied: true, organizationId: 'org-a' })
+    expect(mock.getRow()?.plan).toBe('studio')
+    expect(mock.getRow()?.subscriptionStatus).toBe('canceled')
+
+    const missing = createMockDb({ settingsRow: null })
+    const missingRepo = new DrizzleBillingRepository(missing.db)
+    expect(
+      await missingRepo.applySubscriptionWebhook({
+        eventId: 'evt_missing',
+        eventType: 'customer.subscription.updated',
+        eventCreatedAt: cancelTime,
+        subscriptionId: 'sub_unknown',
+        status: 'active',
+      }),
+    ).toEqual({ applied: false, reason: 'not_found' })
+  })
+})

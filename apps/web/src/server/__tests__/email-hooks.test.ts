@@ -9,6 +9,7 @@ import type {
 } from '@hex/db'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApiApp } from '../app'
+import { makeActiveTrialBillingRepo } from './test-billing'
 
 const TRUSTED_ORIGIN = 'http://localhost:3000'
 const VALID_TOKEN = 'b'.repeat(43)
@@ -158,6 +159,7 @@ describe('transactional email hooks', () => {
     const app = createApiApp({
       resolveTenant: async () => TENANT,
       milestoneRepo: () => ({ transitionStatus }) as unknown as MilestoneRepository,
+      billingRepo: () => makeActiveTrialBillingRepo(),
       projectRepo: () =>
         ({
           findDetailById: vi.fn().mockResolvedValue(PROJECT_DETAIL),
@@ -211,6 +213,7 @@ describe('transactional email hooks', () => {
     const app = createApiApp({
       resolveTenant: async () => TENANT,
       changeOrderRepo: () => ({ transitionStatus }) as unknown as ChangeOrderRepository,
+      billingRepo: () => makeActiveTrialBillingRepo(),
       projectRepo: () =>
         ({
           findDetailById: vi.fn().mockResolvedValue(PROJECT_DETAIL),
@@ -257,6 +260,7 @@ describe('transactional email hooks', () => {
     const app = createApiApp({
       resolveTenant: async () => TENANT,
       invoiceRepo: () => invoiceRepo,
+      billingRepo: () => makeActiveTrialBillingRepo(),
       emailPort: () => emailPort,
       rateLimitPort: () => ALLOW_ALL_RATE_LIMIT,
       trustedOrigins: [TRUSTED_ORIGIN],
@@ -438,6 +442,7 @@ describe('transactional email hooks', () => {
             status: 'ready_for_review',
           }),
         }) as unknown as MilestoneRepository,
+      billingRepo: () => makeActiveTrialBillingRepo(),
       projectRepo: () =>
         ({
           findDetailById: vi.fn().mockResolvedValue(PROJECT_DETAIL),

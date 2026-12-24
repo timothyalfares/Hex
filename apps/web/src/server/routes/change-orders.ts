@@ -1,3 +1,4 @@
+import { getPlanLimits } from '@hex/core/billing'
 import {
   CreateChangeOrderSchema,
   TransitionChangeOrderStatusSchema,
@@ -187,6 +188,7 @@ export function registerChangeOrderRoutes(
           portalUrl: `${getAppBaseUrl()}/p/${encodeURIComponent(detail.project.portalToken)}`,
         })
         if (rateLimitPort) {
+          const billingState = c.get('billingState')
           await sendDirectOutboundEmailWithGuard({
             emailVerified: tenant.userEmailVerified,
             organizationId: tenant.organizationId,
@@ -194,6 +196,7 @@ export function registerChangeOrderRoutes(
             emailPort: emailPort(),
             rateLimitPort: rateLimitPort(),
             eventName: 'change_order.sent',
+            limits: billingState ? getPlanLimits(billingState) : undefined,
           })
           return
         }
