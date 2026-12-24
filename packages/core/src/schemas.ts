@@ -194,6 +194,9 @@ export type ApiErrorCode =
   | 'PROJECT_ARCHIVED'
   | 'PROJECT_COMPLETED'
   | 'RATE_LIMITED'
+  | 'ALREADY_INVITED'
+  | 'ALREADY_MEMBER'
+  | 'LAST_OWNER'
   | 'INTERNAL_ERROR'
 
 export interface ApiErrorBody {

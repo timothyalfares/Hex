@@ -58,5 +58,11 @@ export type {
   WorkspaceRepository,
   WorkspaceSettingsRecord,
 } from './repositories/types'
+export { DrizzleTeamRepository } from './repositories/team-repository'
+export type {
+  TeamInvitationRecord,
+  TeamMemberRecord,
+  TeamRepository,
+} from './repositories/team-types'
 export { DrizzleWorkspaceRepository } from './repositories/workspace-repository'
 export * as schema from './schema'

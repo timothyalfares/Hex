@@ -15,12 +15,14 @@ import {
   DrizzleMilestoneRepository,
   DrizzlePortalRepository,
   DrizzleProjectRepository,
+  DrizzleTeamRepository,
   DrizzleWorkspaceRepository,
   type InvoiceRepository,
   type MilestoneRepository,
   type PortalRepository,
   type ProjectRepository,
   RepoError,
+  type TeamRepository,
   type WorkspaceRepository,
   formatSafeDbError,
   pingDb,
@@ -36,6 +38,7 @@ import { registerInvoiceRoutes } from './routes/invoices'
 import { registerMilestoneRoutes } from './routes/milestones'
 import { registerProjectRoutes } from './routes/projects'
 import { applyPortalSecurityHeaders, registerPublicPortalRoutes } from './routes/public-portal'
+import { registerTeamRoutes } from './routes/team'
 import { registerWebhookRoutes } from './routes/webhooks'
 import { registerWorkspaceRoutes } from './routes/workspace'
 import {
@@ -67,6 +70,7 @@ export interface ApiAppDeps {
   changeOrderRepo: () => ChangeOrderRepository
   invoiceRepo: () => InvoiceRepository
   portalRepo: () => PortalRepository
+  teamRepo: () => TeamRepository
   paymentPort: () => PaymentPort | null
   emailPort: () => EmailPort
   rateLimitPort: () => RateLimitPort
@@ -85,6 +89,7 @@ export function createApiApp(overrides?: Partial<ApiAppDeps>) {
       overrides?.changeOrderRepo ?? (() => new DrizzleChangeOrderRepository(getDb())),
     invoiceRepo: overrides?.invoiceRepo ?? (() => new DrizzleInvoiceRepository(getDb())),
     portalRepo: overrides?.portalRepo ?? (() => new DrizzlePortalRepository(getDb())),
+    teamRepo: overrides?.teamRepo ?? (() => new DrizzleTeamRepository(getDb())),
     paymentPort: overrides?.paymentPort ?? createDefaultPaymentPort,
     emailPort: overrides?.emailPort ?? getEmailPort,
     rateLimitPort: overrides?.rateLimitPort ?? getRateLimitPort,
@@ -232,6 +237,7 @@ export function createApiApp(overrides?: Partial<ApiAppDeps>) {
   registerMilestoneRoutes(app, deps.milestoneRepo, deps.projectRepo, deps.emailPort)
   registerChangeOrderRoutes(app, deps.changeOrderRepo, deps.projectRepo, deps.emailPort)
   registerInvoiceRoutes(app, deps.invoiceRepo, deps.emailPort)
+  registerTeamRoutes(app, deps.teamRepo, deps.emailPort, deps.rateLimitPort)
   app.use('/public/portal/*', async (c, next) => {
     applyPortalSecurityHeaders(c)
     const method = c.req.method.toUpperCase()
