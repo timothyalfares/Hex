@@ -12,6 +12,7 @@ export interface TenantContext {
   userId: string
   userName: string
   userEmail: string
+  userEmailVerified: boolean
   organizationId: string
   organization: WorkspaceOrganizationSummary
   roles: string[]
@@ -49,6 +50,7 @@ export async function resolveTenantFromHeaders(reqHeaders: Headers): Promise<Ten
       userId: sessionResult.user.id,
       userName: sessionResult.user.name,
       userEmail: sessionResult.user.email,
+      userEmailVerified: Boolean(sessionResult.user.emailVerified),
       organizationId: membership.organization.id,
       organization: membership.organization,
       roles: membership.roles,

@@ -6,7 +6,12 @@ import { APIError } from 'better-auth/api'
 import { nextCookies } from 'better-auth/next-js'
 import { organization } from 'better-auth/plugins'
 import { getDb } from './db'
+import {
+  EMAIL_VERIFICATION_TOKEN_EXPIRES_SECONDS,
+  sendVerificationEmailHook,
+} from './email-verification-email'
 import { sendInvitationEmailHook } from './invitation-email'
+import { guardCreateOrganization } from './org-guard'
 import {
   PASSWORD_RESET_TOKEN_EXPIRES_SECONDS,
   sendResetPasswordEmailHook,
@@ -53,6 +58,18 @@ function buildAuth() {
     secret,
     baseURL: process.env.BETTER_AUTH_URL ?? 'http://localhost:3000',
     trustedOrigins: getTrustedOrigins(),
+    emailVerification: {
+      sendOnSignUp: true,
+      autoSignInAfterVerification: true,
+      expiresIn: EMAIL_VERIFICATION_TOKEN_EXPIRES_SECONDS,
+      sendVerificationEmail: async (data) => {
+        await sendVerificationEmailHook(
+          data,
+          getEmailPort(),
+          process.env.BETTER_AUTH_URL ?? 'http://localhost:3000',
+        )
+      },
+    },
     emailAndPassword: {
       enabled: true,
       resetPasswordTokenExpiresIn: PASSWORD_RESET_TOKEN_EXPIRES_SECONDS,
@@ -93,24 +110,12 @@ function buildAuth() {
           beforeRemoveMember: async () => {
             throw teamApiOnly()
           },
-          beforeCreateOrganization: async ({ organization: orgInput }) => {
-            if (typeof orgInput.slug !== 'string') {
-              throw new APIError('BAD_REQUEST', {
-                message: 'Workspace URL slug is required.',
-              })
-            }
-            const result = validateOrgSlug(orgInput.slug)
-            if (!result.valid) {
-              throw new APIError('BAD_REQUEST', {
-                message: result.reason,
-              })
-            }
-            return {
-              data: {
-                ...orgInput,
-                slug: result.slug,
-              },
-            }
+          beforeCreateOrganization: async ({ organization: orgInput, user }) => {
+            return guardCreateOrganization({
+              organization: orgInput,
+              user,
+              workspaceRepo,
+            })
           },
           beforeUpdateOrganization: async ({ organization: orgInput }) => {
             if (orgInput.slug === undefined) return

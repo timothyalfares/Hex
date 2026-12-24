@@ -4,15 +4,17 @@ import {
   UpdateChangeOrderSchema,
 } from '@hex/core/change-orders'
 import { buildChangeOrderSentEmail } from '@hex/core/emails'
-import type { EmailPort } from '@hex/core/ports'
+import type { EmailPort, RateLimitPort } from '@hex/core/ports'
 import { hasAdminRole } from '@hex/core/schemas'
 import type { ChangeOrderRepository, ProjectRepository } from '@hex/db'
+import { sendDirectOutboundEmailWithGuard } from '../outbound-email'
 import { getAppBaseUrl, runNotificationBestEffort } from '../services'
 import {
   type ApiHono,
   errorResponse,
   parseJsonBody,
   parseUuidParam,
+  requireVerifiedEmailResponse,
   zodFieldErrors,
 } from './helpers'
 
@@ -21,6 +23,7 @@ export function registerChangeOrderRoutes(
   changeOrderRepo: () => ChangeOrderRepository,
   projectRepo?: () => ProjectRepository,
   emailPort?: () => EmailPort,
+  rateLimitPort?: () => RateLimitPort,
 ) {
   app.post('/v1/projects/:id/change-orders', async (c) => {
     const tenant = c.get('tenant')
@@ -152,6 +155,11 @@ export function registerChangeOrderRoutes(
       )
     }
 
+    if (parsed.data.status === 'sent') {
+      const unverified = requireVerifiedEmailResponse(c, tenant)
+      if (unverified) return unverified
+    }
+
     const updated = await changeOrderRepo().transitionStatus(
       tenant.organizationId,
       tenant.userId,
@@ -178,6 +186,17 @@ export function registerChangeOrderRoutes(
           currency: updated.currency,
           portalUrl: `${getAppBaseUrl()}/p/${encodeURIComponent(detail.project.portalToken)}`,
         })
+        if (rateLimitPort) {
+          await sendDirectOutboundEmailWithGuard({
+            emailVerified: tenant.userEmailVerified,
+            organizationId: tenant.organizationId,
+            input: { to: detail.client.email, ...template },
+            emailPort: emailPort(),
+            rateLimitPort: rateLimitPort(),
+            eventName: 'change_order.sent',
+          })
+          return
+        }
         await emailPort().sendEmail({ to: detail.client.email, ...template })
       })
     }

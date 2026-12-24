@@ -1,3 +1,4 @@
+import { computeTrialEndsAt, isStudioActive } from '@hex/core/billing'
 import type { BusinessProfileInput } from '@hex/core/business-profile'
 import type { CurrencyCode } from '@hex/core/money'
 import {
@@ -11,6 +12,7 @@ import { auditLog, member, organization, workspaceSettings } from '../schema'
 import type {
   BusinessProfileRecord,
   MembershipWithOrg,
+  OwnedOrgBillingSummary,
   WorkspaceRepository,
   WorkspaceSettingsRecord,
 } from './types'
@@ -110,6 +112,33 @@ export class DrizzleWorkspaceRepository implements WorkspaceRepository {
     }))
   }
 
+  async getOwnedOrgBillingSummary(userId: string): Promise<OwnedOrgBillingSummary> {
+    const rows = await this.db
+      .select({
+        role: member.role,
+        plan: workspaceSettings.plan,
+        subscriptionStatus: workspaceSettings.subscriptionStatus,
+      })
+      .from(member)
+      .leftJoin(workspaceSettings, eq(workspaceSettings.organizationId, member.organizationId))
+      .where(eq(member.userId, userId))
+
+    let ownedCount = 0
+    let hasActiveStudio = false
+    for (const row of rows) {
+      if (!parseRoleList(row.role).includes('owner')) continue
+      ownedCount += 1
+      if (
+        row.plan !== null &&
+        row.subscriptionStatus !== null &&
+        isStudioActive({ plan: row.plan, subscriptionStatus: row.subscriptionStatus })
+      ) {
+        hasActiveStudio = true
+      }
+    }
+    return { ownedCount, hasActiveStudio }
+  }
+
   async getSettings(organizationId: string): Promise<WorkspaceSettingsRecord | null> {
     const rows = await this.db
       .select()
@@ -131,6 +160,7 @@ export class DrizzleWorkspaceRepository implements WorkspaceRepository {
         brandColor: WORKSPACE_SETTINGS_DEFAULTS.brandColor,
         invoicePrefix: WORKSPACE_SETTINGS_DEFAULTS.invoicePrefix,
         defaultTaxRateBps: WORKSPACE_SETTINGS_DEFAULTS.defaultTaxRateBps,
+        trialEndsAt: computeTrialEndsAt(new Date()),
       })
       .onConflictDoNothing({ target: workspaceSettings.organizationId })
   }

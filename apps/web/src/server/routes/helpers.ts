@@ -179,3 +179,16 @@ export function parseUuidParam(
   }
   return { ok: true, id: parsed.data }
 }
+
+/** Returns a `403 EMAIL_NOT_VERIFIED` response when the signed-in user has not verified their email. */
+export function requireVerifiedEmailResponse(c: Context, tenant: TenantContext): Response | null {
+  if (tenant.userEmailVerified) {
+    return null
+  }
+  return errorResponse(
+    c,
+    403,
+    'EMAIL_NOT_VERIFIED',
+    'Verify your email address before sending outbound emails.',
+  )
+}

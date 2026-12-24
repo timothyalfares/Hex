@@ -71,9 +71,15 @@ export interface BusinessProfileRecord {
   paymentTermsDays: number
 }
 
+export interface OwnedOrgBillingSummary {
+  ownedCount: number
+  hasActiveStudio: boolean
+}
+
 export interface WorkspaceRepository {
   findMembershipWithOrg(userId: string, organizationId: string): Promise<MembershipWithOrg | null>
   listUserOrganizations(userId: string): Promise<MembershipWithOrg[]>
+  getOwnedOrgBillingSummary(userId: string): Promise<OwnedOrgBillingSummary>
   getSettings(organizationId: string): Promise<WorkspaceSettingsRecord | null>
   seedDefaultSettings(organizationId: string, defaultCurrency?: CurrencyCode): Promise<void>
   getBusinessProfile(organizationId: string): Promise<BusinessProfileRecord>

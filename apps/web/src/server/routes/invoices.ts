@@ -5,15 +5,17 @@ import {
   MarkInvoicePaidSchema,
 } from '@hex/core/invoices'
 import type { CurrencyCode } from '@hex/core/money'
-import type { EmailPort } from '@hex/core/ports'
+import type { EmailPort, RateLimitPort } from '@hex/core/ports'
 import { hasAdminRole } from '@hex/core/schemas'
 import { type InvoiceRepository, buildInvoiceCsv } from '@hex/db'
+import { sendDirectOutboundEmailWithGuard } from '../outbound-email'
 import { getAppBaseUrl, runNotificationBestEffort } from '../services'
 import {
   type ApiHono,
   errorResponse,
   parseJsonBody,
   parseUuidParam,
+  requireVerifiedEmailResponse,
   zodFieldErrors,
 } from './helpers'
 
@@ -21,6 +23,7 @@ export function registerInvoiceRoutes(
   app: ApiHono,
   invoiceRepo: () => InvoiceRepository,
   emailPort?: () => EmailPort,
+  rateLimitPort?: () => RateLimitPort,
 ) {
   app.get('/v1/invoices', async (c) => {
     const tenant = c.get('tenant')
@@ -135,6 +138,9 @@ export function registerInvoiceRoutes(
       return parsedId.response
     }
 
+    const unverified = requireVerifiedEmailResponse(c, tenant)
+    if (unverified) return unverified
+
     const updated = await invoiceRepo().issue(tenant.organizationId, parsedId.id, tenant.userId)
     if (emailPort) {
       await runNotificationBestEffort('invoice.issued', async () => {
@@ -151,6 +157,17 @@ export function registerInvoiceRoutes(
           dueDate: updated.dueDate ? updated.dueDate.toISOString().slice(0, 10) : null,
           portalUrl: `${getAppBaseUrl()}/p/${encodeURIComponent(detail.project.portalToken)}`,
         })
+        if (rateLimitPort) {
+          await sendDirectOutboundEmailWithGuard({
+            emailVerified: tenant.userEmailVerified,
+            organizationId: tenant.organizationId,
+            input: { to: detail.client.email, ...template },
+            emailPort: emailPort(),
+            rateLimitPort: rateLimitPort(),
+            eventName: 'invoice.issued',
+          })
+          return
+        }
         await emailPort().sendEmail({ to: detail.client.email, ...template })
       })
     }
@@ -209,6 +226,18 @@ export function registerInvoiceRoutes(
           currency: result.payment.currency as CurrencyCode,
           portalUrl: `${getAppBaseUrl()}/p/${encodeURIComponent(detail.project.portalToken)}`,
         })
+        if (rateLimitPort) {
+          await sendDirectOutboundEmailWithGuard({
+            emailVerified: tenant.userEmailVerified,
+            organizationId: tenant.organizationId,
+            input: { to: detail.client.email, ...template },
+            emailPort: emailPort(),
+            rateLimitPort: rateLimitPort(),
+            eventName: 'invoice.paid',
+          })
+          return
+        }
+        if (!tenant.userEmailVerified) return
         await emailPort().sendEmail({ to: detail.client.email, ...template })
       })
     }

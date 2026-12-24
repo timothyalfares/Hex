@@ -184,6 +184,10 @@ class InMemoryTestStore implements ClientRepository, WorkspaceRepository {
     return []
   }
 
+  async getOwnedOrgBillingSummary() {
+    return { ownedCount: 0, hasActiveStudio: false }
+  }
+
   async getSettings(organizationId: string) {
     return this.settings.get(organizationId) ?? null
   }
@@ -309,6 +313,7 @@ function makeTenant(orgId: string, roles: string[] = ['owner']): TenantContext {
     userId: `user-${orgId}`,
     userName: 'Test User',
     userEmail: `${orgId}@example.com`,
+    userEmailVerified: true,
     organizationId: orgId,
     organization: {
       id: orgId,

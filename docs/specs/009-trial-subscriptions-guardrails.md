@@ -73,7 +73,7 @@ Mutating `/v1/*` routes enforce `canWriteWorkspace()` (`402 TRIAL_EXPIRED` when 
 - [x] 9.0 This spec, with Tech Lead sign-off
 - [x] 9.1 `@hex/core/billing` pure rules + `BillingPort` in `@hex/core/ports` + tests
 - [x] 9.2 Drizzle schema update + migration for `workspace_settings` trial/billing columns (`db-migration` skill)
-- [ ] 9.3 Email verification hook + outbound email quota helper (`RateLimitPort`) + 1-trial-org cap in `auth.ts` + tests
+- [x] 9.3 Email verification hook + outbound email quota helper (`RateLimitPort`) + 1-trial-org cap in `auth.ts` + tests
 - [ ] 9.4 `StripeBillingAdapter` in `@hex/adapters` + tests
 - [ ] 9.5 Billing repository + `/v1/billing`, `/webhooks/stripe-billing`, and trial/quota enforcement + tests
 - [ ] 9.6 UI: `/dashboard/settings/billing` + trial status/expired banner & email-verify banner

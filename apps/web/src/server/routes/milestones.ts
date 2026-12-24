@@ -1,5 +1,5 @@
 import { buildMilestoneReviewEmail } from '@hex/core/emails'
-import type { EmailPort } from '@hex/core/ports'
+import type { EmailPort, RateLimitPort } from '@hex/core/ports'
 import {
   CreateMilestoneSchema,
   TransitionMilestoneStatusSchema,
@@ -7,12 +7,14 @@ import {
 } from '@hex/core/projects'
 import { hasAdminRole } from '@hex/core/schemas'
 import type { MilestoneRepository, ProjectRepository } from '@hex/db'
+import { sendDirectOutboundEmailWithGuard } from '../outbound-email'
 import { getAppBaseUrl, runNotificationBestEffort } from '../services'
 import {
   type ApiHono,
   errorResponse,
   parseJsonBody,
   parseUuidParam,
+  requireVerifiedEmailResponse,
   zodFieldErrors,
 } from './helpers'
 
@@ -21,6 +23,7 @@ export function registerMilestoneRoutes(
   milestoneRepo: () => MilestoneRepository,
   projectRepo?: () => ProjectRepository,
   emailPort?: () => EmailPort,
+  rateLimitPort?: () => RateLimitPort,
 ) {
   app.post('/v1/projects/:id/milestones', async (c) => {
     const tenant = c.get('tenant')
@@ -126,6 +129,11 @@ export function registerMilestoneRoutes(
       )
     }
 
+    if (parsed.data.status === 'ready_for_review') {
+      const unverified = requireVerifiedEmailResponse(c, tenant)
+      if (unverified) return unverified
+    }
+
     const updated = await milestoneRepo().transitionStatus(
       tenant.organizationId,
       tenant.userId,
@@ -150,6 +158,17 @@ export function registerMilestoneRoutes(
           currency: updated.currency,
           portalUrl: `${getAppBaseUrl()}/p/${encodeURIComponent(detail.project.portalToken)}`,
         })
+        if (rateLimitPort) {
+          await sendDirectOutboundEmailWithGuard({
+            emailVerified: tenant.userEmailVerified,
+            organizationId: tenant.organizationId,
+            input: { to: detail.client.email, ...template },
+            emailPort: emailPort(),
+            rateLimitPort: rateLimitPort(),
+            eventName: 'milestone.ready_for_review',
+          })
+          return
+        }
         await emailPort().sendEmail({ to: detail.client.email, ...template })
       })
     }

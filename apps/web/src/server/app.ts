@@ -234,9 +234,21 @@ export function createApiApp(overrides?: Partial<ApiAppDeps>) {
   registerWorkspaceRoutes(app, deps.workspaceRepo)
   registerClientRoutes(app, deps.clientRepo)
   registerProjectRoutes(app, deps.projectRepo)
-  registerMilestoneRoutes(app, deps.milestoneRepo, deps.projectRepo, deps.emailPort)
-  registerChangeOrderRoutes(app, deps.changeOrderRepo, deps.projectRepo, deps.emailPort)
-  registerInvoiceRoutes(app, deps.invoiceRepo, deps.emailPort)
+  registerMilestoneRoutes(
+    app,
+    deps.milestoneRepo,
+    deps.projectRepo,
+    deps.emailPort,
+    deps.rateLimitPort,
+  )
+  registerChangeOrderRoutes(
+    app,
+    deps.changeOrderRepo,
+    deps.projectRepo,
+    deps.emailPort,
+    deps.rateLimitPort,
+  )
+  registerInvoiceRoutes(app, deps.invoiceRepo, deps.emailPort, deps.rateLimitPort)
   registerTeamRoutes(app, deps.teamRepo, deps.emailPort, deps.rateLimitPort)
   app.use('/public/portal/*', async (c, next) => {
     applyPortalSecurityHeaders(c)

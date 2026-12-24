@@ -32,6 +32,7 @@ const TENANT = {
     userId: 'user-owner-1',
     userName: 'Studio Owner',
     userEmail: 'owner@studio.test',
+    userEmailVerified: true,
     organizationId: ORG_ID,
     organization: {
       id: ORG_ID,

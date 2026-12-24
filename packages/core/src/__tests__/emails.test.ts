@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   buildChangeOrderSentEmail,
   buildClientActionNotificationEmail,
+  buildEmailVerificationEmail,
   buildInvoiceIssuedEmail,
   buildMilestoneReviewEmail,
   buildPasswordResetEmail,
@@ -125,5 +126,33 @@ describe('@hex/core/emails', () => {
     expect(unsafe.html).not.toContain('javascript:')
     expect(unsafe.text).not.toContain('javascript:')
     expect(unsafe.text).toContain('Reset password: #')
+  })
+
+  it('builds an email verification email with safe URL handling and expiry text', () => {
+    const valid = buildEmailVerificationEmail({
+      verifyUrl: 'https://app.hex.test/api/auth/verify-email?token=tok_v1&callbackURL=/dashboard',
+    })
+    expect(valid.subject).toBe('Verify your Hex email address')
+    expect(valid.html).toContain(
+      'href="https://app.hex.test/api/auth/verify-email?token=tok_v1&amp;callbackURL=/dashboard"',
+    )
+    expect(valid.html).toContain('24 hours')
+    expect(valid.text).toContain(
+      'https://app.hex.test/api/auth/verify-email?token=tok_v1&callbackURL=/dashboard',
+    )
+
+    const custom = buildEmailVerificationEmail({
+      verifyUrl: 'https://app.hex.test/api/auth/verify-email?token=tok_v2',
+      expiresInHours: 1,
+    })
+    expect(custom.html).toContain('1 hour')
+    expect(custom.text).toContain('1 hour')
+
+    const unsafe = buildEmailVerificationEmail({
+      verifyUrl: 'javascript:alert(1)',
+    })
+    expect(unsafe.html).toContain('href="#"')
+    expect(unsafe.html).not.toContain('javascript:')
+    expect(unsafe.text).toContain('Verify email: #')
   })
 })

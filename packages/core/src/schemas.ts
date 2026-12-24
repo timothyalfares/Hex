@@ -197,6 +197,7 @@ export type ApiErrorCode =
   | 'ALREADY_INVITED'
   | 'ALREADY_MEMBER'
   | 'LAST_OWNER'
+  | 'EMAIL_NOT_VERIFIED'
   | 'INTERNAL_ERROR'
 
 export interface ApiErrorBody {

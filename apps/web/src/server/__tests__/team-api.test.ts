@@ -12,6 +12,7 @@ function makeTenant(orgId: string, roles: string[]): TenantContext {
     userId: `user-${orgId}`,
     userName: 'Ada Admin',
     userEmail: `${orgId}@example.com`,
+    userEmailVerified: true,
     organizationId: orgId,
     organization: {
       id: orgId,

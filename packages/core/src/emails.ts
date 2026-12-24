@@ -276,3 +276,29 @@ export function buildPasswordResetEmail(input: {
   const text = `We received a request to reset your Hex password. This link expires in ${expiryLabel}.\n\nReset password: ${safeTextUrl}\n\nIf you did not request a password reset, you can safely ignore this email.`
   return { subject, html, text }
 }
+
+export function buildEmailVerificationEmail(input: {
+  verifyUrl: string
+  expiresInHours?: number
+}): EmailTemplateOutput {
+  const expiresInHours = Math.max(1, Math.round(input.expiresInHours ?? 24))
+  const expiryLabel = expiresInHours === 1 ? '1 hour' : `${expiresInHours} hours`
+  const trimmedUrl = input.verifyUrl.trim()
+  const safeTextUrl = isSafeHttpUrl(trimmedUrl) ? trimmedUrl : '#'
+  const subject = sanitizeEmailSubject('Verify your Hex email address')
+  const html = wrapLayout({
+    workspaceName: 'Hex',
+    heading: 'Verify your email address',
+    bodyHtml: `<p style="margin:0 0 12px;font-size:14px;line-height:1.5;color:#40484b;">
+      Please confirm your email address to unlock team invitations, client notifications, and additional workspaces.
+      This link expires in <strong>${escapeHtml(expiryLabel)}</strong>.
+    </p>
+    <p style="margin:0;font-size:13px;line-height:1.5;color:#40484b;">
+      If you did not create a Hex account, you can safely ignore this email.
+    </p>`,
+    ctaLabel: 'Verify email',
+    ctaUrl: trimmedUrl,
+  })
+  const text = `Please verify your Hex email address to unlock team invitations, client notifications, and additional workspaces. This link expires in ${expiryLabel}.\n\nVerify email: ${safeTextUrl}\n\nIf you did not create a Hex account, you can safely ignore this email.`
+  return { subject, html, text }
+}

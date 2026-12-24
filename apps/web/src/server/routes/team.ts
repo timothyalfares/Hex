@@ -8,6 +8,7 @@ import {
 } from '@hex/core/roles'
 import type { TeamInvitationRecord, TeamRepository } from '@hex/db'
 import { sendInvitationEmailHook } from '../invitation-email'
+import { checkOutboundEmailQuota } from '../outbound-email'
 import { checkRateLimitSafe, computeRetryAfterSeconds } from '../services'
 import type { TenantContext } from '../session'
 import {
@@ -15,6 +16,7 @@ import {
   errorResponse,
   parseEmptyJsonBody,
   parseJsonBody,
+  requireVerifiedEmailResponse,
   zodFieldErrors,
 } from './helpers'
 
@@ -119,8 +121,20 @@ export function registerTeamRoutes(
     const guard = guardInvite(tenant.roles, input.role)
     if (!guard.ok) return forbidden(c, guard.message)
 
+    const unverified = requireVerifiedEmailResponse(c, tenant)
+    if (unverified) return unverified
+
     const limited = await rateLimited(c, tenant.organizationId)
     if (limited) return limited
+
+    const emailQuota = await checkOutboundEmailQuota(rateLimitPort(), {
+      organizationId: tenant.organizationId,
+      recipientEmail: input.email,
+    })
+    if (!emailQuota.allowed) {
+      c.header('Retry-After', String(computeRetryAfterSeconds(emailQuota.resetAtMs)))
+      return errorResponse(c, 429, 'RATE_LIMITED', 'Outbound email limit reached. Try again later.')
+    }
 
     const created = await teamRepo().createInvitation(tenant.organizationId, tenant.userId, input)
     await sendInvite(emailPort(), tenant, created)
@@ -139,11 +153,22 @@ export function registerTeamRoutes(
     const body = await parseEmptyJsonBody(c)
     if (!body.ok) return body.response
 
+    const unverified = requireVerifiedEmailResponse(c, tenant)
+    if (unverified) return unverified
+
     const limited = await rateLimited(c, tenant.organizationId)
     if (limited) return limited
 
     const updated = await teamRepo().resendInvitation(tenant.organizationId, id)
     if (!updated) return errorResponse(c, 404, 'NOT_FOUND', 'Invitation not found.')
+    const emailQuota = await checkOutboundEmailQuota(rateLimitPort(), {
+      organizationId: tenant.organizationId,
+      recipientEmail: updated.email,
+    })
+    if (!emailQuota.allowed) {
+      c.header('Retry-After', String(computeRetryAfterSeconds(emailQuota.resetAtMs)))
+      return errorResponse(c, 429, 'RATE_LIMITED', 'Outbound email limit reached. Try again later.')
+    }
     await sendInvite(emailPort(), tenant, updated)
     return c.json({ invitation: toInvitationDto(updated) })
   })
