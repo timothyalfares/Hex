@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./billing": "./src/billing.ts",
     "./business-profile": "./src/business-profile.ts",
     "./color": "./src/color.ts",
     "./emails": "./src/emails.ts",

@@ -1,5 +1,6 @@
+import type { PlanTier, SubscriptionStatus } from '@hex/core/billing'
 import { sql } from 'drizzle-orm'
-import { check, integer, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
+import { check, integer, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import { organization } from './auth'
 
 /**
@@ -31,6 +32,16 @@ export const workspaceSettings = pgTable(
     bankDetails: text('bank_details'),
     invoiceFooter: text('invoice_footer'),
     paymentTermsDays: integer('payment_terms_days').notNull().default(14),
+    plan: text('plan').$type<PlanTier>().notNull().default('trial'),
+    subscriptionStatus: text('subscription_status')
+      .$type<SubscriptionStatus>()
+      .notNull()
+      .default('trialing'),
+    trialEndsAt: timestamp('trial_ends_at').default(sql`now() + interval '14 days'`),
+    stripeCustomerId: text('stripe_customer_id'),
+    stripeSubscriptionId: text('stripe_subscription_id'),
+    subscriptionCurrentPeriodEnd: timestamp('subscription_current_period_end'),
+    subscriptionUpdatedAt: timestamp('subscription_updated_at'),
     createdAt: timestamp('created_at').notNull().defaultNow(),
     updatedAt: timestamp('updated_at')
       .notNull()
@@ -53,5 +64,16 @@ export const workspaceSettings = pgTable(
       'workspace_settings_tax_rate_bps_chk',
       sql`${table.defaultTaxRateBps} >= 0 AND ${table.defaultTaxRateBps} <= 10000`,
     ),
+    check('workspace_settings_plan_chk', sql`${table.plan} IN ('trial', 'studio')`),
+    check(
+      'workspace_settings_subscription_status_chk',
+      sql`${table.subscriptionStatus} IN ('none', 'trialing', 'active', 'past_due', 'canceled')`,
+    ),
+    uniqueIndex('workspace_settings_stripe_customer_id_uidx')
+      .on(table.stripeCustomerId)
+      .where(sql`${table.stripeCustomerId} IS NOT NULL`),
+    uniqueIndex('workspace_settings_stripe_subscription_id_uidx')
+      .on(table.stripeSubscriptionId)
+      .where(sql`${table.stripeSubscriptionId} IS NOT NULL`),
   ],
 )

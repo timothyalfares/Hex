@@ -50,6 +50,13 @@
       "when": 1798057110516,
       "tag": "0006_stale_slayback",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798144838637,
+      "tag": "0007_woozy_mandrill",
+      "breakpoints": true
     }
   ]
 }

@@ -1,3 +1,4 @@
+import type { SubscriptionStatus } from './billing'
 import type { CurrencyCode } from './money'
 
 export interface PutObjectInput {
@@ -94,4 +95,53 @@ export interface RateLimitResult {
 
 export interface RateLimitPort {
   check(key: string, limit: number, windowSeconds: number): Promise<RateLimitResult>
+}
+
+export interface CreateBillingCheckoutInput {
+  organizationId: string
+  organizationName: string
+  customerId?: string | null
+  customerEmail?: string
+  successUrl: string
+  cancelUrl: string
+  idempotencyKey?: string
+}
+
+export interface BillingCheckoutResult {
+  sessionId: string
+  checkoutUrl: string
+  customerId?: string
+}
+
+export interface CreateBillingPortalInput {
+  customerId: string
+  returnUrl: string
+}
+
+export interface BillingPortalResult {
+  portalUrl: string
+}
+
+export interface VerifiedBillingWebhookEvent {
+  eventId: string
+  type:
+    | 'checkout.session.completed'
+    | 'customer.subscription.created'
+    | 'customer.subscription.updated'
+    | 'customer.subscription.deleted'
+    | 'invoice.payment_failed'
+    | 'ignored'
+  eventCreatedAt: Date
+  organizationId?: string
+  customerId?: string
+  subscriptionId?: string
+  status?: SubscriptionStatus
+  currentPeriodEnd?: Date | null
+}
+
+export interface BillingPort {
+  readonly enabled: boolean
+  createCheckoutSession(input: CreateBillingCheckoutInput): Promise<BillingCheckoutResult>
+  createPortalSession(input: CreateBillingPortalInput): Promise<BillingPortalResult>
+  verifyWebhookEvent(rawBody: string, signatureHeader: string): VerifiedBillingWebhookEvent
 }
