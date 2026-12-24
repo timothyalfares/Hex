@@ -1,12 +1,25 @@
 import { randomUUID } from 'node:crypto'
-import type { InviteTeamMemberInput } from '@hex/core/roles'
+import {
+  type InviteTeamMemberInput,
+  type TeamGuardResult,
+  type WorkspaceRole,
+  guardMemberRemoval,
+  guardRoleChange,
+} from '@hex/core/roles'
 import { and, asc, eq, sql } from 'drizzle-orm'
 import type { Database } from '../client'
 import { RepoError, getPostgresErrorCode } from '../errors'
-import { auditLog, invitation, member, user } from '../schema'
+import { auditLog, invitation, member, session, user } from '../schema'
 import type { TeamInvitationRecord, TeamMemberRecord, TeamRepository } from './team-types'
 
 export const INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000
+
+function throwGuard(result: TeamGuardResult): void {
+  if (result.ok) return
+  if (result.code === 'LAST_OWNER') throw new RepoError(409, 'LAST_OWNER', result.message)
+  if (result.code === 'NO_CHANGE') throw new RepoError(400, 'VALIDATION_ERROR', result.message)
+  throw new RepoError(403, 'FORBIDDEN_ROLE', result.message)
+}
 
 export class DrizzleTeamRepository implements TeamRepository {
   constructor(private readonly db: Database) {}
@@ -150,5 +163,106 @@ export class DrizzleTeamRepository implements TeamRepository {
       )
       .returning()
     return updated ?? null
+  }
+
+  /** Loads the target member (org-scoped) and locks the org's owner rows to serialise owner checks. */
+  private async lockTarget(
+    tx: Parameters<Parameters<Database['transaction']>[0]>[0],
+    organizationId: string,
+    memberId: string,
+  ) {
+    const owners = await tx
+      .select({ id: member.id })
+      .from(member)
+      .where(and(eq(member.organizationId, organizationId), eq(member.role, 'owner')))
+      .for('update')
+    const [target] = await tx
+      .select({
+        id: member.id,
+        userId: member.userId,
+        name: user.name,
+        email: user.email,
+        role: member.role,
+        createdAt: member.createdAt,
+      })
+      .from(member)
+      .innerJoin(user, eq(member.userId, user.id))
+      .where(and(eq(member.id, memberId), eq(member.organizationId, organizationId)))
+      .for('update', { of: member })
+      .limit(1)
+    if (!target) throw new RepoError(404, 'NOT_FOUND', 'Member not found.')
+    return { target, ownerCount: owners.length }
+  }
+
+  async updateMemberRole(
+    organizationId: string,
+    actor: { userId: string; roles: readonly string[] },
+    memberId: string,
+    newRole: WorkspaceRole,
+  ): Promise<TeamMemberRecord> {
+    return this.db.transaction(async (tx) => {
+      const { target, ownerCount } = await this.lockTarget(tx, organizationId, memberId)
+      throwGuard(
+        guardRoleChange({
+          actorRoles: actor.roles,
+          targetRoles: [target.role],
+          newRole,
+          ownerCount,
+        }),
+      )
+      await tx
+        .update(member)
+        .set({ role: newRole })
+        .where(and(eq(member.id, target.id), eq(member.organizationId, organizationId)))
+      await tx.insert(auditLog).values({
+        organizationId,
+        actorId: actor.userId,
+        actorType: 'user',
+        action: 'team.role_changed',
+        entityType: 'member',
+        entityId: target.id,
+        metadata: { targetUserId: target.userId, oldRole: target.role, newRole },
+      })
+      return { ...target, role: newRole }
+    })
+  }
+
+  async removeMember(
+    organizationId: string,
+    actor: { userId: string; roles: readonly string[] },
+    memberId: string,
+  ) {
+    return this.db.transaction(async (tx) => {
+      const { target, ownerCount } = await this.lockTarget(tx, organizationId, memberId)
+      const self = target.userId === actor.userId
+      throwGuard(
+        guardMemberRemoval({
+          actorRoles: actor.roles,
+          targetRoles: [target.role],
+          isSelf: self,
+          ownerCount,
+        }),
+      )
+      await tx
+        .delete(member)
+        .where(and(eq(member.id, target.id), eq(member.organizationId, organizationId)))
+      // Avoid leaving the removed user on a dangling active workspace.
+      await tx
+        .update(session)
+        .set({ activeOrganizationId: null })
+        .where(
+          and(eq(session.userId, target.userId), eq(session.activeOrganizationId, organizationId)),
+        )
+      await tx.insert(auditLog).values({
+        organizationId,
+        actorId: actor.userId,
+        actorType: 'user',
+        action: 'team.member_removed',
+        entityType: 'member',
+        entityId: target.id,
+        metadata: { targetUserId: target.userId, role: target.role, self },
+      })
+      return { id: target.id, userId: target.userId, self }
+    })
   }
 }

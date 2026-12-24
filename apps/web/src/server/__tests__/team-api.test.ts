@@ -49,6 +49,8 @@ describe('Hono /api/v1/team* routes', () => {
       createInvitation: vi.fn<TeamRepository['createInvitation']>(),
       cancelInvitation: vi.fn<TeamRepository['cancelInvitation']>(),
       resendInvitation: vi.fn<TeamRepository['resendInvitation']>(),
+      updateMemberRole: vi.fn<TeamRepository['updateMemberRole']>(),
+      removeMember: vi.fn<TeamRepository['removeMember']>(),
     }
     sendEmail = vi.fn().mockResolvedValue(undefined)
     resolution = { status: 'ok', tenant: makeTenant('org-a', ['owner']) }
@@ -234,5 +236,94 @@ describe('Hono /api/v1/team* routes', () => {
       headers: HEADERS,
     })
     expect(missing.status).toBe(404)
+  })
+
+  const send = (app: ReturnType<typeof buildApp>, method: string, path: string, body?: unknown) =>
+    app.request(path, {
+      method,
+      headers: HEADERS,
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
+
+  const memberRow = (role: string) => ({
+    id: 'm1',
+    userId: 'u1',
+    name: 'Bo',
+    email: 'bo@example.com',
+    role,
+    createdAt: new Date(),
+  })
+
+  it('PATCH role: members get 403, owner role strict-validated, actor passed to repo', async () => {
+    resolution = { status: 'ok', tenant: makeTenant('org-a', ['member']) }
+    expect(
+      (await send(buildApp(), 'PATCH', '/api/v1/team/members/m1', { role: 'admin' })).status,
+    ).toBe(403)
+    expect(repo.updateMemberRole).not.toHaveBeenCalled()
+
+    resolution = { status: 'ok', tenant: makeTenant('org-a', ['admin']) }
+    const app = buildApp()
+    expect((await send(app, 'PATCH', '/api/v1/team/members/m1', { role: 'boss' })).status).toBe(400)
+    expect(
+      (await send(app, 'PATCH', '/api/v1/team/members/m1', { role: 'member', organizationId: 'x' }))
+        .status,
+    ).toBe(400)
+
+    repo.updateMemberRole.mockResolvedValue(memberRow('admin'))
+    const ok = await send(app, 'PATCH', '/api/v1/team/members/m1', { role: 'admin' })
+    expect(ok.status).toBe(200)
+    expect(repo.updateMemberRole).toHaveBeenCalledWith(
+      'org-a',
+      { userId: 'user-org-a', roles: ['admin'] },
+      'm1',
+      'admin',
+    )
+  })
+
+  it('PATCH role maps repo guard errors and cross-tenant 404', async () => {
+    const app = buildApp()
+    repo.updateMemberRole.mockRejectedValueOnce(
+      new RepoError(409, 'LAST_OWNER', 'A workspace must keep at least one owner.'),
+    )
+    const last = await send(app, 'PATCH', '/api/v1/team/members/m1', { role: 'member' })
+    expect(last.status).toBe(409)
+    expect((await last.json()).error.code).toBe('LAST_OWNER')
+
+    repo.updateMemberRole.mockRejectedValueOnce(new RepoError(403, 'FORBIDDEN_ROLE', 'no'))
+    expect((await send(app, 'PATCH', '/api/v1/team/members/m1', { role: 'owner' })).status).toBe(
+      403,
+    )
+
+    repo.updateMemberRole.mockRejectedValueOnce(
+      new RepoError(404, 'NOT_FOUND', 'Member not found.'),
+    )
+    expect(
+      (await send(app, 'PATCH', '/api/v1/team/members/other', { role: 'member' })).status,
+    ).toBe(404)
+  })
+
+  it('DELETE member lets plain members call it (leave) and defers guards to the repo', async () => {
+    resolution = { status: 'ok', tenant: makeTenant('org-a', ['member']) }
+    const app = buildApp()
+    repo.removeMember.mockResolvedValueOnce({ id: 'm9', userId: 'user-org-a', self: true })
+    const leave = await send(app, 'DELETE', '/api/v1/team/members/m9')
+    expect(leave.status).toBe(200)
+    expect((await leave.json()).removed.self).toBe(true)
+    expect(repo.removeMember).toHaveBeenCalledWith(
+      'org-a',
+      { userId: 'user-org-a', roles: ['member'] },
+      'm9',
+    )
+
+    repo.removeMember.mockRejectedValueOnce(new RepoError(403, 'FORBIDDEN_ROLE', 'no'))
+    expect((await send(app, 'DELETE', '/api/v1/team/members/m1')).status).toBe(403)
+  })
+
+  it('DELETE member maps last-owner and cross-tenant errors', async () => {
+    const app = buildApp()
+    repo.removeMember.mockRejectedValueOnce(new RepoError(409, 'LAST_OWNER', 'keep one'))
+    expect((await send(app, 'DELETE', '/api/v1/team/members/m1')).status).toBe(409)
+    repo.removeMember.mockRejectedValueOnce(new RepoError(404, 'NOT_FOUND', 'Member not found.'))
+    expect((await send(app, 'DELETE', '/api/v1/team/members/other')).status).toBe(404)
   })
 })

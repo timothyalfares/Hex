@@ -67,7 +67,7 @@ Rules enforced in `@hex/core/roles`:
 - [x] 7.1 `@hex/core/roles` pure rules and tests (`pnpm --filter @hex/core test`)
 - [x] 7.2 `sendInvitationEmail` hook and invitation email template, with tests (`pnpm --filter @hex/web test`)
 - [x] 7.3 Team repository and `/v1/team` read plus invite/cancel/resend API, with tests
-- [ ] 7.4 Role change, remove member and leave API, with tests
+- [x] 7.4 Role change, remove member and leave API, with tests
 - [ ] 7.5 UI: `/dashboard/settings/team`
 - [ ] 7.6 UI: `/accept-invite/[id]`
 - [ ] 7.7 `security-audit` pass, `pnpm verify`, docs and roadmap update

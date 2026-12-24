@@ -1,4 +1,4 @@
-import type { InviteTeamMemberInput } from '@hex/core/roles'
+import type { InviteTeamMemberInput, WorkspaceRole } from '@hex/core/roles'
 
 export interface TeamMemberRecord {
   id: string
@@ -43,4 +43,24 @@ export interface TeamRepository {
     organizationId: string,
     invitationId: string,
   ): Promise<TeamInvitationRecord | null>
+  /**
+   * Guarded role change (via `guardRoleChange`) inside a transaction that locks the org's owner
+   * rows. Throws `NOT_FOUND` (cross-tenant), `FORBIDDEN_ROLE`, `LAST_OWNER`, `VALIDATION_ERROR`
+   * (no change). Writes `team.role_changed` (ids and roles only).
+   */
+  updateMemberRole(
+    organizationId: string,
+    actor: { userId: string; roles: readonly string[] },
+    memberId: string,
+    newRole: WorkspaceRole,
+  ): Promise<TeamMemberRecord>
+  /**
+   * Guarded removal, or leave when the target is the actor (via `guardMemberRemoval`). Clears the
+   * removed user's active workspace on sessions pointing at this org. Writes `team.member_removed`.
+   */
+  removeMember(
+    organizationId: string,
+    actor: { userId: string; roles: readonly string[] },
+    memberId: string,
+  ): Promise<{ id: string; userId: string; self: boolean }>
 }

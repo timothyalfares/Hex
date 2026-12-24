@@ -1,6 +1,11 @@
 import type { EmailPort, RateLimitPort } from '@hex/core/ports'
-import { type InviteTeamMemberInput, InviteTeamMemberSchema, guardInvite } from '@hex/core/roles'
-import { canManageTeam } from '@hex/core/roles'
+import {
+  type InviteTeamMemberInput,
+  InviteTeamMemberSchema,
+  UpdateMemberRoleSchema,
+  canManageTeam,
+  guardInvite,
+} from '@hex/core/roles'
 import type { TeamInvitationRecord, TeamRepository } from '@hex/db'
 import { sendInvitationEmailHook } from '../invitation-email'
 import { checkRateLimitSafe, computeRetryAfterSeconds } from '../services'
@@ -155,5 +160,62 @@ export function registerTeamRoutes(
     const canceled = await teamRepo().cancelInvitation(tenant.organizationId, tenant.userId, id)
     if (!canceled) return errorResponse(c, 404, 'NOT_FOUND', 'Invitation not found.')
     return c.json({ invitation: toInvitationDto(canceled) })
+  })
+
+  app.patch('/v1/team/members/:memberId', async (c) => {
+    const tenant = c.get('tenant')
+    if (!canManageTeam(tenant.roles)) {
+      return forbidden(c, 'Only workspace owners or admins can change roles.')
+    }
+    const memberId = c.req.param('memberId')
+    if (!memberId || memberId.length > MAX_ID_LENGTH) {
+      return errorResponse(c, 400, 'VALIDATION_ERROR', 'Invalid member ID format.')
+    }
+    const rawBody = await parseJsonBody(c)
+    if (!rawBody.ok) {
+      return errorResponse(c, 400, 'VALIDATION_ERROR', 'Malformed JSON request body.')
+    }
+    const parsed = UpdateMemberRoleSchema.safeParse(rawBody.data)
+    if (!parsed.success) {
+      return errorResponse(
+        c,
+        400,
+        'VALIDATION_ERROR',
+        parsed.error.issues[0]?.message ?? 'Invalid role.',
+        zodFieldErrors(parsed.error),
+      )
+    }
+    const updated = await teamRepo().updateMemberRole(
+      tenant.organizationId,
+      { userId: tenant.userId, roles: tenant.roles },
+      memberId,
+      parsed.data.role,
+    )
+    return c.json({
+      member: {
+        id: updated.id,
+        userId: updated.userId,
+        name: updated.name,
+        email: updated.email,
+        role: updated.role,
+        createdAt: updated.createdAt,
+      },
+    })
+  })
+
+  // Owners/admins remove others; any member may remove themselves (leave). The repository
+  // decides self vs other from the resolved target, never from client input.
+  app.delete('/v1/team/members/:memberId', async (c) => {
+    const tenant = c.get('tenant')
+    const memberId = c.req.param('memberId')
+    if (!memberId || memberId.length > MAX_ID_LENGTH) {
+      return errorResponse(c, 400, 'VALIDATION_ERROR', 'Invalid member ID format.')
+    }
+    const removed = await teamRepo().removeMember(
+      tenant.organizationId,
+      { userId: tenant.userId, roles: tenant.roles },
+      memberId,
+    )
+    return c.json({ removed: { id: removed.id, self: removed.self } })
   })
 }
