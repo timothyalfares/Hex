@@ -1,10 +1,11 @@
 'use client'
 
 import { authClient } from '@/lib/auth-client'
+import { readAuthQuery } from '@/lib/safe-next'
 import { Hexagon } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { type FormEvent, useState } from 'react'
+import { type FormEvent, useEffect, useState } from 'react'
 
 export default function LoginPage() {
   const router = useRouter()
@@ -12,6 +13,13 @@ export default function LoginPage() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const [next, setNext] = useState<string | null>(null)
+
+  useEffect(() => {
+    const query = readAuthQuery()
+    setNext(query.next)
+    if (query.email) setEmail(query.email)
+  }, [])
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -25,6 +33,12 @@ export default function LoginPage() {
       })
       if (signInResult.error) {
         setError(signInResult.error.message ?? 'Invalid email or password.')
+        return
+      }
+
+      if (next) {
+        router.push(next)
+        router.refresh()
         return
       }
 
@@ -125,7 +139,14 @@ export default function LoginPage() {
 
       <p className="mt-5 text-center text-sm text-on-surface-variant">
         New to Hex?{' '}
-        <Link href="/signup" className="font-medium text-primary underline underline-offset-4">
+        <Link
+          href={
+            next
+              ? `/signup?next=${encodeURIComponent(next)}&email=${encodeURIComponent(email)}`
+              : '/signup'
+          }
+          className="font-medium text-primary underline underline-offset-4"
+        >
           Create an account
         </Link>
       </p>

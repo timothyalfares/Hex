@@ -69,7 +69,7 @@ Rules enforced in `@hex/core/roles`:
 - [x] 7.3 Team repository and `/v1/team` read plus invite/cancel/resend API, with tests
 - [x] 7.4 Role change, remove member and leave API, with tests
 - [x] 7.5 UI: `/dashboard/settings/team`
-- [ ] 7.6 UI: `/accept-invite/[id]`
+- [x] 7.6 UI: `/accept-invite/[id]`
 - [ ] 7.7 `security-audit` pass, `pnpm verify`, docs and roadmap update
 
 ## 7. Acceptance Criteria
