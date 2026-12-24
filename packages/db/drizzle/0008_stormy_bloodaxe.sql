@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "invitation_org_email_pending_uidx" ON "invitation" USING btree ("organization_id",lower("email")) WHERE "invitation"."status" = 'pending';

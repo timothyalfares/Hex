@@ -4,7 +4,10 @@ const BASELINE_SECURITY_HEADERS = [
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'X-Frame-Options', value: 'DENY' },
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-  { key: 'Content-Security-Policy', value: "frame-ancestors 'none'" },
+  {
+    key: 'Content-Security-Policy',
+    value: "object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
+  },
   ...(process.env.NODE_ENV === 'production'
     ? [
         {
@@ -21,7 +24,10 @@ const PORTAL_SECURITY_HEADERS = [
   { key: 'X-Robots-Tag', value: 'noindex, nofollow, noarchive' },
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'X-Frame-Options', value: 'DENY' },
-  { key: 'Content-Security-Policy', value: "frame-ancestors 'none'" },
+  {
+    key: 'Content-Security-Policy',
+    value: "object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
+  },
 ]
 
 const nextConfig: NextConfig = {

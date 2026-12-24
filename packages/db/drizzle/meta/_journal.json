@@ -57,6 +57,13 @@
       "when": 1798144838637,
       "tag": "0007_woozy_mandrill",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798154935088,
+      "tag": "0008_stormy_bloodaxe",
+      "breakpoints": true
     }
   ]
 }

@@ -25,6 +25,8 @@ export default function ResetPasswordPage() {
       setTokenInvalid(true)
     } else {
       setToken(tokenParam)
+      // Remove token from browser URL/history immediately after reading into state.
+      window.history.replaceState(null, '', '/reset-password')
     }
     setReady(true)
   }, [])

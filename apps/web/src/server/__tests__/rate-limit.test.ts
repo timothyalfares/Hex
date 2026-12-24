@@ -5,12 +5,17 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApiApp } from '../app'
 import { PORTAL_SECURITY_HEADERS } from '../routes/public-portal'
 import {
+  AUTH_GET_RATE_LIMIT,
   AUTH_POST_RATE_LIMIT,
   PORTAL_GET_RATE_LIMIT,
   PORTAL_POST_RATE_LIMIT,
   checkRateLimitSafe,
+  createAuthGetRateLimitResponse,
   createAuthPostRateLimitResponse,
   extractClientIp,
+  getAppBaseUrl,
+  getEmailPort,
+  getRateLimitPort,
   sendEmailBestEffort,
 } from '../services'
 
@@ -31,30 +36,35 @@ function makePortalRepoStub(): PortalRepository {
 
 afterEach(() => {
   vi.restoreAllMocks()
+  vi.unstubAllEnvs()
 })
 
 describe('extractClientIp', () => {
-  it('prefers the first trimmed hop of x-forwarded-for', () => {
+  it('uses rightmost trusted hop of x-forwarded-for by default and respects TRUSTED_PROXY_HOPS', () => {
     const headers = new Headers({
-      'x-forwarded-for': ' 203.0.113.10 , 10.0.0.1',
+      'x-forwarded-for': ' 198.51.100.99 , 203.0.113.10 , 10.0.0.1',
       'x-real-ip': '198.51.100.5',
     })
+    // Default TRUSTED_PROXY_HOPS = 1 -> rightmost hop appended by immediate proxy
+    expect(extractClientIp(headers)).toBe('10.0.0.1')
+
+    vi.stubEnv('TRUSTED_PROXY_HOPS', '2')
     expect(extractClientIp(headers)).toBe('203.0.113.10')
   })
 
-  it('falls back to x-real-ip when x-forwarded-for is absent or blank', () => {
-    const headers = new Headers({
-      'x-forwarded-for': '   ',
-      'x-real-ip': ' 198.51.100.5 ',
-    })
-    expect(extractClientIp(headers)).toBe('198.51.100.5')
+  it('ignores spoofed cf-connecting-ip when TRUSTED_IP_HEADER is not set', () => {
+    expect(
+      extractClientIp(
+        new Headers({
+          'cf-connecting-ip': '198.51.100.77',
+          'x-forwarded-for': '203.0.113.10',
+        }),
+      ),
+    ).toBe('203.0.113.10')
   })
 
-  it('falls back to unknown when no client IP headers are present', () => {
-    expect(extractClientIp(new Headers())).toBe('unknown')
-  })
-
-  it('prefers cf-connecting-ip and x-vercel-forwarded-for and rejects malformed values', () => {
+  it('strictly trusts only the configured TRUSTED_IP_HEADER without falling back', () => {
+    vi.stubEnv('TRUSTED_IP_HEADER', 'cf-connecting-ip')
     expect(
       extractClientIp(
         new Headers({
@@ -63,7 +73,15 @@ describe('extractClientIp', () => {
         }),
       ),
     ).toBe('198.51.100.77')
+    expect(
+      extractClientIp(
+        new Headers({
+          'x-forwarded-for': '203.0.113.10',
+        }),
+      ),
+    ).toBe('unknown')
 
+    vi.stubEnv('TRUSTED_IP_HEADER', 'x-vercel-forwarded-for')
     expect(
       extractClientIp(
         new Headers({
@@ -72,7 +90,18 @@ describe('extractClientIp', () => {
         }),
       ),
     ).toBe('2001:db8::1')
+  })
 
+  it('falls back to x-real-ip or unknown and rejects malformed values', () => {
+    expect(
+      extractClientIp(
+        new Headers({
+          'x-forwarded-for': '   ',
+          'x-real-ip': ' 198.51.100.5 ',
+        }),
+      ),
+    ).toBe('198.51.100.5')
+    expect(extractClientIp(new Headers())).toBe('unknown')
     expect(
       extractClientIp(
         new Headers({
@@ -99,6 +128,7 @@ describe('portal rate-limit middleware', () => {
       trustedOrigins: ['http://localhost:3000'],
     })
 
+    vi.stubEnv('TRUSTED_PROXY_HOPS', '2')
     const res = await app.request(`/api/public/portal/${VALID_TOKEN}`, {
       method: 'GET',
       headers: {
@@ -229,6 +259,61 @@ describe('createAuthPostRateLimitResponse', () => {
         message: 'Too many requests. Please try again shortly.',
       },
     })
+  })
+})
+
+describe('createAuthGetRateLimitResponse & getRateLimitPort', () => {
+  it('throttles GET /api/auth/* under auth:get:<ip> policy', async () => {
+    const check = vi
+      .fn()
+      .mockResolvedValueOnce({ allowed: true, remaining: 59, resetAtMs: Date.now() + 60_000 })
+      .mockResolvedValueOnce({ allowed: false, remaining: 0, resetAtMs: Date.now() + 30_000 })
+    const limiter: RateLimitPort = { check }
+
+    const req = new Request('http://localhost:3000/api/auth/verify-email?token=abc', {
+      method: 'GET',
+      headers: { 'x-forwarded-for': '203.0.113.88' },
+    })
+
+    expect(await createAuthGetRateLimitResponse(req, limiter)).toBeNull()
+    expect(check).toHaveBeenCalledWith(
+      'auth:get:203.0.113.88',
+      AUTH_GET_RATE_LIMIT.limit,
+      AUTH_GET_RATE_LIMIT.windowSeconds,
+    )
+
+    const denied = await createAuthGetRateLimitResponse(req, limiter)
+    expect(denied?.status).toBe(429)
+    expect(Number(denied?.headers.get('Retry-After'))).toBeGreaterThanOrEqual(1)
+  })
+
+  it('throws in production when Upstash credentials are missing unless explicitly opted out', () => {
+    vi.stubEnv('NODE_ENV', 'production')
+    vi.stubEnv('UPSTASH_REDIS_REST_URL', '')
+    vi.stubEnv('UPSTASH_REDIS_REST_TOKEN', '')
+    vi.stubEnv('ALLOW_IN_MEMORY_RATE_LIMIT', '')
+
+    expect(() => getRateLimitPort()).toThrow(/UPSTASH_REDIS_REST_URL/)
+
+    vi.stubEnv('ALLOW_IN_MEMORY_RATE_LIMIT', 'true')
+    expect(getRateLimitPort()).toBeInstanceOf(InMemoryRateLimitAdapter)
+  })
+
+  it('fails fast in production when EMAIL_DRIVER=resend lacks key or app URL is missing/non-HTTPS', () => {
+    vi.stubEnv('NODE_ENV', 'production')
+    vi.stubEnv('EMAIL_DRIVER', 'resend')
+    vi.stubEnv('RESEND_API_KEY', '')
+    expect(() => getEmailPort()).toThrow(/RESEND_API_KEY/)
+
+    vi.stubEnv('NEXT_PUBLIC_APP_URL', '')
+    vi.stubEnv('BETTER_AUTH_URL', '')
+    expect(() => getAppBaseUrl()).toThrow(/NEXT_PUBLIC_APP_URL/)
+
+    vi.stubEnv('NEXT_PUBLIC_APP_URL', 'http://insecure.example.com')
+    expect(() => getAppBaseUrl()).toThrow(/HTTPS/)
+
+    vi.stubEnv('NEXT_PUBLIC_APP_URL', 'https://app.example.com/')
+    expect(getAppBaseUrl()).toBe('https://app.example.com')
   })
 })
 

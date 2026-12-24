@@ -628,7 +628,48 @@ export class DrizzlePortalRepository implements PortalRepository {
         throw new RepoError(404, 'NOT_FOUND', 'Invoice not found.')
       }
 
-      if (inv.status === 'paid') {
+      if (inv.status === 'paid' || inv.status === 'void') {
+        const isAlreadyPaidBySameRef =
+          inv.status === 'paid' &&
+          input.providerRef !== null &&
+          Boolean(
+            (
+              await tx
+                .select({ id: payment.id })
+                .from(payment)
+                .where(
+                  and(
+                    eq(payment.organizationId, input.organizationId),
+                    eq(payment.provider, 'stripe'),
+                    eq(payment.providerRef, input.providerRef),
+                  ),
+                )
+                .limit(1)
+            )[0],
+          )
+
+        if (!isAlreadyPaidBySameRef) {
+          const reason = inv.status === 'void' ? 'invoice_voided' : 'invoice_already_paid'
+          console.warn('[hex:payment:reconciliation_required]', { reason })
+          await writeAuditLog(tx, {
+            organizationId: input.organizationId,
+            actorId: null,
+            actorType: 'system',
+            action: 'payment.reconciliation_required',
+            entityType: 'invoice',
+            entityId: inv.id,
+            metadata: {
+              reason,
+              eventId: input.eventId,
+              provider: 'stripe',
+              providerRef: input.providerRef,
+              amountMinor: input.amountMinor,
+              currency: input.currency,
+            },
+          })
+        }
+
+        // Return 200-safe duplicate result to prevent indefinite Stripe retry storms.
         return { settled: false, duplicate: true }
       }
 
@@ -656,7 +697,7 @@ export class DrizzlePortalRepository implements PortalRepository {
           status: 'succeeded',
           receivedAt: now,
         })
-        .onConflictDoNothing({ target: payment.idempotencyKey })
+        .onConflictDoNothing()
         .returning()
 
       if (!recordedPayment) {
@@ -722,7 +763,6 @@ export class DrizzlePortalRepository implements PortalRepository {
       .innerJoin(user, eq(user.id, member.userId))
       .where(and(eq(project.portalToken, portalToken), ne(project.status, 'archived')))
       .orderBy(asc(member.createdAt))
-      .limit(10)
 
     if (rows.length === 0) {
       return null

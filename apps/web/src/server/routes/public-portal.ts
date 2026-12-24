@@ -28,7 +28,7 @@ export const PORTAL_SECURITY_HEADERS = [
   ['X-Robots-Tag', 'noindex, nofollow, noarchive'],
   ['X-Content-Type-Options', 'nosniff'],
   ['X-Frame-Options', 'DENY'],
-  ['Content-Security-Policy', "frame-ancestors 'none'"],
+  ['Content-Security-Policy', "object-src 'none'; base-uri 'self'; frame-ancestors 'none'"],
 ] as const
 
 export const PORTAL_MAX_BODY_BYTES = 16 * 1024

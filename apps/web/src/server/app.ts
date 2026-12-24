@@ -193,6 +193,8 @@ export function createApiApp(overrides?: Partial<ApiAppDeps>) {
       return next()
     }
 
+    c.header('Cache-Control', 'no-store')
+
     const method = c.req.method.toUpperCase()
     if (method === 'POST' || method === 'PATCH' || method === 'PUT' || method === 'DELETE') {
       let csrfBlocked = false
@@ -211,7 +213,7 @@ export function createApiApp(overrides?: Partial<ApiAppDeps>) {
       }
       // Double-check Origin and Sec-Fetch-Site headers explicitly (defensive for test/proxy setups).
       const originHeader = c.req.header('origin')
-      const secFetchSite = c.req.header('sec-fetch-site')
+      const secFetchSite = c.req.header('sec-fetch-site')?.toLowerCase()
       if (
         secFetchSite === 'cross-site' ||
         (originHeader && !deps.trustedOrigins.includes(originHeader))

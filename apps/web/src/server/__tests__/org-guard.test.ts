@@ -1,3 +1,4 @@
+import { InMemoryRateLimitAdapter } from '@hex/adapters'
 import type { WorkspaceRepository } from '@hex/db'
 import { APIError } from 'better-auth/api'
 import { describe, expect, it, vi } from 'vitest'
@@ -75,5 +76,27 @@ describe('guardCreateOrganization', () => {
       workspaceRepo,
     })
     expect(res.data.slug).toBe('studio-two')
+  })
+
+  it('blocks concurrent burst attempts to create multiple first trial workspaces', async () => {
+    const workspaceRepo = makeRepo(0, false)
+    const rateLimitPort = new InMemoryRateLimitAdapter()
+
+    const first = await guardCreateOrganization({
+      organization: { name: 'Studio One', slug: 'studio-one' },
+      user: { id: 'u-burst', emailVerified: false },
+      workspaceRepo,
+      rateLimitPort,
+    })
+    expect(first.data.slug).toBe('studio-one')
+
+    await expect(
+      guardCreateOrganization({
+        organization: { name: 'Studio Dup', slug: 'studio-dup' },
+        user: { id: 'u-burst', emailVerified: false },
+        workspaceRepo,
+        rateLimitPort,
+      }),
+    ).rejects.toMatchObject({ status: 'TOO_MANY_REQUESTS' })
   })
 })

@@ -9,6 +9,7 @@ import type { EmailPort, RateLimitPort, RateLimitResult, SendEmailInput } from '
 
 export const PORTAL_GET_RATE_LIMIT = { limit: 60, windowSeconds: 60 } as const
 export const PORTAL_POST_RATE_LIMIT = { limit: 20, windowSeconds: 60 } as const
+export const AUTH_GET_RATE_LIMIT = { limit: 60, windowSeconds: 60 } as const
 export const AUTH_POST_RATE_LIMIT = { limit: 15, windowSeconds: 60 } as const
 
 let inMemoryRateLimiter: InMemoryRateLimitAdapter | null = null
@@ -25,6 +26,9 @@ export function getEmailPort(): EmailPort {
     const apiKey = process.env.RESEND_API_KEY?.trim()
     if (apiKey) {
       return new ResendEmailAdapter({ apiKey, defaultFrom })
+    }
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error('RESEND_API_KEY is required in production when EMAIL_DRIVER=resend.')
     }
   }
 
@@ -53,12 +57,23 @@ export function getRateLimitPort(): RateLimitPort {
   if (restUrl && restToken) {
     return new UpstashRateLimitAdapter({ restUrl, restToken })
   }
+  if (process.env.NODE_ENV === 'production' && process.env.ALLOW_IN_MEMORY_RATE_LIMIT !== 'true') {
+    throw new Error(
+      'UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN are required in production (or set ALLOW_IN_MEMORY_RATE_LIMIT=true for single-instance hosting).',
+    )
+  }
   inMemoryRateLimiter ??= new InMemoryRateLimitAdapter()
   return inMemoryRateLimiter
 }
 
 const IPV4_RE = /^(?:\d{1,3}\.){3}\d{1,3}$/
 const IPV6_CHARS_RE = /^[0-9a-fA-F:.]+$/
+const TRUSTED_IP_HEADERS = new Set([
+  'cf-connecting-ip',
+  'x-vercel-forwarded-for',
+  'x-forwarded-for',
+  'x-real-ip',
+])
 
 function normalizeClientIp(raw: string | null | undefined): string | null {
   if (!raw) return null
@@ -77,29 +92,44 @@ function normalizeClientIp(raw: string | null | undefined): string | null {
   return null
 }
 
-export function extractClientIp(headers: Headers): string {
-  const cfIp = normalizeClientIp(headers.get('cf-connecting-ip'))
-  if (cfIp) return cfIp
-
-  const vercelIp = normalizeClientIp(headers.get('x-vercel-forwarded-for')?.split(',')[0])
-  if (vercelIp) return vercelIp
-
+function extractFromXForwardedFor(headers: Headers): string | null {
   const forwarded = headers.get('x-forwarded-for')
-  if (forwarded) {
-    const hops = forwarded
-      .split(',')
-      .map((part) => part.trim())
-      .filter(Boolean)
-    if (hops.length > 0) {
-      const rawProxyHops = Number(process.env.TRUSTED_PROXY_HOPS)
-      const index =
-        Number.isInteger(rawProxyHops) && rawProxyHops > 0
-          ? Math.max(0, hops.length - rawProxyHops)
-          : 0
-      const candidate = normalizeClientIp(hops[index])
-      if (candidate) return candidate
+  if (!forwarded) return null
+  const hops = forwarded
+    .split(',')
+    .map((part) => part.trim())
+    .filter(Boolean)
+  if (hops.length === 0) return null
+
+  const rawProxyHops = Number(process.env.TRUSTED_PROXY_HOPS)
+  const trustedHops = Number.isInteger(rawProxyHops) && rawProxyHops > 0 ? rawProxyHops : 1
+  // Always index from the right (proxy-appended hops), never trusting leftmost client input.
+  return normalizeClientIp(hops[Math.max(0, hops.length - trustedHops)])
+}
+
+export function extractClientIp(headers: Headers): string {
+  const configuredHeader = process.env.TRUSTED_IP_HEADER?.trim().toLowerCase()
+  if (configuredHeader) {
+    if (!TRUSTED_IP_HEADERS.has(configuredHeader)) {
+      return 'unknown'
     }
+    if (configuredHeader === 'x-forwarded-for') {
+      return extractFromXForwardedFor(headers) ?? 'unknown'
+    }
+    if (configuredHeader === 'x-vercel-forwarded-for') {
+      return normalizeClientIp(headers.get('x-vercel-forwarded-for')?.split(',')[0]) ?? 'unknown'
+    }
+    return normalizeClientIp(headers.get(configuredHeader)) ?? 'unknown'
   }
+
+  // Without explicit TRUSTED_IP_HEADER, never trust spoofable cf-connecting-ip unconditionally.
+  if (process.env.VERCEL === '1') {
+    const vercelIp = normalizeClientIp(headers.get('x-vercel-forwarded-for')?.split(',')[0])
+    if (vercelIp) return vercelIp
+  }
+
+  const xffIp = extractFromXForwardedFor(headers)
+  if (xffIp) return xffIp
 
   const realIp = normalizeClientIp(headers.get('x-real-ip'))
   if (realIp) return realIp
@@ -129,16 +159,18 @@ export async function checkRateLimitSafe(
   }
 }
 
-export async function createAuthPostRateLimitResponse(
+async function createAuthRateLimitResponse(
   request: Request,
   limiter: RateLimitPort,
+  keyPrefix: string,
+  policy: { limit: number; windowSeconds: number },
 ): Promise<Response | null> {
   const ip = extractClientIp(request.headers)
   const result = await checkRateLimitSafe(
     limiter,
-    `auth:${ip}`,
-    AUTH_POST_RATE_LIMIT.limit,
-    AUTH_POST_RATE_LIMIT.windowSeconds,
+    `${keyPrefix}:${ip}`,
+    policy.limit,
+    policy.windowSeconds,
   )
   if (result.allowed) {
     return null
@@ -160,12 +192,33 @@ export async function createAuthPostRateLimitResponse(
   )
 }
 
+export async function createAuthGetRateLimitResponse(
+  request: Request,
+  limiter: RateLimitPort,
+): Promise<Response | null> {
+  return createAuthRateLimitResponse(request, limiter, 'auth:get', AUTH_GET_RATE_LIMIT)
+}
+
+export async function createAuthPostRateLimitResponse(
+  request: Request,
+  limiter: RateLimitPort,
+): Promise<Response | null> {
+  return createAuthRateLimitResponse(request, limiter, 'auth', AUTH_POST_RATE_LIMIT)
+}
+
 export function getAppBaseUrl(): string {
-  const raw =
-    process.env.NEXT_PUBLIC_APP_URL?.trim() ||
-    process.env.BETTER_AUTH_URL?.trim() ||
-    'http://localhost:3000'
-  return raw.replace(/\/+$/, '')
+  const raw = process.env.NEXT_PUBLIC_APP_URL?.trim() || process.env.BETTER_AUTH_URL?.trim()
+  if (!raw) {
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error('NEXT_PUBLIC_APP_URL or BETTER_AUTH_URL is required in production.')
+    }
+    return 'http://localhost:3000'
+  }
+  const normalized = raw.replace(/\/+$/, '')
+  if (process.env.NODE_ENV === 'production' && !normalized.startsWith('https://')) {
+    throw new Error('NEXT_PUBLIC_APP_URL / BETTER_AUTH_URL must use HTTPS in production.')
+  }
+  return normalized
 }
 
 export async function runNotificationBestEffort(

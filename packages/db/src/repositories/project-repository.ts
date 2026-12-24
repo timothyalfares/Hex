@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto'
+import { canCreateProject, canWriteWorkspace } from '@hex/core/billing'
 import { computeChangeOrderSummary } from '@hex/core/change-orders'
 import type { CurrencyCode } from '@hex/core/money'
 import {
@@ -9,7 +10,7 @@ import {
 } from '@hex/core/projects'
 import { WORKSPACE_SETTINGS_DEFAULTS, escapeLikePattern } from '@hex/core/schemas'
 import { type ProjectStatus, transitionProject } from '@hex/core/states'
-import { and, asc, count, desc, eq, sql } from 'drizzle-orm'
+import { and, asc, count, desc, eq, notInArray, sql } from 'drizzle-orm'
 import type { Database } from '../client'
 import { RepoError, getPostgresErrorCode, getPostgresErrorConstraint } from '../errors'
 import { changeOrder, client, milestone, project, workspaceSettings } from '../schema'
@@ -146,15 +147,55 @@ export class DrizzleProjectRepository implements ProjectRepository {
           throw new RepoError(404, 'NOT_FOUND', 'Client not found in this workspace.')
         }
 
-        let currency: CurrencyCode = input.currency ?? WORKSPACE_SETTINGS_DEFAULTS.defaultCurrency
-        if (!input.currency) {
-          const [settings] = await tx
-            .select({ defaultCurrency: workspaceSettings.defaultCurrency })
-            .from(workspaceSettings)
-            .where(eq(workspaceSettings.organizationId, organizationId))
-            .limit(1)
-          if (settings) currency = settings.defaultCurrency as CurrencyCode
+        // Lock workspace_settings row to serialize active-project quota checks inside the tx.
+        const [settings] = await tx
+          .select({
+            defaultCurrency: workspaceSettings.defaultCurrency,
+            plan: workspaceSettings.plan,
+            subscriptionStatus: workspaceSettings.subscriptionStatus,
+            trialEndsAt: workspaceSettings.trialEndsAt,
+          })
+          .from(workspaceSettings)
+          .where(eq(workspaceSettings.organizationId, organizationId))
+          .for('update')
+          .limit(1)
+
+        const billingState = settings
+          ? {
+              plan: settings.plan,
+              subscriptionStatus: settings.subscriptionStatus,
+              trialEndsAt: settings.trialEndsAt,
+            }
+          : { plan: 'trial' as const, subscriptionStatus: 'trialing' as const, trialEndsAt: null }
+        const now = new Date()
+        if (!canWriteWorkspace(billingState, now)) {
+          throw new RepoError(
+            402,
+            'TRIAL_EXPIRED',
+            'Your trial has expired or your subscription is inactive. Upgrade to Studio to create projects.',
+          )
         }
+        const [activeCountRow] = await tx
+          .select({ total: count() })
+          .from(project)
+          .where(
+            and(
+              eq(project.organizationId, organizationId),
+              notInArray(project.status, ['completed', 'archived']),
+            ),
+          )
+        if (!canCreateProject(billingState, Number(activeCountRow?.total ?? 0), now)) {
+          throw new RepoError(
+            402,
+            'TRIAL_LIMIT_REACHED',
+            'Trial workspaces can have up to 5 active projects. Upgrade to Studio for unlimited projects.',
+          )
+        }
+
+        const currency: CurrencyCode =
+          input.currency ??
+          (settings?.defaultCurrency as CurrencyCode | undefined) ??
+          WORKSPACE_SETTINGS_DEFAULTS.defaultCurrency
 
         const [created] = await tx
           .insert(project)

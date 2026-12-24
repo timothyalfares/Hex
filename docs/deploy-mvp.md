@@ -76,9 +76,10 @@ openssl rand -base64 32
 | `EMAIL_DRIVER` | `resend` |
 | `EMAIL_FROM` | `Hex <noreply@yourdomain.com>` |
 | `RESEND_API_KEY` | Resend API key |
-| `UPSTASH_REDIS_REST_URL` | Upstash REST URL |
+| `UPSTASH_REDIS_REST_URL` | Upstash REST URL (required in production unless `ALLOW_IN_MEMORY_RATE_LIMIT=true`) |
 | `UPSTASH_REDIS_REST_TOKEN` | Upstash REST token |
-| `TRUSTED_PROXY_HOPS` | Number of trusted reverse-proxy hops (e.g., `1` on Vercel/single proxy) to prevent spoofed `X-Forwarded-For` IPs |
+| `TRUSTED_IP_HEADER` | Single trusted client IP header (`x-vercel-forwarded-for` on Vercel, `cf-connecting-ip` on Cloudflare, `x-forwarded-for` behind ALB/nginx) |
+| `TRUSTED_PROXY_HOPS` | Number of trusted reverse-proxy hops from the right when using `x-forwarded-for` (default `1`) |
 | `STRIPE_SECRET_KEY` | `sk_test_...` (staging) or `sk_live_...` (prod) |
 | `STRIPE_WEBHOOK_SECRET` | Invoice payment webhook signing secret (Step 5) |
 | `STRIPE_STUDIO_PRICE_ID` | Recurring `$49/mo` USD Studio Price ID (optional; disables upgrades if unset) |

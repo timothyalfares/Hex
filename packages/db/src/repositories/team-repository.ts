@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { canCreateInvite, canWriteWorkspace } from '@hex/core/billing'
 import {
   type InviteTeamMemberInput,
   type TeamGuardResult,
@@ -6,10 +7,10 @@ import {
   guardMemberRemoval,
   guardRoleChange,
 } from '@hex/core/roles'
-import { and, asc, eq, sql } from 'drizzle-orm'
+import { and, asc, count, eq, sql } from 'drizzle-orm'
 import type { Database } from '../client'
 import { RepoError, getPostgresErrorCode } from '../errors'
-import { auditLog, invitation, member, session, user } from '../schema'
+import { auditLog, invitation, member, session, user, workspaceSettings } from '../schema'
 import type { TeamInvitationRecord, TeamMemberRecord, TeamRepository } from './team-types'
 
 export const INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000
@@ -56,6 +57,47 @@ export class DrizzleTeamRepository implements TeamRepository {
     const email = input.email.trim().toLowerCase()
     try {
       return await this.db.transaction(async (tx) => {
+        // Lock workspace_settings to serialize pending-invite quota checks inside the tx.
+        const [settings] = await tx
+          .select({
+            plan: workspaceSettings.plan,
+            subscriptionStatus: workspaceSettings.subscriptionStatus,
+            trialEndsAt: workspaceSettings.trialEndsAt,
+          })
+          .from(workspaceSettings)
+          .where(eq(workspaceSettings.organizationId, organizationId))
+          .for('update')
+          .limit(1)
+
+        const billingState = settings
+          ? {
+              plan: settings.plan,
+              subscriptionStatus: settings.subscriptionStatus,
+              trialEndsAt: settings.trialEndsAt,
+            }
+          : { plan: 'trial' as const, subscriptionStatus: 'trialing' as const, trialEndsAt: null }
+        const now = new Date()
+        if (!canWriteWorkspace(billingState, now)) {
+          throw new RepoError(
+            402,
+            'TRIAL_EXPIRED',
+            'Your trial has expired or your subscription is inactive. Upgrade to Studio to invite teammates.',
+          )
+        }
+        const [pendingCountRow] = await tx
+          .select({ total: count() })
+          .from(invitation)
+          .where(
+            and(eq(invitation.organizationId, organizationId), eq(invitation.status, 'pending')),
+          )
+        if (!canCreateInvite(billingState, Number(pendingCountRow?.total ?? 0), now)) {
+          throw new RepoError(
+            402,
+            'TRIAL_LIMIT_REACHED',
+            'Trial workspaces can have up to 5 pending invitations. Upgrade to Studio for unlimited invites.',
+          )
+        }
+
         const [existingMember] = await tx
           .select({ id: member.id })
           .from(member)

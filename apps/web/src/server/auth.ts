@@ -1,8 +1,9 @@
+import { canWriteWorkspace } from '@hex/core/billing'
 import { validateOrgSlug } from '@hex/core/schemas'
-import { DrizzleWorkspaceRepository, schema } from '@hex/db'
+import { DrizzleBillingRepository, DrizzleWorkspaceRepository, schema } from '@hex/db'
 import { betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
-import { APIError } from 'better-auth/api'
+import { APIError, createAuthMiddleware } from 'better-auth/api'
 import { nextCookies } from 'better-auth/next-js'
 import { organization } from 'better-auth/plugins'
 import { getDb } from './db'
@@ -16,7 +17,7 @@ import {
   PASSWORD_RESET_TOKEN_EXPIRES_SECONDS,
   sendResetPasswordEmailHook,
 } from './password-reset-email'
-import { getEmailPort } from './services'
+import { getEmailPort, getRateLimitPort } from './services'
 
 export function getTrustedOrigins(): string[] {
   const origins = new Set<string>()
@@ -41,6 +42,31 @@ function teamApiOnly() {
   })
 }
 
+function validateLogoUrl(raw: unknown): string | null | undefined {
+  if (raw === undefined) return undefined
+  if (raw === null || raw === '') return null
+  if (typeof raw !== 'string' || raw.length > 2048) {
+    throw new APIError('BAD_REQUEST', {
+      message: 'Workspace logo URL must be a valid HTTPS URL.',
+    })
+  }
+  let parsed: URL
+  try {
+    parsed = new URL(raw)
+  } catch {
+    throw new APIError('BAD_REQUEST', {
+      message: 'Workspace logo URL must be a valid HTTPS URL.',
+    })
+  }
+  const allowHttp = process.env.NODE_ENV !== 'production' && parsed.protocol === 'http:'
+  if (parsed.protocol !== 'https:' && !allowHttp) {
+    throw new APIError('BAD_REQUEST', {
+      message: 'Workspace logo URL must use HTTPS.',
+    })
+  }
+  return parsed.toString()
+}
+
 function buildAuth() {
   const secret = process.env.BETTER_AUTH_SECRET
   if (process.env.NODE_ENV === 'production' && !secret) {
@@ -49,6 +75,7 @@ function buildAuth() {
 
   const db = getDb()
   const workspaceRepo = new DrizzleWorkspaceRepository(db)
+  const billingRepo = new DrizzleBillingRepository(db)
 
   return betterAuth({
     database: drizzleAdapter(db, {
@@ -58,6 +85,13 @@ function buildAuth() {
     secret,
     baseURL: process.env.BETTER_AUTH_URL ?? 'http://localhost:3000',
     trustedOrigins: getTrustedOrigins(),
+    hooks: {
+      before: createAuthMiddleware(async (ctx) => {
+        if (ctx.path === '/organization/leave') {
+          throw teamApiOnly()
+        }
+      }),
+    },
     emailVerification: {
       sendOnSignUp: true,
       autoSignInAfterVerification: true,
@@ -87,6 +121,7 @@ function buildAuth() {
         // Disable hard org deletion to protect immutable audit_log/ledger_entry invariants
         // and prevent dangling activeOrganizationId references across other members' sessions.
         disableOrganizationDeletion: true,
+        requireEmailVerificationOnInvitation: true,
         sendInvitationEmail: async (data) => {
           await sendInvitationEmailHook(
             data,
@@ -115,27 +150,75 @@ function buildAuth() {
               organization: orgInput,
               user,
               workspaceRepo,
+              rateLimitPort: getRateLimitPort(),
             })
           },
-          beforeUpdateOrganization: async ({ organization: orgInput }) => {
-            if (orgInput.slug === undefined) return
-            if (typeof orgInput.slug !== 'string') {
-              throw new APIError('BAD_REQUEST', {
-                message: 'Workspace URL slug must be a string.',
+          beforeUpdateOrganization: async ({ organization: orgInput, member }) => {
+            const billingState = await billingRepo.getBillingState(member.organizationId)
+            if (!canWriteWorkspace(billingState, new Date())) {
+              throw new APIError('PAYMENT_REQUIRED', {
+                message:
+                  'Your trial has expired or your subscription is inactive. Upgrade to Studio to update workspace details.',
               })
             }
-            const result = validateOrgSlug(orgInput.slug)
-            if (!result.valid) {
-              throw new APIError('BAD_REQUEST', {
-                message: result.reason,
-              })
+
+            const nextData: Record<string, unknown> = { ...orgInput }
+            if (orgInput.slug !== undefined) {
+              if (typeof orgInput.slug !== 'string') {
+                throw new APIError('BAD_REQUEST', {
+                  message: 'Workspace URL slug must be a string.',
+                })
+              }
+              const result = validateOrgSlug(orgInput.slug)
+              if (!result.valid) {
+                throw new APIError('BAD_REQUEST', {
+                  message: result.reason,
+                })
+              }
+              nextData.slug = result.slug
             }
-            return {
-              data: {
-                ...orgInput,
-                slug: result.slug,
-              },
+
+            if (orgInput.logo !== undefined) {
+              nextData.logo = validateLogoUrl(orgInput.logo)
             }
+
+            if (orgInput.metadata !== undefined) {
+              if (
+                orgInput.metadata !== null &&
+                (typeof orgInput.metadata !== 'object' ||
+                  Array.isArray(orgInput.metadata) ||
+                  JSON.stringify(orgInput.metadata).length > 2048)
+              ) {
+                throw new APIError('BAD_REQUEST', {
+                  message: 'Workspace metadata must be an object under 2 KB.',
+                })
+              }
+            }
+
+            return { data: nextData }
+          },
+          afterUpdateOrganization: async ({ organization: updatedOrg, user, member }) => {
+            if (!updatedOrg) return
+            await db.insert(schema.auditLog).values({
+              organizationId: member.organizationId,
+              actorId: user.id,
+              actorType: 'user',
+              action: 'organization.updated',
+              entityType: 'organization',
+              entityId: updatedOrg.id,
+              metadata: { hasLogo: Boolean(updatedOrg.logo) },
+            })
+          },
+          afterAcceptInvitation: async ({ invitation, member, user, organization: org }) => {
+            await db.insert(schema.auditLog).values({
+              organizationId: org.id,
+              actorId: user.id,
+              actorType: 'user',
+              action: 'team.invitation_accepted',
+              entityType: 'invitation',
+              entityId: invitation.id,
+              metadata: { role: member.role },
+            })
           },
           afterCreateOrganization: async ({ organization: createdOrg }) => {
             await workspaceRepo.seedDefaultSettings(createdOrg.id)

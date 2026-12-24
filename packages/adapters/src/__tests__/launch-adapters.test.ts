@@ -78,6 +78,23 @@ describe('InMemoryRateLimitAdapter', () => {
     expect(nextWindow.allowed).toBe(true)
     expect(nextWindow.remaining).toBe(1)
   })
+
+  it('prevents high-cardinality IP floods from evicting org quota buckets', async () => {
+    const limiter = new InMemoryRateLimitAdapter({ maxEntries: 3, maxQuotaEntries: 10 })
+
+    // Consume the org's 1-email trial quota.
+    expect((await limiter.check('email:org:org_1:trial', 1, 86_400)).allowed).toBe(true)
+    expect((await limiter.check('email:org:org_1:trial', 1, 86_400)).allowed).toBe(false)
+
+    // Flood well past maxEntries with unique IP keys.
+    for (let i = 0; i < 10; i += 1) {
+      await limiter.check(`auth:198.51.100.${i}`, 15, 60)
+      await limiter.check(`portal:get:203.0.113.${i}`, 60, 60)
+    }
+
+    // Org quota bucket must remain intact and blocked.
+    expect((await limiter.check('email:org:org_1:trial', 1, 86_400)).allowed).toBe(false)
+  })
 })
 
 describe('UpstashRateLimitAdapter', () => {

@@ -288,6 +288,12 @@ export class DrizzleWorkspaceRepository implements WorkspaceRepository {
         .returning()
       if (!saved) throw new Error('Failed to save business profile.')
 
+      const after = mapBusinessProfile(saved)
+      const changedFields = (Object.keys(after) as Array<keyof BusinessProfileRecord>).filter(
+        (key) => before[key] !== after[key],
+      )
+
+      // Store field names only — never copy bank details, tax IDs, or street addresses into audit_log.
       await tx.insert(auditLog).values({
         organizationId,
         actorId,
@@ -295,9 +301,9 @@ export class DrizzleWorkspaceRepository implements WorkspaceRepository {
         action: 'workspace.profile_updated',
         entityType: 'workspace_settings',
         entityId: saved.id,
-        metadata: { before, after: mapBusinessProfile(saved) },
+        metadata: { changedFields },
       })
-      return mapBusinessProfile(saved)
+      return after
     })
   }
 }
