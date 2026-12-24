@@ -4,6 +4,7 @@ import {
   buildClientActionNotificationEmail,
   buildInvoiceIssuedEmail,
   buildMilestoneReviewEmail,
+  buildPasswordResetEmail,
   buildPaymentReceiptEmail,
   buildTeamInvitationEmail,
   escapeHtml,
@@ -97,5 +98,32 @@ describe('@hex/core/emails', () => {
     expect(e.html).toContain('Hex &lt;Studio&gt;')
     expect(e.html).toContain('https://app.hex.test/accept-invite/inv_1')
     expect(e.text).toContain('accept-invite/inv_1')
+  })
+
+  it('builds a password reset email with safe URL handling and expiry text', () => {
+    const valid = buildPasswordResetEmail({
+      resetUrl: 'https://app.hex.test/reset-password?token=tok_1&source=email',
+    })
+    expect(valid.subject).toBe('Reset your Hex password')
+    expect(valid.html).toContain(
+      'href="https://app.hex.test/reset-password?token=tok_1&amp;source=email"',
+    )
+    expect(valid.html).toContain('60 minutes')
+    expect(valid.text).toContain('https://app.hex.test/reset-password?token=tok_1&source=email')
+
+    const customExpiry = buildPasswordResetEmail({
+      resetUrl: 'https://app.hex.test/reset-password?token=tok_2',
+      expiresInMinutes: 15,
+    })
+    expect(customExpiry.html).toContain('15 minutes')
+    expect(customExpiry.text).toContain('15 minutes')
+
+    const unsafe = buildPasswordResetEmail({
+      resetUrl: 'javascript:alert(1)',
+    })
+    expect(unsafe.html).toContain('href="#"')
+    expect(unsafe.html).not.toContain('javascript:')
+    expect(unsafe.text).not.toContain('javascript:')
+    expect(unsafe.text).toContain('Reset password: #')
   })
 })

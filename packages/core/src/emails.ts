@@ -35,9 +35,13 @@ export function sanitizeEmailSubject(raw: string): string {
   return result.replace(/\s+/g, ' ').trim()
 }
 
+function isSafeHttpUrl(url: string): boolean {
+  return /^https?:\/\//i.test(url.trim())
+}
+
 function safeHref(url: string): string {
   const trimmed = url.trim()
-  if (/^https?:\/\//i.test(trimmed)) {
+  if (isSafeHttpUrl(trimmed)) {
     return escapeHtml(trimmed)
   }
   return '#'
@@ -244,5 +248,31 @@ export function buildTeamInvitationEmail(input: {
     ctaUrl: input.acceptUrl,
   })
   const text = `${input.inviterName} invited you to join ${input.workspaceName} on Hex as ${input.role}.\n\nAccept invitation: ${input.acceptUrl}`
+  return { subject, html, text }
+}
+
+export function buildPasswordResetEmail(input: {
+  resetUrl: string
+  expiresInMinutes?: number
+}): EmailTemplateOutput {
+  const expiresInMinutes = Math.max(1, Math.round(input.expiresInMinutes ?? 60))
+  const expiryLabel = expiresInMinutes === 1 ? '1 minute' : `${expiresInMinutes} minutes`
+  const trimmedUrl = input.resetUrl.trim()
+  const safeTextUrl = isSafeHttpUrl(trimmedUrl) ? trimmedUrl : '#'
+  const subject = sanitizeEmailSubject('Reset your Hex password')
+  const html = wrapLayout({
+    workspaceName: 'Hex',
+    heading: 'Reset your password',
+    bodyHtml: `<p style="margin:0 0 12px;font-size:14px;line-height:1.5;color:#40484b;">
+      We received a request to reset your Hex password. Use the button below to choose a new password.
+      This link expires in <strong>${escapeHtml(expiryLabel)}</strong>.
+    </p>
+    <p style="margin:0;font-size:13px;line-height:1.5;color:#40484b;">
+      If you did not request a password reset, you can safely ignore this email.
+    </p>`,
+    ctaLabel: 'Reset password',
+    ctaUrl: trimmedUrl,
+  })
+  const text = `We received a request to reset your Hex password. This link expires in ${expiryLabel}.\n\nReset password: ${safeTextUrl}\n\nIf you did not request a password reset, you can safely ignore this email.`
   return { subject, html, text }
 }

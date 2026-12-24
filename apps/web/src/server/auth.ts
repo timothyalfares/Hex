@@ -7,6 +7,10 @@ import { nextCookies } from 'better-auth/next-js'
 import { organization } from 'better-auth/plugins'
 import { getDb } from './db'
 import { sendInvitationEmailHook } from './invitation-email'
+import {
+  PASSWORD_RESET_TOKEN_EXPIRES_SECONDS,
+  sendResetPasswordEmailHook,
+} from './password-reset-email'
 import { getEmailPort } from './services'
 
 export function getTrustedOrigins(): string[] {
@@ -51,6 +55,15 @@ function buildAuth() {
     trustedOrigins: getTrustedOrigins(),
     emailAndPassword: {
       enabled: true,
+      resetPasswordTokenExpiresIn: PASSWORD_RESET_TOKEN_EXPIRES_SECONDS,
+      revokeSessionsOnPasswordReset: true,
+      sendResetPassword: async (data) => {
+        await sendResetPasswordEmailHook(
+          data,
+          getEmailPort(),
+          process.env.BETTER_AUTH_URL ?? 'http://localhost:3000',
+        )
+      },
     },
     plugins: [
       organization({

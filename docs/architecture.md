@@ -66,9 +66,10 @@ Hex/
 - **Stage 2 (Beta → Paid Production Readiness):**
   - *Slice 6 (Done):* Client-ready invoices & studio legal/remittance profile (legal name, ABN/Tax ID, address, payment terms, EFT/bank details, clickable client portal invoice/PDF view, linked project invoices list)
   - *Slice 7 (Done):* Team invites & workspace role management UI (`Owner` / `Admin` / `Member`, `sendInvitationEmail` hook, `/accept-invite` — zero DB migration)
-  - *Slice 8:* Password recovery (`/forgot-password`, `/reset-password`) + Starter 1-project gate / Stripe Subscriptions (`$49/mo` Studio plan + Customer Portal)
-  - *Tier 2 Polish:* Remaining AppSec follow-ups (`M-1`, `M-2`, `M-4`, `L-6`), clickable `/demo` sample client portal, studio logo upload
-  - *Slice 9 (Post-Beta):* Per-agency Stripe Connect Express payouts
+  - *Slice 8 (Done):* Password recovery (`/forgot-password`, `/reset-password` — zero DB migration)
+  - *Slice 9:* 14-day free trial, Tier 1 anti-abuse guardrails (email verification gate, 1-trial-org cap, outbound email quotas) & Stripe Subscriptions (`$49/mo` Studio plan + Customer Portal)
+  - *Tier 2 Polish:* Remaining AppSec follow-ups (`M-1`, `M-2`, `M-4`, `L-6`), clickable `/demo` sample client portal, studio logo upload, Turnstile/disposable-email blocklist if needed
+  - *Slice 10 (Post-Beta):* Per-agency Stripe Connect Express payouts
 - **Phase 2 (Expand Upstream):** Baseline proposals that auto-seed milestones, SOW-to-milestone importer, and durable `pg-boss` reminders.
 - **Phase 3 (AWS Deployment — Optional Future):** Swap adapters to S3/SES/SQS, deploy RDS + compute + Secrets Manager via AWS CDK or SST v3.
 - **Phase 4 (Optional Expansion):** Activate dormant booking/scheduling tables, AI change-order drafting (`packages/ai`), Xero/QuickBooks sync, and milestone escrow holds.
