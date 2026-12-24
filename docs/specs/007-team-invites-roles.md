@@ -63,9 +63,9 @@ Rules enforced in `@hex/core/roles`:
 
 ## 6. Micro-Task Plan (one per turn, hard stop after each)
 
-- [ ] 7.0 This spec, with Tech Lead sign-off
-- [ ] 7.1 `@hex/core/roles` pure rules and tests (`pnpm --filter @hex/core test`)
-- [ ] 7.2 `sendInvitationEmail` hook and invitation email template, with tests (`pnpm --filter @hex/web test`)
+- [x] 7.0 This spec, with Tech Lead sign-off
+- [x] 7.1 `@hex/core/roles` pure rules and tests (`pnpm --filter @hex/core test`)
+- [x] 7.2 `sendInvitationEmail` hook and invitation email template, with tests (`pnpm --filter @hex/web test`)
 - [ ] 7.3 Team repository and `/v1/team` read plus invite/cancel/resend API, with tests
 - [ ] 7.4 Role change, remove member and leave API, with tests
 - [ ] 7.5 UI: `/dashboard/settings/team`

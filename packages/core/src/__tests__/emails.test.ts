@@ -5,6 +5,7 @@ import {
   buildInvoiceIssuedEmail,
   buildMilestoneReviewEmail,
   buildPaymentReceiptEmail,
+  buildTeamInvitationEmail,
   escapeHtml,
   sanitizeEmailSubject,
 } from '../emails'
@@ -83,5 +84,18 @@ describe('@hex/core/emails', () => {
     expect(receipt.subject).toBe('Payment receipt: INV-0001 (A$5,500.00)')
     expect(receipt.html).toContain('Payment received')
     expect(receipt.text).toContain('INV-0001')
+  })
+
+  it('builds an escaped team invitation email', () => {
+    const e = buildTeamInvitationEmail({
+      workspaceName: 'Hex <Studio>',
+      inviterName: 'Alex\r\nBcc: x',
+      role: 'member',
+      acceptUrl: 'https://app.hex.test/accept-invite/inv_1',
+    })
+    expect(e.subject).not.toMatch(/[\r\n]/)
+    expect(e.html).toContain('Hex &lt;Studio&gt;')
+    expect(e.html).toContain('https://app.hex.test/accept-invite/inv_1')
+    expect(e.text).toContain('accept-invite/inv_1')
   })
 })

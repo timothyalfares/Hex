@@ -222,3 +222,27 @@ export function buildPaymentReceiptEmail(input: {
   const text = `Thank you — payment of ${amount} received for invoice ${input.invoiceNumber} (${input.projectTitle}) from ${input.workspaceName}.\n\nView portal: ${input.portalUrl}`
   return { subject, html, text }
 }
+
+export function buildTeamInvitationEmail(input: {
+  workspaceName: string
+  inviterName: string
+  role: string
+  acceptUrl: string
+}): EmailTemplateOutput {
+  const subject = sanitizeEmailSubject(
+    `${input.inviterName} invited you to join ${input.workspaceName} on Hex`,
+  )
+  const html = wrapLayout({
+    workspaceName: input.workspaceName,
+    heading: `Join ${input.workspaceName}`,
+    bodyHtml: `<p style="margin:0 0 12px;font-size:14px;line-height:1.5;color:#40484b;">
+      <strong>${escapeHtml(input.inviterName)}</strong> invited you to join
+      <strong>${escapeHtml(input.workspaceName)}</strong> as <strong>${escapeHtml(input.role)}</strong>.
+      Sign in with the email address this invitation was sent to.
+    </p>`,
+    ctaLabel: 'Accept invitation',
+    ctaUrl: input.acceptUrl,
+  })
+  const text = `${input.inviterName} invited you to join ${input.workspaceName} on Hex as ${input.role}.\n\nAccept invitation: ${input.acceptUrl}`
+  return { subject, html, text }
+}

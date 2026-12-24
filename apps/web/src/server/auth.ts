@@ -6,6 +6,8 @@ import { APIError } from 'better-auth/api'
 import { nextCookies } from 'better-auth/next-js'
 import { organization } from 'better-auth/plugins'
 import { getDb } from './db'
+import { sendInvitationEmailHook } from './invitation-email'
+import { getEmailPort } from './services'
 
 export function getTrustedOrigins(): string[] {
   const origins = new Set<string>()
@@ -49,6 +51,13 @@ function buildAuth() {
         // Disable hard org deletion to protect immutable audit_log/ledger_entry invariants
         // and prevent dangling activeOrganizationId references across other members' sessions.
         disableOrganizationDeletion: true,
+        sendInvitationEmail: async (data) => {
+          await sendInvitationEmailHook(
+            data,
+            getEmailPort(),
+            process.env.BETTER_AUTH_URL ?? 'http://localhost:3000',
+          )
+        },
         organizationHooks: {
           beforeCreateOrganization: async ({ organization: orgInput }) => {
             if (typeof orgInput.slug !== 'string') {
