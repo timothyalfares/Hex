@@ -4,6 +4,7 @@ import { getDb } from '@/server/db'
 import { requirePageTenant } from '@/server/session'
 import { WORKSPACE_SETTINGS_DEFAULTS, hasAdminRole } from '@hex/core/schemas'
 import { DrizzleWorkspaceRepository } from '@hex/db'
+import Link from 'next/link'
 
 export const dynamic = 'force-dynamic'
 
@@ -34,6 +35,13 @@ export default async function SettingsPage() {
           <span className="font-mono text-xs text-on-surface">({tenant.organization.slug})</span>
         </p>
       </header>
+
+      <Link
+        href="/dashboard/settings/team"
+        className="inline-block text-sm font-semibold text-primary hover:underline"
+      >
+        Manage team and roles →
+      </Link>
 
       <WorkspaceSettingsForm
         initialSettings={initialSettings}
