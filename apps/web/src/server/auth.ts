@@ -26,6 +26,12 @@ export function getTrustedOrigins(): string[] {
   return Array.from(origins)
 }
 
+function teamApiOnly() {
+  return new APIError('FORBIDDEN', {
+    message: 'Team changes must be made through the Hex team API.',
+  })
+}
+
 function buildAuth() {
   const secret = process.env.BETTER_AUTH_SECRET
   if (process.env.NODE_ENV === 'production' && !secret) {
@@ -59,6 +65,21 @@ function buildAuth() {
           )
         },
         organizationHooks: {
+          // Team mutations must go through /api/v1/team (role guards, last-owner lock,
+          // audit_log, rate limit). Block Better Auth's direct endpoints; the repository
+          // writes to the DB directly and does not trigger these hooks.
+          beforeCreateInvitation: async () => {
+            throw teamApiOnly()
+          },
+          beforeCancelInvitation: async () => {
+            throw teamApiOnly()
+          },
+          beforeUpdateMemberRole: async () => {
+            throw teamApiOnly()
+          },
+          beforeRemoveMember: async () => {
+            throw teamApiOnly()
+          },
           beforeCreateOrganization: async ({ organization: orgInput }) => {
             if (typeof orgInput.slug !== 'string') {
               throw new APIError('BAD_REQUEST', {

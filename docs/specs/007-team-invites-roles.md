@@ -1,6 +1,6 @@
 # Spec 007: Team Invites & Workspace Role Management
 
-- **Status:** Draft
+- **Status:** Implemented
 - **Phase:** Stage 2 (Slice 7 — Beta → Paid Production Readiness)
 - **Date:** 2026-12-24
 
@@ -70,11 +70,11 @@ Rules enforced in `@hex/core/roles`:
 - [x] 7.4 Role change, remove member and leave API, with tests
 - [x] 7.5 UI: `/dashboard/settings/team`
 - [x] 7.6 UI: `/accept-invite/[id]`
-- [ ] 7.7 `security-audit` pass, `pnpm verify`, docs and roadmap update
+- [x] 7.7 `security-audit` pass, `pnpm verify`, docs and roadmap update
 
 ## 7. Acceptance Criteria
 
-- [ ] Unit tests in `@hex/core` cover the role matrix and last-owner guard
-- [ ] API tests cover 403 for members, cross-tenant 404, duplicate invite, admin-vs-owner restrictions and audit rows
+- [x] Unit tests in `@hex/core` cover the role matrix and last-owner guard
+- [x] API tests cover 403 for members, cross-tenant 404, duplicate invite, admin-vs-owner restrictions and audit rows
 - [ ] UI smoke: invite → email in Mailpit → accept as a second user → role change → remove
-- [ ] `pnpm verify` passes
+- [x] `pnpm verify` passes
