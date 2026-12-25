@@ -1,9 +1,15 @@
 'use client'
 
+import { INVOICE_STATUS_STYLES } from '@/components/invoices-list'
 import { type ChangeOrderSummary, computeAdjustedScopeTotal } from '@hex/core/change-orders'
 import { type CurrencyCode, formatMoney, money } from '@hex/core/money'
 import type { MilestoneSummary } from '@hex/core/projects'
-import { type MilestoneStatus, type ProjectStatus, canTransitionProject } from '@hex/core/states'
+import {
+  type InvoiceStatus,
+  type MilestoneStatus,
+  type ProjectStatus,
+  canTransitionProject,
+} from '@hex/core/states'
 import { INT4_MAX } from '@hex/core/validation'
 import {
   AlertTriangle,
@@ -72,6 +78,16 @@ export interface SerializedMilestone {
   updatedAt: string
 }
 
+export interface SerializedProjectInvoice {
+  id: string
+  invoiceNumber: string
+  status: InvoiceStatus
+  currency: CurrencyCode
+  totalMinor: number
+  dueDate: string | null
+  paidAt: string | null
+}
+
 interface ProjectDetailProps {
   initialProject: SerializedProjectDetail
   initialClient: SerializedProjectClient
@@ -79,6 +95,7 @@ interface ProjectDetailProps {
   initialSummary: MilestoneSummary
   initialChangeOrders: SerializedChangeOrder[]
   initialChangeOrderSummary: ChangeOrderSummary
+  initialInvoices: SerializedProjectInvoice[]
   defaultTaxRateBps: number
   canManageLifecycle: boolean
 }
@@ -183,9 +200,12 @@ export function ProjectDetail({
   initialSummary,
   initialChangeOrders,
   initialChangeOrderSummary,
+  initialInvoices,
   defaultTaxRateBps,
   canManageLifecycle,
 }: ProjectDetailProps) {
+  const [projectInvoices, setProjectInvoices] =
+    useState<SerializedProjectInvoice[]>(initialInvoices)
   const [project, setProject] = useState<SerializedProjectDetail>(initialProject)
   const [client, setClient] = useState<SerializedProjectClient>(initialClient)
   const [milestones, setMilestones] = useState<SerializedMilestone[]>(initialMilestones)
@@ -1115,6 +1135,61 @@ export function ProjectDetail({
         onClearFeedback={clearFeedback}
       />
 
+      {projectInvoices.length > 0 ? (
+        <section aria-label="Project invoices" className="space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h2 className="font-headline text-[20px] font-bold tracking-[-0.2px] text-on-surface">
+                Invoices
+              </h2>
+              <p className="text-xs tabular-nums text-on-surface-variant">
+                {projectInvoices.length} {projectInvoices.length === 1 ? 'invoice' : 'invoices'} for
+                this project
+              </p>
+            </div>
+          </div>
+          <div className="space-y-2.5">
+            {projectInvoices.map((inv) => {
+              const style = INVOICE_STATUS_STYLES[inv.status]
+              return (
+                <Link
+                  key={inv.id}
+                  href={`/dashboard/invoices/${inv.id}`}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-surface-highest bg-surface-lowest px-5 py-3.5 transition-colors hover:border-outline-variant"
+                >
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <span className="font-mono text-sm font-semibold text-primary">
+                      {inv.invoiceNumber}
+                    </span>
+                    <span
+                      className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${style.badge}`}
+                    >
+                      <span
+                        className={`h-1.5 w-1.5 rounded-full ${style.dot}`}
+                        aria-hidden="true"
+                      />
+                      {style.label}
+                    </span>
+                  </div>
+                  <div className="text-right">
+                    <p className="font-mono text-sm font-semibold tabular-nums text-on-surface">
+                      {formatMoney(money(inv.totalMinor, inv.currency))}
+                    </p>
+                    <p className="text-[11px] tabular-nums text-on-surface-variant">
+                      {inv.status === 'paid' && inv.paidAt
+                        ? `Paid ${formatShortDate(inv.paidAt)}`
+                        : inv.dueDate
+                          ? `Due ${formatShortDate(inv.dueDate)}`
+                          : 'View details'}
+                    </p>
+                  </div>
+                </Link>
+              )
+            })}
+          </div>
+        </section>
+      ) : null}
+
       {/* Edit project modal */}
       {editProjectOpen ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-on-surface/40 p-4 backdrop-blur-[1px]">
@@ -1368,6 +1443,39 @@ export function ProjectDetail({
           onCreated={async (created) => {
             setInvoiceModalOpen(false)
             await refreshDetail()
+            try {
+              const res = await fetch(
+                `/api/v1/invoices?projectId=${encodeURIComponent(project.id)}&limit=50&offset=0`,
+              )
+              if (res.ok) {
+                const data = (await res.json()) as {
+                  invoices?: Array<{
+                    id: string
+                    invoiceNumber: string
+                    status: InvoiceStatus
+                    currency: CurrencyCode
+                    totalMinor: number
+                    dueDate: string | null
+                    paidAt: string | null
+                  }>
+                }
+                if (data.invoices) {
+                  setProjectInvoices(
+                    data.invoices.map((row) => ({
+                      id: row.id,
+                      invoiceNumber: row.invoiceNumber,
+                      status: row.status,
+                      currency: row.currency,
+                      totalMinor: row.totalMinor,
+                      dueDate: row.dueDate ? row.dueDate.slice(0, 10) : null,
+                      paidAt: row.paidAt,
+                    })),
+                  )
+                }
+              }
+            } catch {
+              // Link in notice banner still lets the user open the new draft invoice.
+            }
             setLastCreatedInvoice({ id: created.id, invoiceNumber: created.invoiceNumber })
             setNotice(`Draft invoice ${created.invoiceNumber} created.`)
           }}

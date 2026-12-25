@@ -4,6 +4,7 @@ import { type CurrencyCode, CurrencyCodeSchema } from '@hex/core/money'
 import type { ProjectStatus } from '@hex/core/states'
 import { ArrowRight, CheckCircle2, FolderOpen, Plus, Search, X, Zap } from 'lucide-react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { type FormEvent, useEffect, useRef, useState } from 'react'
 
 export interface SerializedProject {
@@ -104,6 +105,7 @@ export function ProjectsManager({
   clients,
   defaultCurrency,
 }: ProjectsManagerProps) {
+  const router = useRouter()
   const [projects, setProjects] = useState<SerializedProject[]>(initialProjects)
   const [total, setTotal] = useState<number>(initialTotal)
   const [summary, setSummary] = useState<ProjectSummaryCounts>(initialSummary)
@@ -282,7 +284,14 @@ export function ProjectsManager({
         setFormError(body?.error?.message ?? 'Could not create project.')
         return
       }
+      const created = (await res.json().catch(() => null)) as {
+        project?: { id?: string }
+      } | null
       setModalOpen(false)
+      if (created?.project?.id) {
+        router.push(`/dashboard/projects/${created.project.id}`)
+        return
+      }
       setSummary((prev) => ({
         ...prev,
         active: prev.active + 1,

@@ -1,5 +1,6 @@
 'use client'
 
+import { PasswordInput } from '@/components/password-input'
 import { authClient } from '@/lib/auth-client'
 import { readAuthQuery } from '@/lib/safe-next'
 import { Hexagon } from 'lucide-react'
@@ -123,9 +124,8 @@ export default function SignupPage() {
             >
               Password
             </label>
-            <input
+            <PasswordInput
               id="password"
-              type="password"
               required
               minLength={8}
               autoComplete="new-password"

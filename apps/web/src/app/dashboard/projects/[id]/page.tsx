@@ -2,7 +2,11 @@ import { ProjectDetail } from '@/components/project-detail'
 import { getDb } from '@/server/db'
 import { requirePageTenant } from '@/server/session'
 import { UuidParamSchema, hasAdminRole } from '@hex/core/schemas'
-import { DrizzleProjectRepository, DrizzleWorkspaceRepository } from '@hex/db'
+import {
+  DrizzleInvoiceRepository,
+  DrizzleProjectRepository,
+  DrizzleWorkspaceRepository,
+} from '@hex/db'
 import { notFound } from 'next/navigation'
 
 export const dynamic = 'force-dynamic'
@@ -21,13 +25,19 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
   }
 
   const db = getDb()
-  const [detail, settings] = await Promise.all([
+  const [detail, settings, invoiceResult] = await Promise.all([
     new DrizzleProjectRepository(db).findDetailById(tenant.organizationId, parsedId.data),
     new DrizzleWorkspaceRepository(db).getSettings(tenant.organizationId),
+    new DrizzleInvoiceRepository(db).list(tenant.organizationId, {
+      projectId: parsedId.data,
+      limit: 50,
+      offset: 0,
+    }),
   ])
   if (!detail) {
     notFound()
   }
+  const todayUtcIso = new Date().toISOString().slice(0, 10)
 
   return (
     <ProjectDetail
@@ -80,6 +90,20 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
         updatedAt: row.updatedAt.toISOString(),
       }))}
       initialChangeOrderSummary={detail.changeOrderSummary}
+      initialInvoices={invoiceResult.invoices.map((row) => {
+        const dueDate = row.dueDate ? row.dueDate.toISOString().slice(0, 10) : null
+        const effectiveStatus =
+          row.status === 'sent' && dueDate && dueDate < todayUtcIso ? 'overdue' : row.status
+        return {
+          id: row.id,
+          invoiceNumber: row.invoiceNumber,
+          status: effectiveStatus,
+          currency: row.currency,
+          totalMinor: row.totalMinor,
+          dueDate,
+          paidAt: row.paidAt ? row.paidAt.toISOString() : null,
+        }
+      })}
       defaultTaxRateBps={settings?.defaultTaxRateBps ?? 0}
       canManageLifecycle={hasAdminRole(tenant.roles)}
     />

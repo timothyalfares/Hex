@@ -1,5 +1,6 @@
 'use client'
 
+import { PasswordInput } from '@/components/password-input'
 import { authClient } from '@/lib/auth-client'
 import { readAuthQuery } from '@/lib/safe-next'
 import { Hexagon } from 'lucide-react'
@@ -115,9 +116,8 @@ export default function LoginPage() {
                 Forgot password?
               </Link>
             </div>
-            <input
+            <PasswordInput
               id="password"
-              type="password"
               required
               autoComplete="current-password"
               value={password}

@@ -679,6 +679,55 @@ export function PublicPortalView({
           </output>
         ) : null}
 
+        {/* Action-first summary strip when the client has pending items */}
+        {(() => {
+          const pendingMilestones = milestones.filter((m) => m.status === 'ready_for_review').length
+          const pendingChangeOrders = changeOrders.filter((co) => co.status === 'sent').length
+          const unpaidInvoices = invoices.filter(
+            (inv) => (inv.status === 'sent' || inv.status === 'overdue') && inv.totalMinor > 0,
+          ).length
+          if (pendingMilestones === 0 && pendingChangeOrders === 0 && unpaidInvoices === 0) {
+            return null
+          }
+          return (
+            <section
+              aria-label="Needs your attention"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/20 bg-primary-tint px-4 py-3.5 sm:px-5"
+            >
+              <p className="text-sm font-semibold text-on-surface">Needs your attention</p>
+              <div className="flex flex-wrap items-center gap-2">
+                {pendingMilestones > 0 ? (
+                  <a
+                    href="#portal-milestones"
+                    className="inline-flex min-h-9 items-center rounded-lg bg-surface-lowest px-3 py-1.5 text-xs font-semibold text-primary hover:bg-surface"
+                  >
+                    {pendingMilestones}{' '}
+                    {pendingMilestones === 1 ? 'milestone to review' : 'milestones to review'} →
+                  </a>
+                ) : null}
+                {pendingChangeOrders > 0 ? (
+                  <a
+                    href="#portal-change-orders"
+                    className="inline-flex min-h-9 items-center rounded-lg bg-surface-lowest px-3 py-1.5 text-xs font-semibold text-primary hover:bg-surface"
+                  >
+                    {pendingChangeOrders}{' '}
+                    {pendingChangeOrders === 1 ? 'change order' : 'change orders'} to review →
+                  </a>
+                ) : null}
+                {unpaidInvoices > 0 ? (
+                  <a
+                    href="#portal-invoices"
+                    className="inline-flex min-h-9 items-center rounded-lg px-3 py-1.5 text-xs font-semibold"
+                    style={{ backgroundColor: safeBrandColor, color: brandFg }}
+                  >
+                    {unpaidInvoices} {unpaidInvoices === 1 ? 'invoice due' : 'invoices due'} →
+                  </a>
+                ) : null}
+              </div>
+            </section>
+          )
+        })()}
+
         {/* Unified 4-column financial, milestone & change-order summary */}
         <section
           aria-label="Project summary"
@@ -751,7 +800,11 @@ export function PublicPortalView({
         </section>
 
         {/* Deliverable Milestones */}
-        <section aria-label="Deliverable milestones" className="space-y-4">
+        <section
+          id="portal-milestones"
+          aria-label="Deliverable milestones"
+          className="scroll-mt-6 space-y-4"
+        >
           <div>
             <h2 className="font-headline text-[22px] font-bold tracking-[-0.25px] text-on-surface">
               Deliverable milestones
@@ -880,7 +933,11 @@ export function PublicPortalView({
 
         {/* Change Orders */}
         {changeOrders.length > 0 ? (
-          <section aria-label="Change orders" className="space-y-4">
+          <section
+            id="portal-change-orders"
+            aria-label="Change orders"
+            className="scroll-mt-6 space-y-4"
+          >
             <div>
               <h2 className="font-headline text-[22px] font-bold tracking-[-0.25px] text-on-surface">
                 Change orders
@@ -1017,7 +1074,7 @@ export function PublicPortalView({
 
         {/* Invoices */}
         {invoices.length > 0 ? (
-          <section aria-label="Invoices" className="space-y-4">
+          <section id="portal-invoices" aria-label="Invoices" className="scroll-mt-6 space-y-4">
             <div>
               <h2 className="font-headline text-[22px] font-bold tracking-[-0.25px] text-on-surface">
                 Invoices

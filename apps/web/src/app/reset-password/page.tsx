@@ -1,5 +1,6 @@
 'use client'
 
+import { PasswordInput } from '@/components/password-input'
 import { authClient } from '@/lib/auth-client'
 import { Hexagon } from 'lucide-react'
 import Link from 'next/link'
@@ -146,9 +147,8 @@ export default function ResetPasswordPage() {
                 >
                   New password
                 </label>
-                <input
+                <PasswordInput
                   id="password"
-                  type="password"
                   required
                   minLength={8}
                   autoComplete="new-password"
