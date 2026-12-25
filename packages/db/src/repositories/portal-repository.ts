@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { canAcceptOnlinePayments } from '@hex/core/billing'
 import { buildIssuerSnapshot, canClientPayInvoice } from '@hex/core/business-profile'
 import {
   type PublicApproveChangeOrderInput,
@@ -141,6 +142,9 @@ export class DrizzlePortalRepository implements PortalRepository {
         projectCurrency: project.currency,
         orgName: organization.name,
         brandColor: workspaceSettings.brandColor,
+        stripeConnectAccountId: workspaceSettings.stripeConnectAccountId,
+        stripeConnectStatus: workspaceSettings.stripeConnectStatus,
+        stripeConnectChargesEnabled: workspaceSettings.stripeConnectChargesEnabled,
         clientName: client.name,
         clientCompany: client.company,
       })
@@ -204,6 +208,14 @@ export class DrizzlePortalRepository implements PortalRepository {
         currency: found.projectCurrency,
       },
       client: { name: found.clientName, company: found.clientCompany },
+      onlinePaymentsReady: canAcceptOnlinePayments(
+        {
+          accountId: found.stripeConnectAccountId ?? null,
+          status: found.stripeConnectStatus ?? 'not_connected',
+          chargesEnabled: Boolean(found.stripeConnectChargesEnabled),
+        },
+        true,
+      ),
       milestones: milestones.map(toPublicMilestoneDto),
       summary: computeMilestoneSummary(milestones, found.projectCurrency),
       changeOrders: visibleChangeOrders.map(toPublicChangeOrderDto),

@@ -2,6 +2,7 @@
 
 import { formatShortDate } from '@/lib/format'
 import {
+  type ConnectSummary,
   type PlanLimits,
   type PlanTier,
   STUDIO_CURRENCY,
@@ -23,7 +24,35 @@ interface BillingManagerProps {
   billingEnabled: boolean
   hasCustomer: boolean
   canManage: boolean
+  isOwner: boolean
   upgradedNotice: boolean
+  connect: ConnectSummary
+  connectNotice: 'return' | 'refresh' | null
+}
+
+function connectStatusMeta(status: ConnectSummary['status']): { label: string; className: string } {
+  switch (status) {
+    case 'active':
+      return {
+        label: 'Active — payouts enabled',
+        className: 'bg-success-container text-on-success-container border-success/20',
+      }
+    case 'pending':
+      return {
+        label: 'Onboarding incomplete',
+        className: 'bg-warning-container text-on-warning-container border-warning/30',
+      }
+    case 'restricted':
+      return {
+        label: 'Restricted',
+        className: 'bg-danger-container text-on-danger-container border-danger/20',
+      }
+    default:
+      return {
+        label: 'Not connected',
+        className: 'bg-surface-container text-on-surface-variant border-surface-highest',
+      }
+  }
 }
 
 function statusLabel(status: SubscriptionStatus): string {
@@ -76,9 +105,14 @@ export function BillingManager({
   billingEnabled,
   hasCustomer,
   canManage,
+  isOwner,
   upgradedNotice,
+  connect,
+  connectNotice,
 }: BillingManagerProps) {
-  const [busyAction, setBusyAction] = useState<'checkout' | 'portal' | null>(null)
+  const [busyAction, setBusyAction] = useState<
+    'checkout' | 'portal' | 'connect-onboarding' | 'connect-login' | null
+  >(null)
   const [error, setError] = useState<string | null>(null)
 
   const isActiveStudio = plan === 'studio' && subscriptionStatus === 'active'
@@ -119,6 +153,38 @@ export function BillingManager({
       setBusyAction(null)
     }
   }
+
+  async function launchConnectAction(action: 'onboarding' | 'login-link') {
+    const busyKey = action === 'onboarding' ? 'connect-onboarding' : 'connect-login'
+    setBusyAction(busyKey)
+    setError(null)
+    try {
+      const res = await fetch(`/api/v1/billing/connect/${action}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: '{}',
+      })
+      const data = (await res.json().catch(() => null)) as {
+        url?: string
+        error?: { message?: string }
+      } | null
+      if (!res.ok) {
+        setError(data?.error?.message ?? 'Unable to open Stripe Connect right now.')
+        return
+      }
+      if (!data?.url || !isSafeRedirectUrl(data.url)) {
+        setError('Received an invalid Stripe Connect redirect URL.')
+        return
+      }
+      window.location.assign(data.url)
+    } catch {
+      setError('Unable to reach the Stripe Connect service. Please try again.')
+    } finally {
+      setBusyAction(null)
+    }
+  }
+
+  const connectMeta = connectStatusMeta(connect.status)
 
   const projectRatio =
     limits.maxActiveProjects && limits.maxActiveProjects > 0
@@ -283,6 +349,80 @@ export function BillingManager({
                   className="rounded-lg border border-surface-highest bg-surface-lowest px-4 py-2.5 text-sm font-semibold text-on-surface transition-colors hover:bg-surface-container disabled:opacity-60"
                 >
                   {busyAction === 'portal' ? 'Opening billing portal…' : 'Manage billing'}
+                </button>
+              ) : null}
+            </>
+          )}
+        </div>
+      </section>
+
+      <section className="rounded-xl border border-surface-highest bg-surface-lowest p-6">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h2 className="font-headline text-xl font-bold text-on-surface">
+                Client Payouts (Stripe Connect)
+              </h2>
+              <span
+                className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${connectMeta.className}`}
+              >
+                {connectMeta.label}
+              </span>
+            </div>
+            <p className="text-sm text-on-surface-variant">
+              Collect invoice payments directly into your studio bank account from client portals.
+              Until connected, clients only see invoice details and bank transfer instructions.
+            </p>
+          </div>
+        </div>
+
+        {connectNotice === 'return' ? (
+          <div className="mt-4 rounded-lg border border-success/20 bg-success-container px-4 py-3 text-sm text-on-success-container">
+            Stripe onboarding returned — your payout status updates automatically once Stripe
+            verifies your account details.
+          </div>
+        ) : connectNotice === 'refresh' ? (
+          <div className="mt-4 rounded-lg border border-warning/30 bg-warning-container px-4 py-3 text-sm text-on-warning-container">
+            Your previous Stripe onboarding link expired. Click below to continue setup.
+          </div>
+        ) : null}
+
+        <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-surface-highest pt-5">
+          {!isOwner ? (
+            <p className="text-sm text-on-surface-variant">
+              Only the workspace owner can connect or manage Stripe payouts.
+            </p>
+          ) : !connect.configured ? (
+            <p className="text-sm text-on-surface-variant">
+              Platform Stripe payments are not configured in this environment.
+            </p>
+          ) : (
+            <>
+              {connect.status !== 'active' ? (
+                <button
+                  type="button"
+                  disabled={busyAction !== null}
+                  onClick={() => launchConnectAction('onboarding')}
+                  className="rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-on-primary transition-opacity hover:opacity-90 disabled:opacity-60"
+                >
+                  {busyAction === 'connect-onboarding'
+                    ? 'Redirecting to Stripe…'
+                    : connect.accountId
+                      ? 'Continue setup'
+                      : 'Connect Stripe account'}
+                </button>
+              ) : null}
+
+              {connect.accountId ? (
+                <button
+                  type="button"
+                  disabled={busyAction !== null}
+                  onClick={() => launchConnectAction('login-link')}
+                  className="rounded-lg border border-surface-highest bg-surface-lowest px-4 py-2.5 text-sm font-semibold text-on-surface transition-colors hover:bg-surface-container disabled:opacity-60"
+                >
+                  {busyAction === 'connect-login'
+                    ? 'Opening Stripe Express…'
+                    : 'Open Stripe Express dashboard'}
                 </button>
               ) : null}
             </>

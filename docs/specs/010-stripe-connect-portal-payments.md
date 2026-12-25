@@ -1,6 +1,6 @@
 # Spec 010: Stripe Connect Express — Direct Client Portal Payments
 
-- **Status:** Approved
+- **Status:** Implemented
 - **Phase:** Phase 3
 - **Date:** 2026-12-25
 

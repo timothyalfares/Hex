@@ -1,7 +1,7 @@
 import { BillingManager } from '@/components/billing-manager'
 import { SettingsTabs } from '@/components/settings-tabs'
 import { getDb } from '@/server/db'
-import { isBillingConfigured } from '@/server/services'
+import { isBillingConfigured, isPaymentsConfigured } from '@/server/services'
 import { requirePageTenant } from '@/server/session'
 import { getPlanLimits, getTrialDaysRemaining } from '@hex/core/billing'
 import { hasAdminRole } from '@hex/core/schemas'
@@ -12,14 +12,15 @@ export const dynamic = 'force-dynamic'
 export default async function BillingSettingsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ upgraded?: string }>
+  searchParams: Promise<{ upgraded?: string; connect?: string }>
 }) {
   const { tenant } = await requirePageTenant()
   const params = await searchParams
   const repo = new DrizzleBillingRepository(getDb())
-  const [state, usage] = await Promise.all([
+  const [state, usage, connectState] = await Promise.all([
     repo.getBillingState(tenant.organizationId),
     repo.getUsageCounts(tenant.organizationId),
+    repo.getConnectState(tenant.organizationId),
   ])
   const now = new Date()
 
@@ -48,7 +49,18 @@ export default async function BillingSettingsPage({
         billingEnabled={isBillingConfigured()}
         hasCustomer={Boolean(state.stripeCustomerId)}
         canManage={hasAdminRole(tenant.roles)}
+        isOwner={tenant.roles.includes('owner')}
         upgradedNotice={params.upgraded === '1'}
+        connect={{
+          configured: isPaymentsConfigured(),
+          accountId: connectState.accountId,
+          status: connectState.status,
+          chargesEnabled: connectState.chargesEnabled,
+          payoutsEnabled: connectState.payoutsEnabled,
+        }}
+        connectNotice={
+          params.connect === 'return' || params.connect === 'refresh' ? params.connect : null
+        }
       />
     </div>
   )

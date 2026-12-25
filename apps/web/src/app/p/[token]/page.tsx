@@ -5,6 +5,7 @@ import {
   checkRateLimitSafe,
   extractClientIp,
   getRateLimitPort,
+  isPaymentsConfigured,
 } from '@/server/services'
 import { PORTAL_TOKEN_REGEX } from '@hex/core/projects'
 import { DrizzlePortalRepository } from '@hex/db'
@@ -92,6 +93,7 @@ export default async function PublicPortalPage({ params }: PublicPortalPageProps
         name: portal.client.name,
         company: portal.client.company,
       }}
+      onlinePaymentsEnabled={isPaymentsConfigured() && Boolean(portal.onlinePaymentsReady)}
       initialMilestones={portal.milestones.map((row) => ({
         id: row.id,
         title: row.title,

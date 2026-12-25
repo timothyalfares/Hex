@@ -215,6 +215,10 @@ export function isBillingConfigured(): boolean {
   )
 }
 
+export function isPaymentsConfigured(): boolean {
+  return Boolean(process.env.STRIPE_SECRET_KEY?.trim() && process.env.STRIPE_WEBHOOK_SECRET?.trim())
+}
+
 export function getAppBaseUrl(): string {
   const raw = process.env.NEXT_PUBLIC_APP_URL?.trim() || process.env.BETTER_AUTH_URL?.trim()
   if (!raw) {

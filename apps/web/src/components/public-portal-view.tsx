@@ -101,6 +101,7 @@ interface PublicPortalViewProps {
   initialWorkspace: SerializedPortalWorkspace
   initialProject: SerializedPortalProject
   initialClient: SerializedPortalClient
+  onlinePaymentsEnabled?: boolean
   initialMilestones: SerializedPortalMilestone[]
   initialSummary: MilestoneSummary
   initialChangeOrders: SerializedPortalChangeOrder[]
@@ -201,6 +202,7 @@ export function PublicPortalView({
   initialWorkspace,
   initialProject,
   initialClient,
+  onlinePaymentsEnabled = false,
   initialMilestones,
   initialSummary,
   initialChangeOrders,
@@ -1098,7 +1100,9 @@ export function PublicPortalView({
                 {invoices.map((inv) => {
                   const style = INVOICE_STATUS_STYLES[inv.status]
                   const canPay =
-                    (inv.status === 'sent' || inv.status === 'overdue') && inv.totalMinor > 0
+                    onlinePaymentsEnabled &&
+                    (inv.status === 'sent' || inv.status === 'overdue') &&
+                    inv.totalMinor > 0
                   const isPaying = payingInvoiceId === inv.id
 
                   return (

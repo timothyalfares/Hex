@@ -218,6 +218,7 @@ export interface PublicPortalView {
     name: string
     company: string | null
   }
+  onlinePaymentsReady?: boolean
   milestones: PublicPortalMilestoneDTO[]
   summary: MilestoneSummary
   changeOrders: PublicPortalChangeOrderDTO[]
