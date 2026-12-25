@@ -7,6 +7,7 @@ import type {
   PublicDeclineChangeOrderInput,
   UpdateChangeOrderInput,
 } from '@hex/core/change-orders'
+import type { ImportMilestoneItemInput } from '@hex/core/milestone-import'
 import type { CurrencyCode } from '@hex/core/money'
 import type {
   AgencyMilestoneStatus,
@@ -268,6 +269,13 @@ export interface ProjectRepository {
  * (`409 PROJECT_ARCHIVED | PROJECT_COMPLETED | MILESTONE_LOCKED`) or `InvalidStateTransitionError`.
  * Returns `null` (or `false` on `delete`) when the project or milestone does not exist in `organizationId`.
  */
+export interface ImportMilestonesResult {
+  milestones: MilestoneRecord[]
+  count: number
+  totalMinor: number
+  currency: CurrencyCode
+}
+
 export interface MilestoneRepository {
   create(
     organizationId: string,
@@ -275,6 +283,12 @@ export interface MilestoneRepository {
     projectId: string,
     input: CreateMilestoneInput,
   ): Promise<MilestoneRecord | null>
+  createMany(
+    organizationId: string,
+    actorId: string,
+    projectId: string,
+    items: readonly ImportMilestoneItemInput[],
+  ): Promise<ImportMilestonesResult | null>
   update(
     organizationId: string,
     actorId: string,

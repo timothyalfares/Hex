@@ -75,6 +75,7 @@ Hex/
   - *Slice 14 (Done):* Optional deliverable/preview links (`PF-009` Part 2 — `https://`-only URLs + auto-labeled external buttons on milestones, change orders & `/p/[token]`)
   - *Slice 15 (Done):* Signed approval & change-order PDF receipts (`PF-010` — branded print-to-PDF certificate on dashboard & `/p/[token]`, zero DB migration)
   - *Slice 16 (Done):* Live `/dashboard` Scope & Cash Overview (`PF-012` — auto-detected onboarding checklist, 4-card multi-currency KPIs, draft-invoice nudge, AR aging buckets, 3 capped action queues with inline reminders, zero DB migration)
-  - *Next Planned:* SOW-to-milestone importer (`PF-004`), reshaped Baseline Scope Lock + Deposit (`PF-011`), optional preview screenshot (`PF-013`), and durable `pg-boss` reminders.
+  - *Slice 17 (Done):* Fast SOW-to-Milestone Importer (`PF-004` — deterministic browser-side CSV/TSV/markdown/pipe/bullet/multi-line parser, `BigInt` minor-unit math, summary-row auto-uncheck, duplicate-title warnings, atomic append-only bulk import, zero DB migration)
+  - *Next Planned:* Reshaped Baseline Scope Lock + Deposit (`PF-011`), optional preview screenshot (`PF-013`), AI PDF/DOCX SOW drop (`PF-014` with `PF-008`), and durable `pg-boss` reminders.
 - **Phase 3 (AWS Deployment — Optional Future):** Swap adapters to S3/SES/SQS, deploy RDS + compute + Secrets Manager via AWS CDK or SST v3.
 - **Phase 4 (Optional Expansion):** Activate dormant booking/scheduling tables, AI change-order drafting (`packages/ai`), Xero/QuickBooks sync, and milestone escrow holds.

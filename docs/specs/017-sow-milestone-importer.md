@@ -1,6 +1,6 @@
 # Spec 017: Fast SOW-to-Milestone Importer (`PF-004`)
 
-- **Status:** Approved
+- **Status:** Implemented
 - **Phase:** Phase 2
 - **Date:** 2026-12-26
 
@@ -73,7 +73,7 @@ Adding a **deterministic SOW / CSV Milestone Importer** lets teams paste bullets
   - `402 TRIAL_EXPIRED`: workspace billing inactive (handled by existing `/v1/*` middleware).
   - `404 NOT_FOUND`: project does not exist or belongs to another `organizationId`.
   - `409 PROJECT_COMPLETED` / `PROJECT_ARCHIVED`: parent project is not writable (`assertProjectWritable`).
-  - `409 INVALID_SORT_ORDER` (or `400`): if appending `items.length` would exceed `INT4_MAX` `sortOrder`.
+  - `400 VALIDATION_ERROR`: malformed JSON, empty/oversized list, invalid date, non-integer/negative/out-of-range `amountMinor`, unknown fields, or `sortOrder` overflow past `INT4_MAX`.
 
 ## 5. Edge Cases & Security
 
@@ -95,8 +95,8 @@ Adding a **deterministic SOW / CSV Milestone Importer** lets teams paste bullets
 
 ## 7. Acceptance Criteria & Tests
 
-- [ ] Unit tests in `@hex/core` covering CSV (quoted commas, headers), TSV, markdown tables, pipe lines, bullet/numbered SOW lines, multi-line PDF/Docs paste (`Title\n$4,000`), `Total`/`Subtotal`/`GST`/`VAT` summary-row flagging, duplicate-title detection (within-batch + existing titles), string-to-minor-unit parsing (`$4k`, `$4,250.50`, rejecting `> 2` decimals & negative values), currency mismatch warnings, invalid calendar dates, `> 50` row cap, and `> 32_000` char cap
-- [ ] Repository tests verifying atomic all-or-nothing `createMany`, contiguous `sortOrder` continuation, cross-tenant `null`, read-only project `409`, currency forced to `parentProject.currency`, and non-PII `audit_log` writes
-- [ ] API integration tests for `POST /v1/projects/:id/milestones/import` (`201`, `400`, `401`, `404`, `409`)
+- [x] Unit tests in `@hex/core` covering CSV (quoted commas, headers), TSV, markdown tables, pipe lines, bullet/numbered SOW lines, multi-line PDF/Docs paste (`Title\n$4,000`), `Total`/`Subtotal`/`GST`/`VAT` summary-row flagging, duplicate-title detection (within-batch + existing titles), string-to-minor-unit parsing (`$4k`, `$4,250.50`, rejecting `> 2` decimals & negative values), currency mismatch warnings, invalid calendar dates, `> 50` row cap, and `> 32_000` char cap
+- [x] Repository tests verifying atomic all-or-nothing `createMany`, contiguous `sortOrder` continuation, cross-tenant `null`, read-only project `409`, currency forced to `parentProject.currency`, and non-PII `audit_log` writes
+- [x] API integration tests for `POST /v1/projects/:id/milestones/import` (`201`, `400`, `401`, `404`, `409`)
 - [ ] UI smoke check on `/dashboard/projects/[id]` (paste + local `.csv` file + inline edit + remove row + successful import)
-- [ ] `pnpm verify` exits `0`
+- [x] `pnpm verify` exits `0`

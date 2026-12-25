@@ -1,3 +1,5 @@
+import { type ImportMilestoneItemInput, MAX_IMPORT_MILESTONES } from '@hex/core/milestone-import'
+import { addMoney, money } from '@hex/core/money'
 import type {
   AgencyMilestoneStatus,
   CreateMilestoneInput,
@@ -8,7 +10,7 @@ import { INT4_MAX } from '@hex/core/validation'
 import { and, eq, sql } from 'drizzle-orm'
 import type { Database } from '../client'
 import { RepoError, getPostgresErrorCode } from '../errors'
-import { milestone, project } from '../schema'
+import { auditLog, milestone, project } from '../schema'
 import {
   assertAdjustedScopeNonNegative,
   assertProjectWritable,
@@ -16,7 +18,7 @@ import {
   normalizeDeliverableInput,
   writeAuditLog,
 } from './helpers'
-import type { MilestoneRecord, MilestoneRepository } from './project-types'
+import type { ImportMilestonesResult, MilestoneRecord, MilestoneRepository } from './project-types'
 
 export class DrizzleMilestoneRepository implements MilestoneRepository {
   constructor(private readonly db: Database) {}
@@ -90,6 +92,113 @@ export class DrizzleMilestoneRepository implements MilestoneRepository {
       })
 
       return created
+    })
+  }
+
+  async createMany(
+    organizationId: string,
+    actorId: string,
+    projectId: string,
+    items: readonly ImportMilestoneItemInput[],
+  ): Promise<ImportMilestonesResult | null> {
+    if (items.length === 0 || items.length > MAX_IMPORT_MILESTONES) {
+      throw new RepoError(
+        400,
+        'VALIDATION_ERROR',
+        `Import between 1 and ${MAX_IMPORT_MILESTONES} milestones at a time.`,
+      )
+    }
+
+    return this.db.transaction(async (tx) => {
+      const [parentProject] = await tx
+        .select({ id: project.id, status: project.status, currency: project.currency })
+        .from(project)
+        .where(and(eq(project.id, projectId), eq(project.organizationId, organizationId)))
+        .for('update')
+        .limit(1)
+
+      if (!parentProject) return null
+      assertProjectWritable(parentProject.status)
+
+      const [maxRow] = await tx
+        .select({
+          nextOrder: sql<string>`COALESCE(MAX(${milestone.sortOrder})::bigint + 1, 0)`,
+        })
+        .from(milestone)
+        .where(
+          and(eq(milestone.projectId, projectId), eq(milestone.organizationId, organizationId)),
+        )
+
+      const baseSortOrder = BigInt(maxRow?.nextOrder ?? '0')
+      const lastSortOrder = baseSortOrder + BigInt(items.length - 1)
+      if (lastSortOrder > BigInt(INT4_MAX)) {
+        throw new RepoError(
+          400,
+          'VALIDATION_ERROR',
+          'Appending these milestones would exceed the maximum sort order.',
+        )
+      }
+
+      const values = items.map((item, idx) => ({
+        organizationId,
+        projectId,
+        title: item.title,
+        description: item.description ?? null,
+        deliverableUrl: null,
+        deliverableLabel: null,
+        dueDate: item.dueDate ?? null,
+        amountMinor: item.amountMinor,
+        currency: parentProject.currency,
+        sortOrder: Number(baseSortOrder + BigInt(idx)),
+        status: 'pending' as const,
+      }))
+
+      const created = await tx.insert(milestone).values(values).returning()
+      if (created.length !== items.length) {
+        throw new Error('Failed to import all milestone records.')
+      }
+
+      let total = money(0, parentProject.currency)
+      for (const row of created) {
+        total = addMoney(total, money(row.amountMinor, parentProject.currency))
+      }
+
+      await tx.insert(auditLog).values([
+        ...created.map((row) => ({
+          organizationId,
+          actorId,
+          actorType: 'user' as const,
+          action: 'milestone.created',
+          entityType: 'milestone',
+          entityId: row.id,
+          metadata: {
+            amountMinor: row.amountMinor,
+            currency: row.currency,
+            sortOrder: row.sortOrder,
+            source: 'sow_import',
+          },
+        })),
+        {
+          organizationId,
+          actorId,
+          actorType: 'user' as const,
+          action: 'milestone.bulk_imported',
+          entityType: 'project',
+          entityId: projectId,
+          metadata: {
+            count: created.length,
+            totalMinor: total.amountMinor,
+            currency: parentProject.currency,
+          },
+        },
+      ])
+
+      return {
+        milestones: created,
+        count: created.length,
+        totalMinor: total.amountMinor,
+        currency: parentProject.currency,
+      }
     })
   }
 

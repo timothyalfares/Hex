@@ -1,5 +1,6 @@
 import { getPlanLimits } from '@hex/core/billing'
 import { buildMilestoneReviewEmail } from '@hex/core/emails'
+import { ImportMilestonesSchema } from '@hex/core/milestone-import'
 import type { EmailPort, RateLimitPort } from '@hex/core/ports'
 import {
   CreateMilestoneSchema,
@@ -59,6 +60,43 @@ export function registerMilestoneRoutes(
       return errorResponse(c, 404, 'NOT_FOUND', 'Project not found.')
     }
     return c.json({ milestone: created }, 201)
+  })
+
+  app.post('/v1/projects/:id/milestones/import', async (c) => {
+    const tenant = c.get('tenant')
+    const parsedProjectId = parseUuidParam(c, 'id', 'project')
+    if (!parsedProjectId.ok) {
+      return parsedProjectId.response
+    }
+
+    const rawBody = await parseJsonBody(c)
+    if (!rawBody.ok) {
+      return errorResponse(c, 400, 'VALIDATION_ERROR', 'Malformed JSON request body.')
+    }
+
+    const parsed = ImportMilestonesSchema.safeParse(rawBody.data)
+    if (!parsed.success) {
+      return errorResponse(
+        c,
+        400,
+        'VALIDATION_ERROR',
+        parsed.error.issues[0]?.message ?? 'Invalid milestone import payload.',
+        zodFieldErrors(parsed.error),
+      )
+    }
+
+    const imported = await milestoneRepo().createMany(
+      tenant.organizationId,
+      tenant.userId,
+      parsedProjectId.id,
+      parsed.data.items,
+    )
+    if (!imported) {
+      return errorResponse(c, 404, 'NOT_FOUND', 'Project not found.')
+    }
+
+    c.header('Cache-Control', 'no-store')
+    return c.json(imported, 201)
   })
 
   app.patch('/v1/projects/:id/milestones/:milestoneId', async (c) => {

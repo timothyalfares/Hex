@@ -63,6 +63,7 @@ function makeMilestoneRecord(overrides?: Partial<MilestoneRecord>): MilestoneRec
 function createMockMilestoneRepo() {
   return {
     create: vi.fn<MilestoneRepository['create']>(),
+    createMany: vi.fn<MilestoneRepository['createMany']>(),
     update: vi.fn<MilestoneRepository['update']>(),
     transitionStatus: vi.fn<MilestoneRepository['transitionStatus']>(),
     delete: vi.fn<MilestoneRepository['delete']>(),
@@ -464,6 +465,118 @@ describe('Hono /api/v1/projects/:id/milestones routes', () => {
       const blocked = await app.request(`/api/v1/projects/${projectId}/milestones/${milestoneId}`, {
         method: 'DELETE',
         headers: { origin: 'http://localhost:3000' },
+      })
+      expect(blocked.status).toBe(409)
+      expect((await blocked.json()).error.code).toBe(code)
+    }
+  })
+
+  it('POST /milestones/import enforces auth/CSRF/strict validation and maps 201/404/409', async () => {
+    const app = buildApp()
+    const projectId = randomUUID()
+
+    resolution = { status: 'unauthenticated' }
+    const unauth = await app.request(`/api/v1/projects/${projectId}/milestones/import`, {
+      method: 'POST',
+      headers: ORIGIN_HEADERS,
+      body: JSON.stringify({ items: [{ title: 'Discovery', amountMinor: 400_000 }] }),
+    })
+    expect(unauth.status).toBe(401)
+    expect((await unauth.json()).error.code).toBe('UNAUTHORIZED')
+
+    resolution = { status: 'ok', tenant: makeTenant('org-a', ['owner']) }
+    const csrf = await app.request(`/api/v1/projects/${projectId}/milestones/import`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin: 'https://evil.example.com' },
+      body: JSON.stringify({ items: [{ title: 'Discovery', amountMinor: 400_000 }] }),
+    })
+    expect(csrf.status).toBe(403)
+    expect((await csrf.json()).error.code).toBe('CSRF_FORBIDDEN')
+
+    const badId = await app.request('/api/v1/projects/not-a-uuid/milestones/import', {
+      method: 'POST',
+      headers: ORIGIN_HEADERS,
+      body: JSON.stringify({ items: [{ title: 'Discovery', amountMinor: 400_000 }] }),
+    })
+    expect(badId.status).toBe(400)
+
+    const badJson = await app.request(`/api/v1/projects/${projectId}/milestones/import`, {
+      method: 'POST',
+      headers: ORIGIN_HEADERS,
+      body: '{bad',
+    })
+    expect(badJson.status).toBe(400)
+
+    for (const payload of [
+      { items: [] },
+      { items: [{ title: 'Bad\nTitle', amountMinor: 100 }] },
+      { items: [{ title: 'Neg', amountMinor: -1 }] },
+      { items: [{ title: 'Spoof currency', amountMinor: 100, currency: 'EUR' }] },
+      { items: [{ title: 'Valid', amountMinor: 100 }], organizationId: 'org-b' },
+      {
+        items: Array.from({ length: 51 }, (_, i) => ({ title: `P${i}`, amountMinor: 100 })),
+      },
+    ]) {
+      const invalid = await app.request(`/api/v1/projects/${projectId}/milestones/import`, {
+        method: 'POST',
+        headers: ORIGIN_HEADERS,
+        body: JSON.stringify(payload),
+      })
+      expect(invalid.status).toBe(400)
+      expect((await invalid.json()).error.code).toBe('VALIDATION_ERROR')
+    }
+    expect(repo.createMany).not.toHaveBeenCalled()
+
+    resolution = { status: 'ok', tenant: makeTenant('org-a', ['member']) }
+    const createdRows = [
+      makeMilestoneRecord({ projectId, title: 'Discovery', amountMinor: 400_000, sortOrder: 0 }),
+      makeMilestoneRecord({ projectId, title: 'Launch', amountMinor: 250_050, sortOrder: 1 }),
+    ]
+    repo.createMany.mockResolvedValueOnce({
+      milestones: createdRows,
+      count: 2,
+      totalMinor: 650_050,
+      currency: 'AUD',
+    })
+
+    const okRes = await app.request(`/api/v1/projects/${projectId}/milestones/import`, {
+      method: 'POST',
+      headers: ORIGIN_HEADERS,
+      body: JSON.stringify({
+        items: [
+          { title: 'Discovery', dueDate: '2027-01-15', amountMinor: 400_000 },
+          { title: 'Launch', amountMinor: 250_050 },
+        ],
+      }),
+    })
+    expect(okRes.status).toBe(201)
+    expect(okRes.headers.get('cache-control')).toBe('no-store')
+    expect(repo.createMany).toHaveBeenCalledWith('org-a', 'user-org-a', projectId, [
+      { title: 'Discovery', dueDate: new Date('2027-01-15T00:00:00.000Z'), amountMinor: 400_000 },
+      { title: 'Launch', amountMinor: 250_050 },
+    ])
+    const body = await okRes.json()
+    expect(body.count).toBe(2)
+    expect(body.totalMinor).toBe(650_050)
+    expect(body.currency).toBe('AUD')
+
+    repo.createMany.mockResolvedValueOnce(null)
+    expect(
+      (
+        await app.request(`/api/v1/projects/${projectId}/milestones/import`, {
+          method: 'POST',
+          headers: ORIGIN_HEADERS,
+          body: JSON.stringify({ items: [{ title: 'Discovery', amountMinor: 100 }] }),
+        })
+      ).status,
+    ).toBe(404)
+
+    for (const code of ['PROJECT_COMPLETED', 'PROJECT_ARCHIVED'] as const) {
+      repo.createMany.mockRejectedValueOnce(new RepoError(409, code, 'Read-only project.'))
+      const blocked = await app.request(`/api/v1/projects/${projectId}/milestones/import`, {
+        method: 'POST',
+        headers: ORIGIN_HEADERS,
+        body: JSON.stringify({ items: [{ title: 'Discovery', amountMinor: 100 }] }),
       })
       expect(blocked.status).toBe(409)
       expect((await blocked.json()).error.code).toBe(code)

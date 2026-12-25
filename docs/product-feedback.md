@@ -11,7 +11,7 @@ Living record of strategic reviews, simulated/real buyer & advisor panels, and u
 | `PF-001` | **30-second Change Order flow** (`< 2 min` from Slack request to shareable client approval link with price + days delta) | Agency Buyer CEO, FinTech Strategy CEO | Phase 1 (Slice 3) | Planned |
 | `PF-002` | **Zero-login tokenized client portal (`/p/[token]`)** so clients approve milestones and change orders in one click without creating accounts | Bootstrapped CEO, Agency Buyer CEO | Phase 1 (Slice 2–3) | Planned |
 | `PF-003` | **Accounting-friendly CSV/PDF exports** instead of forcing agencies to rip out Xero or QuickBooks | Bootstrapped CEO, Agency Buyer CEO | Phase 1 (Slice 4) | Planned |
-| `PF-004` | **Fast SOW-to-milestone importer** (reduce mid-project adoption friction when onboarding live engagements) | FinTech Strategy CEO | Phase 2 | Spec 017 (Draft) |
+| `PF-004` | **Fast SOW-to-milestone importer** (reduce mid-project adoption friction when onboarding live engagements) | FinTech Strategy CEO | Phase 2 | Done (Spec 017) |
 | `PF-005` | **Baseline proposals that auto-seed milestones** upon client acceptance | FinTech Strategy CEO | Phase 2 | Planned |
 | `PF-006` | **Native Xero / QuickBooks sync** so Hex acts as the commercial sign-off layer alongside existing accounting ERPs | Agency Buyer CEO, FinTech Strategy CEO | Phase 4 | Backlog |
 | `PF-007` | **Milestone escrow holds & instant payouts** (leverage audit-logged approval state machine for higher FinTech pricing power) | FinTech Strategy CEO | Phase 4 | Backlog |

@@ -20,6 +20,7 @@ import {
   CheckCircle2,
   Copy,
   ExternalLink,
+  FileSpreadsheet,
   FileText,
   Link2,
   Lock,
@@ -38,6 +39,7 @@ import { type FormEvent, useEffect, useState } from 'react'
 import { ConfirmDialog } from './confirm-dialog'
 import { DeliverableLinkPill } from './deliverable-link-pill'
 import { GenerateInvoiceModal } from './generate-invoice-modal'
+import { ImportMilestonesModal } from './import-milestones-modal'
 import {
   ProjectChangeOrders,
   type SerializedChangeOrder,
@@ -255,6 +257,7 @@ export function ProjectDetail({
   const [msDeliverableLabel, setMsDeliverableLabel] = useState('')
   const [msSaving, setMsSaving] = useState(false)
   const [msFormError, setMsFormError] = useState<string | null>(null)
+  const [importModalOpen, setImportModalOpen] = useState(false)
   const [invoiceModalOpen, setInvoiceModalOpen] = useState(false)
 
   const isReadOnly = project.status === 'completed' || project.status === 'archived'
@@ -914,19 +917,33 @@ export function ProjectDetail({
           </div>
 
           {!isReadOnly ? (
-            <button
-              type="button"
-              disabled={busyKey !== null}
-              onClick={openCreateMilestoneModal}
-              className={`inline-flex w-fit items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50 ${
-                canGenerateInvoice
-                  ? 'border border-surface-highest bg-surface-lowest text-on-surface hover:bg-surface-container'
-                  : 'bg-primary text-on-primary hover:bg-primary-container'
-              }`}
-            >
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              Add milestone
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={busyKey !== null}
+                onClick={() => {
+                  clearFeedback()
+                  setImportModalOpen(true)
+                }}
+                className="inline-flex w-fit items-center gap-1.5 rounded-lg border border-surface-highest bg-surface-lowest px-3.5 py-2 text-sm font-semibold text-on-surface transition-colors duration-150 hover:bg-surface-container focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50"
+              >
+                <FileSpreadsheet className="h-4 w-4 text-primary" aria-hidden="true" />
+                Import from SOW / CSV
+              </button>
+              <button
+                type="button"
+                disabled={busyKey !== null}
+                onClick={openCreateMilestoneModal}
+                className={`inline-flex w-fit items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50 ${
+                  canGenerateInvoice
+                    ? 'border border-surface-highest bg-surface-lowest text-on-surface hover:bg-surface-container'
+                    : 'bg-primary text-on-primary hover:bg-primary-container'
+                }`}
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                Add milestone
+              </button>
+            </div>
           ) : null}
         </div>
 
@@ -938,15 +955,29 @@ export function ProjectDetail({
               portal.
             </p>
             {!isReadOnly ? (
-              <button
-                type="button"
-                disabled={busyKey !== null}
-                onClick={openCreateMilestoneModal}
-                className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-on-primary transition-colors duration-150 hover:bg-primary-container disabled:opacity-50"
-              >
-                <Plus className="h-4 w-4" aria-hidden="true" />
-                Add first milestone
-              </button>
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+                <button
+                  type="button"
+                  disabled={busyKey !== null}
+                  onClick={openCreateMilestoneModal}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-on-primary transition-colors duration-150 hover:bg-primary-container disabled:opacity-50"
+                >
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  Add first milestone
+                </button>
+                <button
+                  type="button"
+                  disabled={busyKey !== null}
+                  onClick={() => {
+                    clearFeedback()
+                    setImportModalOpen(true)
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-surface-highest bg-surface-lowest px-4 py-2 text-sm font-semibold text-on-surface transition-colors duration-150 hover:bg-surface-container disabled:opacity-50"
+                >
+                  <FileSpreadsheet className="h-4 w-4 text-primary" aria-hidden="true" />
+                  Import from SOW / CSV
+                </button>
+              </div>
             ) : null}
           </div>
         ) : (
@@ -1592,6 +1623,25 @@ export function ProjectDetail({
             }
             setLastCreatedInvoice({ id: created.id, invoiceNumber: created.invoiceNumber })
             setNotice(`Draft invoice ${created.invoiceNumber} created.`)
+          }}
+        />
+      ) : null}
+
+      {importModalOpen ? (
+        <ImportMilestonesModal
+          projectId={project.id}
+          currency={project.currency}
+          existingTitles={milestones.map((m) => m.title)}
+          onClose={() => setImportModalOpen(false)}
+          onImported={async (result) => {
+            setImportModalOpen(false)
+            setError(null)
+            const refreshed = await refreshDetail()
+            setNotice(
+              refreshed
+                ? `Imported ${result.count} ${result.count === 1 ? 'milestone' : 'milestones'} (${formatMoney(money(result.totalMinor, result.currency))}).`
+                : `Imported ${result.count} ${result.count === 1 ? 'milestone' : 'milestones'} — refresh to view latest list.`,
+            )
           }}
         />
       ) : null}
