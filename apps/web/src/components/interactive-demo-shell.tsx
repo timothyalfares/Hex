@@ -11,19 +11,23 @@ import {
 import { formatMoney, money } from '@hex/core/money'
 import {
   ArrowRight,
+  Building2,
   Check,
   CheckCircle2,
-  ClipboardList,
   Copy,
+  Eye,
   Link2,
+  Plus,
   RotateCcw,
+  Send,
   Sparkles,
-  X,
 } from 'lucide-react'
 import Link from 'next/link'
-import { useState } from 'react'
+import { type FormEvent, useState } from 'react'
 import { PortalInvoiceView } from './portal-invoice-view'
 import { type PortalDemoActions, PublicPortalView } from './public-portal-view'
+
+type DemoTab = 'client' | 'agency'
 
 const AUDIT_TIME_FORMATTER = new Intl.DateTimeFormat('en-US', {
   month: 'short',
@@ -82,13 +86,20 @@ function StepPill({
 
 export function InteractiveDemoShell() {
   const [state, setState] = useState(createInitialDemoPortalState)
+  const [activeTab, setActiveTab] = useState<DemoTab>('client')
   const [activeInvoiceId, setActiveInvoiceId] = useState<string | null>(null)
-  const [agencyOpen, setAgencyOpen] = useState(false)
   const [copiedDemoLink, setCopiedDemoLink] = useState(false)
+
+  // Quick change-order composer on the Agency tab
+  const [coTitle, setCoTitle] = useState('')
+  const [coDollars, setCoDollars] = useState('1500')
+  const [coDays, setCoDays] = useState('2')
+  const [coError, setCoError] = useState<string | null>(null)
+  const [coNotice, setCoNotice] = useState<string | null>(null)
 
   const summaries = getDemoSummaries(state)
   const steps = getDemoStepStatus(state)
-  const paidInvoicesCount = state.invoices.filter((inv) => inv.status === 'paid').length
+  const currency = state.project.currency
   const activeInvoiceDetail = activeInvoiceId ? getDemoInvoiceDetail(state, activeInvoiceId) : null
 
   function dispatch(action: DemoPortalAction): { ok: true } | { ok: false; error: string } {
@@ -103,18 +114,30 @@ export function InteractiveDemoShell() {
   function handleReset() {
     setState(createInitialDemoPortalState())
     setActiveInvoiceId(null)
-    setAgencyOpen(false)
+    setActiveTab('client')
+    setCoTitle('')
+    setCoDollars('1500')
+    setCoDays('2')
+    setCoError(null)
+    setCoNotice(null)
+  }
+
+  function switchTab(next: DemoTab) {
+    setActiveTab(next)
+    if (next === 'agency') {
+      setActiveInvoiceId(null)
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
   function jumpToSection(sectionId: string) {
+    setActiveTab('client')
     if (activeInvoiceId) {
       setActiveInvoiceId(null)
-      window.setTimeout(() => {
-        document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-      }, 60)
-      return
     }
-    document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    window.setTimeout(() => {
+      document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }, 60)
   }
 
   async function handleCopyDemoLink() {
@@ -125,6 +148,37 @@ export function InteractiveDemoShell() {
     } catch {
       // Clipboard may be unavailable in restricted contexts.
     }
+  }
+
+  function handleCreateChangeOrder(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setCoError(null)
+    setCoNotice(null)
+
+    const parsedDollars = Number(coDollars)
+    if (!Number.isFinite(parsedDollars) || parsedDollars === 0) {
+      setCoError('Enter a non-zero price adjustment in dollars.')
+      return
+    }
+    const parsedDays = Number(coDays)
+    if (!Number.isInteger(parsedDays)) {
+      setCoError('Enter whole days for timeline impact.')
+      return
+    }
+
+    const result = dispatch({
+      type: 'CREATE_CHANGE_ORDER',
+      title: coTitle,
+      amountDeltaMinor: Math.round(parsedDollars * 100),
+      daysDelta: parsedDays,
+    })
+    if (!result.ok) {
+      setCoError(result.error)
+      return
+    }
+
+    setCoNotice(`Sent "${coTitle.trim()}" to the client portal. Switch tabs to approve it.`)
+    setCoTitle('')
   }
 
   const demoActions: PortalDemoActions = {
@@ -145,57 +199,56 @@ export function InteractiveDemoShell() {
 
   return (
     <div className="min-h-screen bg-surface-low text-on-surface">
-      {/* Persistent guided demo bar (hidden when printing invoice PDF) */}
+      {/* Persistent 2-tab demo switcher bar (hidden when printing invoice PDF) */}
       <div className="sticky top-0 z-40 border-b border-outline-variant/60 bg-surface-lowest/95 backdrop-blur-md print:hidden">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2.5 px-4 py-2.5 sm:px-6">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2.5">
             <Link
               href="/"
-              className="inline-flex items-center gap-1.5 rounded-full bg-primary px-2.5 py-1 text-xs font-semibold text-on-primary transition hover:bg-primary-container"
+              className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary transition hover:bg-primary/15"
             >
               <Sparkles className="h-3 w-3" aria-hidden="true" />
-              Interactive demo
+              Hex demo
             </Link>
 
-            <div className="hidden items-center gap-1.5 md:flex">
-              <StepPill
-                index={1}
-                label="Approve change order"
-                done={steps.changeOrderDone}
-                active={steps.nextHighlight === 'change-order'}
-                onClick={() => jumpToSection('portal-change-orders')}
-              />
-              <StepPill
-                index={2}
-                label="Sign off milestone"
-                done={steps.milestoneDone}
-                active={steps.nextHighlight === 'milestone'}
-                onClick={() => jumpToSection('portal-milestones')}
-              />
-              <StepPill
-                index={3}
-                label="Simulate payment"
-                done={steps.invoiceDone}
-                active={steps.nextHighlight === 'invoice'}
-                onClick={() => jumpToSection('portal-invoices')}
-              />
+            {/* Crystal-clear 2-tab Agency vs Client switcher */}
+            <div
+              role="tablist"
+              aria-label="Demo perspective"
+              className="inline-flex items-center rounded-lg border border-surface-highest bg-surface-low p-0.5"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'agency'}
+                onClick={() => switchTab('agency')}
+                className={`inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  activeTab === 'agency'
+                    ? 'bg-primary text-on-primary shadow-sm'
+                    : 'text-on-surface-variant hover:text-on-surface'
+                }`}
+              >
+                <Building2 className="h-3.5 w-3.5" aria-hidden="true" />
+                Agency tab
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'client'}
+                onClick={() => switchTab('client')}
+                className={`inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  activeTab === 'client'
+                    ? 'bg-primary text-on-primary shadow-sm'
+                    : 'text-on-surface-variant hover:text-on-surface'
+                }`}
+              >
+                <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                Client tab
+              </button>
             </div>
-
-            <span className="text-xs font-medium text-on-surface-variant md:hidden">
-              {steps.completedCount}/3 steps done
-            </span>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setAgencyOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-surface-highest bg-surface-lowest px-3 py-1.5 text-xs font-semibold text-on-surface transition hover:bg-surface"
-            >
-              <ClipboardList className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-              Agency view ({state.auditLog.length})
-            </button>
-
             <button
               type="button"
               onClick={handleReset}
@@ -216,24 +269,60 @@ export function InteractiveDemoShell() {
         </div>
       </div>
 
-      {/* Clear framing strip explaining agency workspace -> client portal link */}
+      {/* Contextual sub-bar explaining the active tab + 3-step checklist on Client tab */}
       <div className="border-b border-outline-variant/40 bg-surface px-4 py-2 print:hidden">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 text-xs text-on-surface-variant">
-          <p>
-            <strong className="font-semibold text-on-surface">
-              Previewing what your client sees.
-            </strong>{' '}
-            Your studio manages projects, milestones, change orders, and invoices inside Hex, then
-            shares this one zero-login link.
-          </p>
-          <button
-            type="button"
-            onClick={() => setAgencyOpen(true)}
-            className="inline-flex shrink-0 items-center gap-1 font-semibold text-primary transition hover:underline"
-          >
-            See agency view
-            <ArrowRight className="h-3 w-3" aria-hidden="true" />
-          </button>
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2.5 text-xs text-on-surface-variant">
+          {activeTab === 'client' ? (
+            <>
+              <p>
+                <strong className="font-semibold text-on-surface">
+                  Viewing what your client sees
+                </strong>{' '}
+                via the single zero-login link sent from Hex.
+              </p>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <StepPill
+                  index={1}
+                  label="Approve CO"
+                  done={steps.changeOrderDone}
+                  active={steps.nextHighlight === 'change-order'}
+                  onClick={() => jumpToSection('portal-change-orders')}
+                />
+                <StepPill
+                  index={2}
+                  label="Sign off"
+                  done={steps.milestoneDone}
+                  active={steps.nextHighlight === 'milestone'}
+                  onClick={() => jumpToSection('portal-milestones')}
+                />
+                <StepPill
+                  index={3}
+                  label="Pay invoice"
+                  done={steps.invoiceDone}
+                  active={steps.nextHighlight === 'invoice'}
+                  onClick={() => jumpToSection('portal-invoices')}
+                />
+              </div>
+            </>
+          ) : (
+            <>
+              <p>
+                <strong className="font-semibold text-on-surface">
+                  Viewing your agency studio workspace
+                </strong>{' '}
+                — create scope changes here, then switch to <strong>Client tab</strong> to approve
+                them.
+              </p>
+              <button
+                type="button"
+                onClick={() => switchTab('client')}
+                className="inline-flex shrink-0 items-center gap-1 font-semibold text-primary hover:underline"
+              >
+                Open client tab
+                <ArrowRight className="h-3 w-3" aria-hidden="true" />
+              </button>
+            </>
+          )}
         </div>
       </div>
 
@@ -244,18 +333,20 @@ export function InteractiveDemoShell() {
             <p className="flex items-center gap-2 font-medium">
               <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>
-                All 3 steps complete — your studio dashboard records a timestamped audit trail for
-                every approval, scope change, and payment.
+                All 3 client steps complete — check the <strong>Agency tab</strong> to see updated
+                totals and the immutable audit log.
               </span>
             </p>
             <div className="flex shrink-0 flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setAgencyOpen(true)}
-                className="whitespace-nowrap rounded-lg border border-success/30 bg-white/70 px-3 py-1.5 text-xs font-semibold text-on-success-container transition hover:bg-white"
-              >
-                See agency view
-              </button>
+              {activeTab === 'client' ? (
+                <button
+                  type="button"
+                  onClick={() => switchTab('agency')}
+                  className="whitespace-nowrap rounded-lg border border-success/30 bg-white/70 px-3 py-1.5 text-xs font-semibold text-on-success-container transition hover:bg-white"
+                >
+                  Open Agency tab
+                </button>
+              ) : null}
               <Link
                 href="/signup"
                 className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg bg-primary px-3.5 py-1.5 text-xs font-semibold text-on-primary transition hover:bg-primary-container"
@@ -268,8 +359,304 @@ export function InteractiveDemoShell() {
         </div>
       ) : null}
 
-      {/* Main real Hex portal / invoice UI */}
-      {activeInvoiceDetail ? (
+      {/* Main Content: Agency Tab OR Client Portal Tab */}
+      {activeTab === 'agency' ? (
+        <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
+          <header className="flex flex-wrap items-start justify-between gap-4">
+            <div className="space-y-1">
+              <p className="text-xs font-semibold uppercase tracking-wide text-primary">
+                {state.workspace.name} &middot; Studio Dashboard
+              </p>
+              <h1 className="font-headline text-[28px] font-bold leading-tight tracking-[-0.5px] text-on-surface sm:text-[34px]">
+                {state.project.title}
+              </h1>
+              <p className="text-sm text-on-surface-variant">
+                Client: <span className="font-medium text-on-surface">{state.client.name}</span> (
+                {state.client.company}) &middot; Synced live with Client tab
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={handleCopyDemoLink}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-surface-highest bg-surface-lowest px-3.5 py-2 text-xs font-semibold text-on-surface transition hover:bg-surface"
+              >
+                {copiedDemoLink ? (
+                  <>
+                    <Check className="h-3.5 w-3.5 text-success" aria-hidden="true" />
+                    Copied link
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                    Copy demo link
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => switchTab('client')}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-on-primary transition hover:bg-primary-container"
+              >
+                <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                View Client tab
+              </button>
+            </div>
+          </header>
+
+          {/* Agency KPI Bar (synced live with Client tab) */}
+          <section className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-surface-highest bg-surface-highest lg:grid-cols-4">
+            <div className="flex flex-col gap-1 bg-surface-lowest px-5 py-4">
+              <span className="text-xs font-semibold text-on-surface-variant">Adjusted scope</span>
+              <span className="font-mono text-[20px] font-semibold tabular-nums text-on-surface">
+                {formatMoney(money(summaries.adjustedScopeMinor, currency))}
+              </span>
+              <span className="font-mono text-[11px] tabular-nums text-on-surface-variant">
+                Base {formatMoney(money(summaries.milestoneSummary.totalMinor, currency))}
+              </span>
+            </div>
+            <div className="flex flex-col gap-1 bg-surface-lowest px-5 py-4">
+              <span className="text-xs font-semibold text-on-surface-variant">Approved value</span>
+              <span className="font-mono text-[20px] font-semibold tabular-nums text-success">
+                {formatMoney(money(summaries.approvedValueMinor, currency))}
+              </span>
+              <span className="text-[11px] text-on-surface-variant">
+                Signed milestones &amp; COs
+              </span>
+            </div>
+            <div className="flex flex-col gap-1 bg-surface-lowest px-5 py-4">
+              <span className="text-xs font-semibold text-on-surface-variant">Milestones</span>
+              <span className="font-headline text-[22px] font-bold tabular-nums text-on-surface">
+                {summaries.milestoneSummary.signedOffCount} /{' '}
+                {summaries.milestoneSummary.totalCount}
+              </span>
+              <span className="text-[11px] text-on-surface-variant">Signed off by client</span>
+            </div>
+            <div className="flex flex-col gap-1 bg-surface-lowest px-5 py-4">
+              <span className="text-xs font-semibold text-on-surface-variant">Change orders</span>
+              <span className="font-headline text-[22px] font-bold tabular-nums text-on-surface">
+                {summaries.changeOrderSummary.approvedCount} approved
+              </span>
+              <span className="text-[11px] tabular-nums text-on-surface-variant">
+                {summaries.changeOrderSummary.sentCount} pending &middot;{' '}
+                {summaries.changeOrderSummary.totalCount} total
+              </span>
+            </div>
+          </section>
+
+          <div className="grid gap-6 lg:grid-cols-12">
+            {/* Left column: Client portal link + Quick Change Order creator + Live items */}
+            <div className="space-y-6 lg:col-span-7">
+              <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/20 bg-primary-tint/50 p-4">
+                <div className="min-w-0">
+                  <p className="flex items-center gap-1.5 text-xs font-semibold text-primary">
+                    <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    Client portal link generated for this project
+                  </p>
+                  <p className="mt-0.5 truncate font-mono text-xs text-on-surface-variant">
+                    hex.app/p/northstar-meridian
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => switchTab('client')}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-surface-lowest px-3 py-1.5 text-xs font-semibold text-primary ring-1 ring-primary/20 transition hover:bg-white"
+                >
+                  Open client view
+                  <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                </button>
+              </section>
+
+              {/* Interactive 30-sec Change Order creator */}
+              <section className="rounded-xl border border-surface-highest bg-surface-lowest p-5">
+                <div className="mb-3 flex items-center gap-2">
+                  <Plus className="h-4 w-4 text-primary" aria-hidden="true" />
+                  <h2 className="font-headline text-base font-bold text-on-surface">
+                    Try sending a change order
+                  </h2>
+                </div>
+                <p className="mb-4 text-xs text-on-surface-variant">
+                  Draft a scope change here and it immediately appears on the{' '}
+                  <strong>Client tab</strong> for approval.
+                </p>
+
+                <form onSubmit={handleCreateChangeOrder} className="space-y-3">
+                  <div>
+                    <label
+                      htmlFor="demo-co-title"
+                      className="mb-1 block text-xs font-semibold text-on-surface-variant"
+                    >
+                      Scope request title
+                    </label>
+                    <input
+                      id="demo-co-title"
+                      type="text"
+                      value={coTitle}
+                      onChange={(e) => setCoTitle(e.target.value)}
+                      placeholder="e.g., Add Spanish language landing page"
+                      className="w-full rounded-lg border border-outline-variant bg-surface-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label
+                        htmlFor="demo-co-dollars"
+                        className="mb-1 block text-xs font-semibold text-on-surface-variant"
+                      >
+                        Price delta (USD)
+                      </label>
+                      <input
+                        id="demo-co-dollars"
+                        type="number"
+                        step="50"
+                        value={coDollars}
+                        onChange={(e) => setCoDollars(e.target.value)}
+                        className="w-full rounded-lg border border-outline-variant bg-surface-lowest px-3 py-2 font-mono text-sm text-on-surface focus:border-primary focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="demo-co-days"
+                        className="mb-1 block text-xs font-semibold text-on-surface-variant"
+                      >
+                        Timeline (days)
+                      </label>
+                      <input
+                        id="demo-co-days"
+                        type="number"
+                        step="1"
+                        value={coDays}
+                        onChange={(e) => setCoDays(e.target.value)}
+                        className="w-full rounded-lg border border-outline-variant bg-surface-lowest px-3 py-2 font-mono text-sm text-on-surface focus:border-primary focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  {coError ? (
+                    <p
+                      role="alert"
+                      className="rounded-lg bg-danger-container px-3 py-2 text-xs font-medium text-on-danger-container"
+                    >
+                      {coError}
+                    </p>
+                  ) : null}
+
+                  {coNotice ? (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-success-container px-3 py-2 text-xs font-medium text-on-success-container">
+                      <span>{coNotice}</span>
+                      <button
+                        type="button"
+                        onClick={() => jumpToSection('portal-change-orders')}
+                        className="shrink-0 font-semibold underline"
+                      >
+                        Approve on Client tab →
+                      </button>
+                    </div>
+                  ) : null}
+
+                  <button
+                    type="submit"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-on-primary transition hover:bg-primary-container"
+                  >
+                    <Send className="h-3.5 w-3.5" aria-hidden="true" />
+                    Send to Client tab
+                  </button>
+                </form>
+              </section>
+
+              {/* Live status snapshot */}
+              <section className="rounded-xl border border-surface-highest bg-surface-lowest p-5">
+                <h2 className="mb-3 font-headline text-base font-bold text-on-surface">
+                  Live project status
+                </h2>
+                <div className="space-y-4 text-xs">
+                  <div>
+                    <p className="mb-1.5 font-semibold uppercase tracking-wide text-on-surface-variant">
+                      Change orders
+                    </p>
+                    <ul className="divide-y divide-surface-highest">
+                      {state.changeOrders.map((co) => (
+                        <li key={co.id} className="flex items-center justify-between gap-2 py-2">
+                          <span className="truncate font-medium text-on-surface">{co.title}</span>
+                          <span className="flex shrink-0 items-center gap-2">
+                            <span className="font-mono tabular-nums text-on-surface-variant">
+                              {co.amountDeltaMinor >= 0 ? '+' : ''}
+                              {formatMoney(money(co.amountDeltaMinor, co.currency))}
+                            </span>
+                            <span className="rounded-full bg-surface-container px-2 py-0.5 font-semibold capitalize text-on-surface-variant">
+                              {co.status === 'sent' ? 'Pending' : co.status}
+                            </span>
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                  <div>
+                    <p className="mb-1.5 font-semibold uppercase tracking-wide text-on-surface-variant">
+                      Invoices
+                    </p>
+                    <ul className="divide-y divide-surface-highest">
+                      {state.invoices.map((inv) => (
+                        <li key={inv.id} className="flex items-center justify-between gap-2 py-2">
+                          <span className="font-mono font-semibold text-on-surface">
+                            {inv.invoiceNumber}
+                          </span>
+                          <span className="flex shrink-0 items-center gap-2">
+                            <span className="font-mono tabular-nums text-on-surface-variant">
+                              {formatMoney(money(inv.totalMinor, inv.currency))}
+                            </span>
+                            <span
+                              className={`rounded-full px-2 py-0.5 font-semibold capitalize ${
+                                inv.status === 'paid'
+                                  ? 'bg-success-container text-on-success-container'
+                                  : 'bg-surface-container text-on-surface-variant'
+                              }`}
+                            >
+                              {inv.status}
+                            </span>
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+              </section>
+            </div>
+
+            {/* Right column: Immutable Audit Trail */}
+            <section className="h-fit rounded-xl border border-surface-highest bg-surface-lowest p-5 lg:col-span-5">
+              <h2 className="font-headline text-base font-bold text-on-surface">
+                Immutable audit log ({state.auditLog.length})
+              </h2>
+              <p className="mt-0.5 text-xs text-on-surface-variant">
+                Every action taken on either tab is recorded here automatically.
+              </p>
+
+              <ol className="mt-4 space-y-2.5">
+                {state.auditLog.map((entry) => (
+                  <li
+                    key={entry.id}
+                    className="rounded-xl border border-surface-highest bg-surface p-3"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="text-xs font-semibold text-on-surface">{entry.label}</p>
+                      {entry.amountMinor !== undefined ? (
+                        <span className="shrink-0 font-mono text-xs font-semibold tabular-nums text-primary">
+                          {formatMoney(money(entry.amountMinor, currency))}
+                        </span>
+                      ) : null}
+                    </div>
+                    <p className="mt-1 text-[11px] text-on-surface-variant">
+                      {entry.actorName} &middot; {formatAuditTimestamp(entry.timestamp)}
+                    </p>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          </div>
+        </main>
+      ) : activeInvoiceDetail ? (
         <PortalInvoiceView
           token="demo"
           detail={activeInvoiceDetail}
@@ -294,141 +681,6 @@ export function InteractiveDemoShell() {
           highlightedTarget={steps.nextHighlight}
         />
       )}
-
-      {/* Agency View & Live Audit Log Slide-Over Drawer */}
-      {agencyOpen ? (
-        <div className="fixed inset-0 z-50 flex justify-end bg-on-surface/40 backdrop-blur-[1px] print:hidden">
-          <dialog
-            open
-            aria-modal="true"
-            aria-labelledby="demo-agency-drawer-title"
-            className="m-0 ml-auto flex h-full w-full max-w-md flex-col border-0 border-l border-surface-highest bg-surface-lowest p-0 shadow-2xl"
-          >
-            <div className="flex items-start justify-between gap-3 border-b border-surface-highest px-5 py-4">
-              <div>
-                <h2
-                  id="demo-agency-drawer-title"
-                  className="font-headline text-base font-bold text-on-surface"
-                >
-                  Northstar Studio &mdash; Agency view
-                </h2>
-                <p className="mt-0.5 text-xs text-on-surface-variant">
-                  Inside your Hex workspace, every client action updates your totals and immutable
-                  audit trail automatically.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setAgencyOpen(false)}
-                aria-label="Close agency view"
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface"
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
-
-            <div className="flex-1 space-y-5 overflow-y-auto px-5 py-4">
-              {/* Live Studio KPI Snapshot */}
-              <div className="grid grid-cols-2 gap-2.5">
-                <div className="rounded-xl border border-surface-highest bg-surface p-3">
-                  <p className="text-[11px] font-medium text-on-surface-variant">Project total</p>
-                  <p className="mt-0.5 font-mono text-base font-semibold tabular-nums text-on-surface">
-                    {formatMoney(money(summaries.adjustedScopeMinor, state.project.currency))}
-                  </p>
-                </div>
-                <div className="rounded-xl border border-surface-highest bg-surface p-3">
-                  <p className="text-[11px] font-medium text-on-surface-variant">Approved value</p>
-                  <p className="mt-0.5 font-mono text-base font-semibold tabular-nums text-success">
-                    {formatMoney(money(summaries.approvedValueMinor, state.project.currency))}
-                  </p>
-                </div>
-                <div className="rounded-xl border border-surface-highest bg-surface p-3">
-                  <p className="text-[11px] font-medium text-on-surface-variant">Milestones</p>
-                  <p className="mt-0.5 font-headline text-base font-bold tabular-nums text-on-surface">
-                    {summaries.milestoneSummary.signedOffCount} /{' '}
-                    {summaries.milestoneSummary.totalCount} signed
-                  </p>
-                </div>
-                <div className="rounded-xl border border-surface-highest bg-surface p-3">
-                  <p className="text-[11px] font-medium text-on-surface-variant">Invoices paid</p>
-                  <p className="mt-0.5 font-headline text-base font-bold tabular-nums text-on-surface">
-                    {paidInvoicesCount} / {state.invoices.length}
-                  </p>
-                </div>
-              </div>
-
-              {/* Generated client link explanation */}
-              <div className="rounded-xl border border-primary/20 bg-primary-tint/50 p-3.5">
-                <p className="flex items-center gap-1.5 text-xs font-semibold text-primary">
-                  <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  Client portal link shared from Hex
-                </p>
-                <p className="mt-1 font-mono text-[11px] text-on-surface-variant">
-                  hex.app/p/northstar-meridian
-                </p>
-                <p className="mt-1.5 text-xs leading-relaxed text-on-surface-variant">
-                  Your studio sets up milestones, sends change orders, and triggers Stripe invoices
-                  &mdash; then sends this single link to your client.
-                </p>
-              </div>
-
-              {/* Immutable audit trail */}
-              <div>
-                <h3 className="mb-2.5 text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
-                  Immutable audit log ({state.auditLog.length})
-                </h3>
-                <ol className="space-y-2.5">
-                  {state.auditLog.map((entry) => (
-                    <li
-                      key={entry.id}
-                      className="rounded-xl border border-surface-highest bg-surface p-3"
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <p className="text-xs font-semibold text-on-surface">{entry.label}</p>
-                        {entry.amountMinor !== undefined ? (
-                          <span className="shrink-0 font-mono text-xs font-semibold tabular-nums text-primary">
-                            {formatMoney(money(entry.amountMinor, state.project.currency))}
-                          </span>
-                        ) : null}
-                      </div>
-                      <p className="mt-1 text-[11px] text-on-surface-variant">
-                        {entry.actorName} &middot; {formatAuditTimestamp(entry.timestamp)}
-                      </p>
-                    </li>
-                  ))}
-                </ol>
-              </div>
-            </div>
-
-            <div className="flex flex-col gap-2 border-t border-surface-highest bg-surface p-4">
-              <Link
-                href="/signup"
-                className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-on-primary transition hover:bg-primary-container"
-              >
-                Create your studio workspace
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </Link>
-              <button
-                type="button"
-                onClick={handleCopyDemoLink}
-                className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-surface-highest bg-surface-lowest px-4 py-2 text-xs font-semibold text-on-surface-variant transition hover:bg-surface-container hover:text-on-surface"
-              >
-                {copiedDemoLink ? (
-                  <>
-                    <Check className="h-3.5 w-3.5 text-success" aria-hidden="true" />
-                    Copied demo link
-                  </>
-                ) : (
-                  <>
-                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                    Copy demo link to share
-                  </>
-                )}
-              </button>
-            </div>
-          </dialog>
-        </div>
-      ) : null}
     </div>
   )
 }

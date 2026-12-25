@@ -37,6 +37,7 @@ export interface DemoAuditEntry {
   action:
     | 'milestone.signed_off'
     | 'milestone.changes_requested'
+    | 'change_order.sent'
     | 'change_order.approved'
     | 'change_order.declined'
     | 'invoice.paid'
@@ -80,6 +81,13 @@ export type DemoPortalAction =
       changeOrderId: string
       signerName: string
       note: string | null
+      nowIso?: string
+    }
+  | {
+      type: 'CREATE_CHANGE_ORDER'
+      title: string
+      amountDeltaMinor: number
+      daysDelta: number
       nowIso?: string
     }
   | { type: 'PAY_INVOICE'; invoiceId: string; nowIso?: string }
@@ -525,6 +533,51 @@ export function applyDemoPortalAction(
           timestamp: nowIso,
         }
         return { ok: true, state: { ...state, changeOrders, auditLog: [entry, ...state.auditLog] } }
+      }
+
+      case 'CREATE_CHANGE_ORDER': {
+        const title = action.title.trim()
+        if (!title || title.length > 160) {
+          return { ok: false, error: 'Please enter a short change order title.' }
+        }
+        if (!Number.isSafeInteger(action.amountDeltaMinor) || action.amountDeltaMinor === 0) {
+          return { ok: false, error: 'Enter a non-zero price adjustment.' }
+        }
+        if (!Number.isSafeInteger(action.daysDelta)) {
+          return { ok: false, error: 'Timeline adjustment must be whole days.' }
+        }
+        const id = `demo-co-custom-${state.changeOrders.length + 1}`
+        const newCo: SerializedPortalChangeOrder = {
+          id,
+          title,
+          description: 'Created in the agency demo tab and sent immediately to the client portal.',
+          amountDeltaMinor: action.amountDeltaMinor,
+          currency: state.project.currency,
+          daysDelta: action.daysDelta,
+          status: 'sent',
+          sentAt: nowIso,
+          approvedAt: null,
+          approvedBy: null,
+          declinedAt: null,
+          declinedBy: null,
+          declineNote: null,
+        }
+        const entry: DemoAuditEntry = {
+          id: `audit-${state.auditLog.length + 1}-${id}`,
+          action: 'change_order.sent',
+          label: `Sent change order "${title}" to client portal`,
+          actorName: state.workspace.name,
+          timestamp: nowIso,
+          amountMinor: action.amountDeltaMinor,
+        }
+        return {
+          ok: true,
+          state: {
+            ...state,
+            changeOrders: [newCo, ...state.changeOrders],
+            auditLog: [entry, ...state.auditLog],
+          },
+        }
       }
 
       case 'PAY_INVOICE': {

@@ -151,4 +151,44 @@ describe('demo-portal state engine', () => {
     })
     expect(doubleTransition.ok).toBe(false)
   })
+
+  it('allows creating a change order from the agency tab and appends to audit log', () => {
+    const state = createInitialDemoPortalState()
+    const bad = applyDemoPortalAction(state, {
+      type: 'CREATE_CHANGE_ORDER',
+      title: '   ',
+      amountDeltaMinor: 100_000,
+      daysDelta: 2,
+    })
+    expect(bad.ok).toBe(false)
+
+    const zeroAmount = applyDemoPortalAction(state, {
+      type: 'CREATE_CHANGE_ORDER',
+      title: 'Extra banner',
+      amountDeltaMinor: 0,
+      daysDelta: 1,
+    })
+    expect(zeroAmount.ok).toBe(false)
+
+    const created = applyDemoPortalAction(state, {
+      type: 'CREATE_CHANGE_ORDER',
+      title: 'Add Pricing Comparison Table',
+      amountDeltaMinor: 250_000,
+      daysDelta: 3,
+      nowIso: NOW,
+    })
+    expect(created.ok).toBe(true)
+    if (!created.ok) return
+    expect(created.state.changeOrders).toHaveLength(3)
+    expect(created.state.changeOrders[0]).toMatchObject({
+      title: 'Add Pricing Comparison Table',
+      status: 'sent',
+      amountDeltaMinor: 250_000,
+      daysDelta: 3,
+    })
+    expect(created.state.auditLog[0]).toMatchObject({
+      action: 'change_order.sent',
+      amountMinor: 250_000,
+    })
+  })
 })
