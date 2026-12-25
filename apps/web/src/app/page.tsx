@@ -58,7 +58,7 @@ export default function HomePage() {
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-3.5">
           <Link href="/" className="flex items-center gap-2.5">
             <HexLogo size={32} />
-            <span className="font-headline text-base font-bold tracking-tight text-on-surface">
+            <span className="font-headline text-[20px] font-bold leading-none tracking-[-0.025em] text-on-surface">
               Hex
             </span>
           </Link>
