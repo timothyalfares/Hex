@@ -19,12 +19,15 @@ import {
 } from 'lucide-react'
 import { type FormEvent, useEffect, useState } from 'react'
 import { ConfirmDialog } from './confirm-dialog'
+import { DeliverableLinkPill } from './deliverable-link-pill'
 import { SendReminderButton } from './send-reminder-button'
 
 export interface SerializedChangeOrder {
   id: string
   title: string
   description: string | null
+  deliverableUrl?: string | null
+  deliverableLabel?: string | null
   amountDeltaMinor: number
   currency: CurrencyCode
   daysDelta: number
@@ -165,6 +168,8 @@ export function ProjectChangeOrders({
   const [editing, setEditing] = useState<SerializedChangeOrder | null>(null)
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
+  const [deliverableUrl, setDeliverableUrl] = useState('')
+  const [deliverableLabel, setDeliverableLabel] = useState('')
   const [direction, setDirection] = useState<'addon' | 'credit'>('addon')
   const [amountInput, setAmountInput] = useState('')
   const [daysInput, setDaysInput] = useState('0')
@@ -204,6 +209,8 @@ export function ProjectChangeOrders({
     setEditing(null)
     setTitle('')
     setDescription('')
+    setDeliverableUrl('')
+    setDeliverableLabel('')
     setDirection('addon')
     setAmountInput('')
     setDaysInput('0')
@@ -215,6 +222,8 @@ export function ProjectChangeOrders({
     setEditing(co)
     setTitle(co.title)
     setDescription(co.description ?? '')
+    setDeliverableUrl(co.deliverableUrl ?? '')
+    setDeliverableLabel(co.deliverableLabel ?? '')
     setDirection(co.amountDeltaMinor < 0 ? 'credit' : 'addon')
     setAmountInput(minorToAbsInputValue(co.amountDeltaMinor))
     setDaysInput(String(co.daysDelta))
@@ -252,6 +261,13 @@ export function ProjectChangeOrders({
       return
     }
 
+    const trimmedUrl = deliverableUrl.trim()
+    const trimmedLabel = deliverableLabel.trim()
+    if (!trimmedUrl && trimmedLabel) {
+      setFormError('Provide a deliverable https:// link before adding a link label.')
+      return
+    }
+
     setSaving(true)
     try {
       const url = editing
@@ -263,6 +279,8 @@ export function ProjectChangeOrders({
         body: JSON.stringify({
           title: title.trim(),
           description: description.trim() || null,
+          deliverableUrl: trimmedUrl || null,
+          deliverableLabel: trimmedUrl ? trimmedLabel || null : null,
           amountDeltaMinor,
           daysDelta,
         }),
@@ -441,6 +459,12 @@ export function ProjectChangeOrders({
 
                     {co.description ? (
                       <p className="text-sm text-on-surface-variant">{co.description}</p>
+                    ) : null}
+
+                    {co.deliverableUrl ? (
+                      <div className="pt-0.5">
+                        <DeliverableLinkPill url={co.deliverableUrl} label={co.deliverableLabel} />
+                      </div>
                     ) : null}
 
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-on-surface-variant">
@@ -756,6 +780,43 @@ export function ProjectChangeOrders({
                   placeholder="Optional scope context and acceptance criteria..."
                   className="w-full rounded-lg border border-surface-highest bg-surface-lowest px-3 py-2 text-sm text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none"
                 />
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label
+                    htmlFor="change-order-deliverable-url"
+                    className="mb-1 block text-xs font-semibold text-on-surface-variant"
+                  >
+                    Reference link (optional)
+                  </label>
+                  <input
+                    id="change-order-deliverable-url"
+                    type="url"
+                    maxLength={2048}
+                    value={deliverableUrl}
+                    onChange={(e) => setDeliverableUrl(e.target.value)}
+                    placeholder="https://www.loom.com/share/..."
+                    className="w-full rounded-lg border border-surface-highest bg-surface-lowest px-3 py-2 text-sm text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="change-order-deliverable-label"
+                    className="mb-1 block text-xs font-semibold text-on-surface-variant"
+                  >
+                    Link label (optional)
+                  </label>
+                  <input
+                    id="change-order-deliverable-label"
+                    type="text"
+                    maxLength={60}
+                    value={deliverableLabel}
+                    onChange={(e) => setDeliverableLabel(e.target.value)}
+                    placeholder="Auto-detected if blank"
+                    className="w-full rounded-lg border border-surface-highest bg-surface-lowest px-3 py-2 text-sm text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none"
+                  />
+                </div>
               </div>
 
               {formError ? (

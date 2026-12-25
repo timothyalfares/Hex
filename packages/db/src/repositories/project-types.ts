@@ -54,6 +54,8 @@ export interface MilestoneRecord {
   projectId: string
   title: string
   description: string | null
+  deliverableUrl?: string | null
+  deliverableLabel?: string | null
   dueDate: Date | null
   amountMinor: number
   currency: CurrencyCode
@@ -75,6 +77,8 @@ export interface ChangeOrderRecord {
   projectId: string
   title: string
   description: string | null
+  deliverableUrl?: string | null
+  deliverableLabel?: string | null
   amountDeltaMinor: number
   currency: CurrencyCode
   daysDelta: number
@@ -113,6 +117,8 @@ export interface PublicPortalChangeOrderDTO {
   id: string
   title: string
   description: string | null
+  deliverableUrl?: string | null
+  deliverableLabel?: string | null
   amountDeltaMinor: number
   currency: CurrencyCode
   daysDelta: number
@@ -132,6 +138,8 @@ export interface PublicPortalMilestoneDTO {
   id: string
   title: string
   description: string | null
+  deliverableUrl?: string | null
+  deliverableLabel?: string | null
   dueDate: Date | null
   amountMinor: number
   currency: CurrencyCode

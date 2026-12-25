@@ -72,6 +72,7 @@ Hex/
   - *Slice 10 (Post-Beta):* Per-agency Stripe Connect Express payouts
 - **Phase 2 (Expand Upstream — Day-1 Sign-Off Loop):**
   - *Slice 13 (Done):* One-click client reminder nudges (`PF-009` Part 1 — 24h durable cooldown, 60s lock, outbound quota, non-PII `audit_log`, zero DB migration)
-  - *Next Planned:* Deliverable / preview links (`PF-009` Part 2), signed approval/CO PDF receipt (`PF-010`), SOW-to-milestone importer (`PF-004`), reshaped Baseline Scope Lock + Deposit (`PF-011`), and durable `pg-boss` reminders.
+  - *Slice 14 (Done):* Optional deliverable/preview links (`PF-009` Part 2 — `https://`-only URLs + auto-labeled external buttons on milestones, change orders & `/p/[token]`)
+  - *Next Planned:* Signed approval/CO PDF receipt (`PF-010`), SOW-to-milestone importer (`PF-004`), reshaped Baseline Scope Lock + Deposit (`PF-011`), optional preview screenshot (`PF-013`), and durable `pg-boss` reminders.
 - **Phase 3 (AWS Deployment — Optional Future):** Swap adapters to S3/SES/SQS, deploy RDS + compute + Secrets Manager via AWS CDK or SST v3.
 - **Phase 4 (Optional Expansion):** Activate dormant booking/scheduling tables, AI change-order drafting (`packages/ai`), Xero/QuickBooks sync, and milestone escrow holds.

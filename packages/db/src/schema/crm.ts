@@ -96,6 +96,8 @@ export const milestone = pgTable(
       .references(() => project.id, { onDelete: 'restrict' }),
     title: text('title').notNull(),
     description: text('description'),
+    deliverableUrl: text('deliverable_url'),
+    deliverableLabel: text('deliverable_label'),
     dueDate: timestamp('due_date', { withTimezone: true }),
     amountMinor: integer('amount_minor').notNull().default(0),
     currency: text('currency').$type<CurrencyCode>().notNull().default('USD'),
@@ -138,6 +140,14 @@ export const milestone = pgTable(
       'milestone_revision_pair_chk',
       sql`((${table.revisionNote} IS NULL) = (${table.revisionRequestedAt} IS NULL)) AND (${table.revisionNote} IS NULL OR length(btrim(${table.revisionNote})) > 0)`,
     ),
+    check(
+      'milestone_deliverable_url_chk',
+      sql`${table.deliverableUrl} IS NULL OR (${table.deliverableUrl} ~ '^https://' AND length(${table.deliverableUrl}) <= 2048)`,
+    ),
+    check(
+      'milestone_deliverable_label_chk',
+      sql`${table.deliverableLabel} IS NULL OR (${table.deliverableUrl} IS NOT NULL AND length(btrim(${table.deliverableLabel})) BETWEEN 1 AND 60)`,
+    ),
   ],
 )
 
@@ -156,6 +166,8 @@ export const changeOrder = pgTable(
       .references(() => project.id, { onDelete: 'restrict' }),
     title: text('title').notNull(),
     description: text('description'),
+    deliverableUrl: text('deliverable_url'),
+    deliverableLabel: text('deliverable_label'),
     amountDeltaMinor: integer('amount_delta_minor').notNull(),
     currency: text('currency').$type<CurrencyCode>().notNull().default('USD'),
     daysDelta: integer('days_delta').notNull().default(0),
@@ -206,6 +218,14 @@ export const changeOrder = pgTable(
     check(
       'change_order_decline_note_chk',
       sql`(${table.declineNote} IS NULL) OR (${table.status} = 'declined' AND length(btrim(${table.declineNote})) > 0)`,
+    ),
+    check(
+      'change_order_deliverable_url_chk',
+      sql`${table.deliverableUrl} IS NULL OR (${table.deliverableUrl} ~ '^https://' AND length(${table.deliverableUrl}) <= 2048)`,
+    ),
+    check(
+      'change_order_deliverable_label_chk',
+      sql`${table.deliverableLabel} IS NULL OR (${table.deliverableUrl} IS NOT NULL AND length(btrim(${table.deliverableLabel})) BETWEEN 1 AND 60)`,
     ),
   ],
 )

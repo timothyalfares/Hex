@@ -13,6 +13,7 @@ import {
   assertAdjustedScopeNonNegative,
   assertProjectWritable,
   buildPatch,
+  normalizeDeliverableInput,
   writeAuditLog,
 } from './helpers'
 import type { ChangeOrderRecord, ChangeOrderRepository } from './project-types'
@@ -49,6 +50,11 @@ export class DrizzleChangeOrderRepository implements ChangeOrderRepository {
         await assertAdjustedScopeNonNegative(tx, organizationId, projectId, input.amountDeltaMinor)
       }
 
+      const deliverable = normalizeDeliverableInput(null, null, {
+        deliverableUrl: input.deliverableUrl ?? null,
+        deliverableLabel: input.deliverableLabel ?? null,
+      })
+
       const [created] = await tx
         .insert(changeOrder)
         .values({
@@ -56,6 +62,8 @@ export class DrizzleChangeOrderRepository implements ChangeOrderRepository {
           projectId,
           title: input.title,
           description: input.description ?? null,
+          deliverableUrl: deliverable.deliverableUrl ?? null,
+          deliverableLabel: deliverable.deliverableLabel ?? null,
           amountDeltaMinor: input.amountDeltaMinor,
           currency: parentProject.currency,
           daysDelta: input.daysDelta,
@@ -135,12 +143,23 @@ export class DrizzleChangeOrderRepository implements ChangeOrderRepository {
         await assertAdjustedScopeNonNegative(tx, organizationId, projectId, nextAmount)
       }
 
-      const { patch, changedFields } = buildPatch(existing, input, [
-        'title',
-        'description',
-        'amountDeltaMinor',
-        'daysDelta',
-      ])
+      const normalizedDeliverable = normalizeDeliverableInput(
+        existing.deliverableUrl,
+        existing.deliverableLabel,
+        input,
+      )
+      const { patch, changedFields } = buildPatch(
+        existing,
+        { ...input, ...normalizedDeliverable },
+        [
+          'title',
+          'description',
+          'deliverableUrl',
+          'deliverableLabel',
+          'amountDeltaMinor',
+          'daysDelta',
+        ],
+      )
       if (changedFields.length === 0) return existing
 
       const [updated] = await tx.update(changeOrder).set(patch).where(scope).returning()

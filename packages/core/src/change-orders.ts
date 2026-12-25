@@ -1,4 +1,8 @@
 import { z } from 'zod'
+import {
+  OptionalNullableDeliverableLabelSchema,
+  OptionalNullableDeliverableUrlSchema,
+} from './deliverables'
 import { type CurrencyCode, type Money, addMoney, money } from './money'
 import { SignerNameSchema } from './projects'
 import type { ChangeOrderStatus } from './states'
@@ -33,6 +37,8 @@ export const CreateChangeOrderSchema = z
       .min(1, 'Change order title is required.')
       .max(160, 'Title is too long.'),
     description: optionalNullableText(4000, 'Description'),
+    deliverableUrl: OptionalNullableDeliverableUrlSchema,
+    deliverableLabel: OptionalNullableDeliverableLabelSchema,
     amountDeltaMinor: ChangeOrderAmountDeltaSchema,
     daysDelta: ChangeOrderDaysDeltaSchema.default(0),
   })
@@ -52,6 +58,8 @@ export const UpdateChangeOrderSchema = z
       .max(160, 'Title is too long.')
       .optional(),
     description: optionalNullableText(4000, 'Description'),
+    deliverableUrl: OptionalNullableDeliverableUrlSchema,
+    deliverableLabel: OptionalNullableDeliverableLabelSchema,
     amountDeltaMinor: ChangeOrderAmountDeltaSchema.optional(),
     daysDelta: ChangeOrderDaysDeltaSchema.optional(),
   })

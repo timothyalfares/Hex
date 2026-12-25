@@ -47,6 +47,46 @@ export function buildPatch<T extends Record<string, unknown>, K extends keyof T 
   return { patch, changedFields }
 }
 
+/**
+ * Enforces deliverable link coupling before DB insert/update:
+ * - Clearing `deliverableUrl` (`null`) automatically clears `deliverableLabel`.
+ * - Setting a non-null `deliverableLabel` without a resulting `deliverableUrl` throws `400 VALIDATION_ERROR`.
+ */
+export function normalizeDeliverableInput(
+  existingUrl: string | null | undefined,
+  existingLabel: string | null | undefined,
+  input: { deliverableUrl?: string | null; deliverableLabel?: string | null },
+): { deliverableUrl?: string | null; deliverableLabel?: string | null } {
+  const nextUrl = input.deliverableUrl !== undefined ? input.deliverableUrl : (existingUrl ?? null)
+  let nextLabel =
+    input.deliverableLabel !== undefined ? input.deliverableLabel : (existingLabel ?? null)
+
+  if (nextUrl === null) {
+    if (input.deliverableUrl === undefined && input.deliverableLabel) {
+      throw new RepoError(
+        400,
+        'VALIDATION_ERROR',
+        'Provide a deliverable https:// link before adding a link label.',
+      )
+    }
+    if (input.deliverableUrl === null && input.deliverableLabel) {
+      throw new RepoError(
+        400,
+        'VALIDATION_ERROR',
+        'Provide a deliverable https:// link before adding a link label.',
+      )
+    }
+    nextLabel = null
+  }
+
+  return {
+    ...(input.deliverableUrl !== undefined ? { deliverableUrl: nextUrl } : {}),
+    ...(input.deliverableLabel !== undefined || (input.deliverableUrl === null && existingLabel)
+      ? { deliverableLabel: nextLabel }
+      : {}),
+  }
+}
+
 export function assertProjectWritable(status: string): void {
   if (status === 'archived') {
     throw new RepoError(409, 'PROJECT_ARCHIVED', 'Archived projects cannot be modified.')

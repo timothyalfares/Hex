@@ -13,6 +13,7 @@ import {
   assertAdjustedScopeNonNegative,
   assertProjectWritable,
   buildPatch,
+  normalizeDeliverableInput,
   writeAuditLog,
 } from './helpers'
 import type { MilestoneRecord, MilestoneRepository } from './project-types'
@@ -50,6 +51,11 @@ export class DrizzleMilestoneRepository implements MilestoneRepository {
         sortOrder = Math.min(Number(maxRow?.nextOrder ?? 0), INT4_MAX)
       }
 
+      const deliverable = normalizeDeliverableInput(null, null, {
+        deliverableUrl: input.deliverableUrl ?? null,
+        deliverableLabel: input.deliverableLabel ?? null,
+      })
+
       const [created] = await tx
         .insert(milestone)
         .values({
@@ -57,6 +63,8 @@ export class DrizzleMilestoneRepository implements MilestoneRepository {
           projectId,
           title: input.title,
           description: input.description ?? null,
+          deliverableUrl: deliverable.deliverableUrl ?? null,
+          deliverableLabel: deliverable.deliverableLabel ?? null,
           dueDate: input.dueDate ?? null,
           amountMinor: input.amountMinor,
           currency: parentProject.currency,
@@ -120,13 +128,24 @@ export class DrizzleMilestoneRepository implements MilestoneRepository {
         )
       }
 
-      const { patch, changedFields } = buildPatch(existing, input, [
-        'title',
-        'description',
-        'dueDate',
-        'amountMinor',
-        'sortOrder',
-      ])
+      const normalizedDeliverable = normalizeDeliverableInput(
+        existing.deliverableUrl,
+        existing.deliverableLabel,
+        input,
+      )
+      const { patch, changedFields } = buildPatch(
+        existing,
+        { ...input, ...normalizedDeliverable },
+        [
+          'title',
+          'description',
+          'deliverableUrl',
+          'deliverableLabel',
+          'dueDate',
+          'amountMinor',
+          'sortOrder',
+        ],
+      )
       if (changedFields.length === 0) return existing
 
       if (patch.amountMinor !== undefined && patch.amountMinor < existing.amountMinor) {

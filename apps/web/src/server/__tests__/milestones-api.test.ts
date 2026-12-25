@@ -158,6 +158,19 @@ describe('Hono /api/v1/projects/:id/milestones routes', () => {
       { title: 'Spoof currency', amountMinor: 1000, currency: 'USD' },
       { title: 'Spoof status', amountMinor: 1000, status: 'signed_off' },
       { title: 'Spoof org', amountMinor: 1000, organizationId: 'org-b' },
+      { title: 'Unsafe http link', amountMinor: 1000, deliverableUrl: 'http://figma.com/file/1' },
+      { title: 'JS scheme link', amountMinor: 1000, deliverableUrl: 'javascript:alert(1)' },
+      {
+        title: 'Credentialed link',
+        amountMinor: 1000,
+        deliverableUrl: 'https://user:pass@figma.com/file/1',
+      },
+      {
+        title: 'Oversized label',
+        amountMinor: 1000,
+        deliverableUrl: 'https://figma.com/file/1',
+        deliverableLabel: 'x'.repeat(61),
+      },
     ]) {
       const invalid = await app.request(`/api/v1/projects/${projectId}/milestones`, {
         method: 'POST',
@@ -180,6 +193,8 @@ describe('Hono /api/v1/projects/:id/milestones routes', () => {
         title: 'Discovery & Architecture',
         amountMinor: 150_000,
         dueDate: '2026-03-01',
+        deliverableUrl: 'https://www.figma.com/file/abc/Discovery',
+        deliverableLabel: 'Figma Prototype',
       }),
     })
     expect(okRes.status).toBe(201)
@@ -187,6 +202,8 @@ describe('Hono /api/v1/projects/:id/milestones routes', () => {
       title: 'Discovery & Architecture',
       amountMinor: 150_000,
       dueDate: new Date('2026-03-01T00:00:00.000Z'),
+      deliverableUrl: 'https://www.figma.com/file/abc/Discovery',
+      deliverableLabel: 'Figma Prototype',
     })
     expect((await okRes.json()).milestone.id).toBe(created.id)
 

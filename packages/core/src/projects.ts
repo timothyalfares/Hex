@@ -1,4 +1,8 @@
 import { z } from 'zod'
+import {
+  OptionalNullableDeliverableLabelSchema,
+  OptionalNullableDeliverableUrlSchema,
+} from './deliverables'
 import { type CurrencyCode, CurrencyCodeSchema, addMoney, money } from './money'
 import { type MilestoneStatus, ProjectStatusSchema } from './states'
 import {
@@ -78,6 +82,8 @@ export const CreateMilestoneSchema = z
   .object({
     title: z.string().trim().min(1, 'Milestone title is required.').max(160, 'Title is too long.'),
     description: optionalNullableText(4000, 'Description'),
+    deliverableUrl: OptionalNullableDeliverableUrlSchema,
+    deliverableLabel: OptionalNullableDeliverableLabelSchema,
     dueDate: OptionalNullableCalendarDateSchema,
     amountMinor: z
       .number()
@@ -104,6 +110,8 @@ export const UpdateMilestoneSchema = z
       .max(160, 'Title is too long.')
       .optional(),
     description: optionalNullableText(4000, 'Description'),
+    deliverableUrl: OptionalNullableDeliverableUrlSchema,
+    deliverableLabel: OptionalNullableDeliverableLabelSchema,
     dueDate: OptionalNullableCalendarDateSchema,
     amountMinor: z
       .number()

@@ -35,6 +35,7 @@ import {
 import Link from 'next/link'
 import { type FormEvent, useEffect, useState } from 'react'
 import { ConfirmDialog } from './confirm-dialog'
+import { DeliverableLinkPill } from './deliverable-link-pill'
 import { GenerateInvoiceModal } from './generate-invoice-modal'
 import {
   ProjectChangeOrders,
@@ -66,6 +67,8 @@ export interface SerializedMilestone {
   id: string
   title: string
   description: string | null
+  deliverableUrl?: string | null
+  deliverableLabel?: string | null
   dueDate: string | null
   amountMinor: number
   currency: CurrencyCode
@@ -247,6 +250,8 @@ export function ProjectDetail({
   const [msDueDate, setMsDueDate] = useState('')
   const [msSortOrder, setMsSortOrder] = useState('')
   const [msDescription, setMsDescription] = useState('')
+  const [msDeliverableUrl, setMsDeliverableUrl] = useState('')
+  const [msDeliverableLabel, setMsDeliverableLabel] = useState('')
   const [msSaving, setMsSaving] = useState(false)
   const [msFormError, setMsFormError] = useState<string | null>(null)
   const [invoiceModalOpen, setInvoiceModalOpen] = useState(false)
@@ -457,6 +462,8 @@ export function ProjectDetail({
     setMsDueDate('')
     setMsSortOrder('')
     setMsDescription('')
+    setMsDeliverableUrl('')
+    setMsDeliverableLabel('')
     setMsFormError(null)
     setMilestoneModalOpen(true)
   }
@@ -468,6 +475,8 @@ export function ProjectDetail({
     setMsDueDate(milestone.dueDate ?? '')
     setMsSortOrder(String(milestone.sortOrder))
     setMsDescription(milestone.description ?? '')
+    setMsDeliverableUrl(milestone.deliverableUrl ?? '')
+    setMsDeliverableLabel(milestone.deliverableLabel ?? '')
     setMsFormError(null)
     setMilestoneModalOpen(true)
   }
@@ -494,10 +503,19 @@ export function ProjectDetail({
       parsedSortOrder = numericSort
     }
 
+    const trimmedUrl = msDeliverableUrl.trim()
+    const trimmedLabel = msDeliverableLabel.trim()
+    if (!trimmedUrl && trimmedLabel) {
+      setMsFormError('Provide a deliverable https:// link before adding a link label.')
+      return
+    }
+
     const payload: Record<string, unknown> = {
       title: msTitle.trim(),
       amountMinor,
       description: msDescription.trim() || null,
+      deliverableUrl: trimmedUrl || null,
+      deliverableLabel: trimmedUrl ? trimmedLabel || null : null,
       dueDate: msDueDate.trim() || null,
     }
     if (parsedSortOrder !== undefined) {
@@ -968,6 +986,15 @@ export function ProjectDetail({
 
                       {milestone.description ? (
                         <p className="text-sm text-on-surface-variant">{milestone.description}</p>
+                      ) : null}
+
+                      {milestone.deliverableUrl ? (
+                        <div className="pt-0.5">
+                          <DeliverableLinkPill
+                            url={milestone.deliverableUrl}
+                            label={milestone.deliverableLabel}
+                          />
+                        </div>
                       ) : null}
 
                       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-on-surface-variant">
@@ -1441,6 +1468,43 @@ export function ProjectDetail({
                   placeholder="Optional deliverable scope and acceptance criteria..."
                   className="w-full rounded-lg border border-surface-highest bg-surface-lowest px-3 py-2 text-sm text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none"
                 />
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label
+                    htmlFor="milestone-deliverable-url"
+                    className="mb-1 block text-xs font-semibold text-on-surface-variant"
+                  >
+                    Deliverable link (optional)
+                  </label>
+                  <input
+                    id="milestone-deliverable-url"
+                    type="url"
+                    maxLength={2048}
+                    value={msDeliverableUrl}
+                    onChange={(e) => setMsDeliverableUrl(e.target.value)}
+                    placeholder="https://www.figma.com/file/..."
+                    className="w-full rounded-lg border border-surface-highest bg-surface-lowest px-3 py-2 text-sm text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="milestone-deliverable-label"
+                    className="mb-1 block text-xs font-semibold text-on-surface-variant"
+                  >
+                    Link label (optional)
+                  </label>
+                  <input
+                    id="milestone-deliverable-label"
+                    type="text"
+                    maxLength={60}
+                    value={msDeliverableLabel}
+                    onChange={(e) => setMsDeliverableLabel(e.target.value)}
+                    placeholder="Auto-detected if blank"
+                    className="w-full rounded-lg border border-surface-highest bg-surface-lowest px-3 py-2 text-sm text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none"
+                  />
+                </div>
               </div>
 
               {msFormError ? (

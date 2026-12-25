@@ -31,6 +31,7 @@ import {
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import { type FormEvent, useEffect, useRef, useState } from 'react'
+import { DeliverableLinkPill } from './deliverable-link-pill'
 import { INVOICE_STATUS_STYLES } from './invoices-list'
 import { formatDaysDelta, formatSignedDelta } from './project-change-orders'
 import { StudioLogoMark } from './studio-logo-mark'
@@ -57,6 +58,8 @@ export interface SerializedPortalMilestone {
   id: string
   title: string
   description: string | null
+  deliverableUrl?: string | null
+  deliverableLabel?: string | null
   dueDate: string | null
   amountMinor: number
   currency: CurrencyCode
@@ -72,6 +75,8 @@ export interface SerializedPortalChangeOrder {
   id: string
   title: string
   description: string | null
+  deliverableUrl?: string | null
+  deliverableLabel?: string | null
   amountDeltaMinor: number
   currency: CurrencyCode
   daysDelta: number
@@ -985,6 +990,16 @@ export function PublicPortalView({
                               {milestone.description}
                             </p>
                           ) : null}
+
+                          {milestone.deliverableUrl ? (
+                            <div className="pt-1">
+                              <DeliverableLinkPill
+                                url={milestone.deliverableUrl}
+                                label={milestone.deliverableLabel}
+                                variant="portal"
+                              />
+                            </div>
+                          ) : null}
                         </div>
 
                         <div className="shrink-0 text-left sm:text-right">
@@ -1123,6 +1138,16 @@ export function PublicPortalView({
 
                             {co.description ? (
                               <p className="text-sm text-on-surface-variant">{co.description}</p>
+                            ) : null}
+
+                            {co.deliverableUrl ? (
+                              <div className="pt-1">
+                                <DeliverableLinkPill
+                                  url={co.deliverableUrl}
+                                  label={co.deliverableLabel}
+                                  variant="portal"
+                                />
+                              </div>
                             ) : null}
                           </div>
 

@@ -16,10 +16,11 @@ Living record of strategic reviews, simulated/real buyer & advisor panels, and u
 | `PF-006` | **Native Xero / QuickBooks sync** so Hex acts as the commercial sign-off layer alongside existing accounting ERPs | Agency Buyer CEO, FinTech Strategy CEO | Phase 4 | Backlog |
 | `PF-007` | **Milestone escrow holds & instant payouts** (leverage audit-logged approval state machine for higher FinTech pricing power) | FinTech Strategy CEO | Phase 4 | Backlog |
 | `PF-008` | **AI change-order drafting** from pasted Slack threads or meeting notes (`packages/ai`) | FinTech Strategy CEO | Phase 4 | Backlog |
-| `PF-009` | **Deliverable proof links & review nudges** (Figma/Loom/staging links on milestones & COs + automated client follow-up emails for stale sign-offs/COs/overdue invoices) | Agency Buyer CEO, Bootstrapped CEO | Phase 2 (Candidate Next) | In Progress (Spec 013 Done; Deliverable Links Next) |
+| `PF-009` | **Deliverable proof links & review nudges** (Figma/Loom/staging links on milestones & COs + automated client follow-up emails for stale sign-offs/COs/overdue invoices) | Agency Buyer CEO, Bootstrapped CEO | Phase 2 (Candidate Next) | Done (Specs 013–014; Scheduled Cron Later) |
 | `PF-010` | **Signed Approval & Change-Order PDF receipt** (printable/downloadable certificate for Xero/QuickBooks/procurement attachment) | Agency Buyer CEO | Phase 2 | Proposed |
 | `PF-011` | **Scope-of-Work Baseline Lock + Deposit Trigger** (rethink `PF-005` as fixed milestone phases + optional deposit invoice, *not* a `qty × unitPrice` proposal editor) | FinTech Strategy CEO, Agency Buyer CEO | Phase 2 (Revised `PF-005`) | Proposed |
 | `PF-012` | **Live Revenue / Unbilled Scope Overview** (replace `/dashboard` redirect to `/projects` with pending sign-offs, unbilled approved COs, and overdue cash summary) | Bootstrapped CEO, Agency Buyer CEO | Phase 2 | Proposed |
+| `PF-013` | **Optional preview screenshot on milestones & change orders** (1 `PNG`/`JPEG`/`WebP` image reusing `StoragePort`, locked at sign-off — revisit later by priority) | Agency Buyer CEO, FinTech Strategy CEO | Later | Backlog |
 
 ---
 
@@ -81,6 +82,19 @@ Living record of strategic reviews, simulated/real buyer & advisor panels, and u
 2. **Option B — Reshape Spec 013 into "Baseline Scope Lock + Deposit" (`PF-011`):** Simplify items to fixed milestone phases (no `qty × unitPrice` clutter), add optional Deposit `%`/fixed invoice auto-draft on accept, and keep `/p/[token]` one-click approval.
 3. **Option C — Fast SOW-to-Milestone Importer (`PF-004`):** Paste bullets / CSV / SOW text to seed a project's milestones in 30 seconds — solves mid-project onboarding without forcing agencies to leave PandaDoc/Google Docs.
 4. **Option D — Ship original Spec 013 as drafted:** Keep full `proposal` + `proposal_item` schema (`qty × unitPrice`, tax, expiry) with deposit out of scope.
+
+---
+
+## Session 3 (2026-12-25) — Should Deliverable Proof Include Screenshot Uploads?
+
+**Question:** For Spec 014 (`PF-009` Part 2), should Hex ship only external deliverable URLs (Figma/Loom/staging), or also allow uploading a preview screenshot right on milestones & change orders?
+**Participants / Personas:** Bootstrapped Micro-SaaS CEO, 12-Person Agency Buyer CEO, FinTech / Scale SaaS CEO
+
+**Result:** **Unanimous 3–0 YES** — ship **optional** `deliverableUrl` + **1 optional preview screenshot** (`PNG`/`JPEG`/`WebP`, ≤ 4 MB, SVG blocked) rather than building a multi-file attachment gallery.
+- **Agency Buyer CEO:** Clients review `/p/[token]` on mobile; Figma logins fail half the time. An inline screenshot next to **Sign off** speeds up approvals and makes Hex look 10x more polished.
+- **Bootstrapped CEO:** Big demo/screenshot win while reusing existing `StoragePort` + `VercelBlobStorageAdapter` + magic-byte checks (Spec 011). Cap trial preview images (`20`) and leave both fields strictly optional.
+- **FinTech CEO:** Immutable screenshot locked at `signed_off`/`approved` creates much stronger Stripe Connect dispute evidence than a mutable Figma URL. Documented trade-off: existing Blob store uses `access: 'public'` with unguessable UUID keys (capability-URL MVP); swap to private Blob + proxied reads later for strict NDA/enterprise tiers.
+- **Decision:** Keep **Spec 014** lean with optional **deliverable URL only** (0 new API routes, 2 nullable columns); park optional preview screenshot upload in backlog as **`PF-013`** for later prioritization.
 
 ---
 
