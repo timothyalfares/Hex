@@ -2,7 +2,7 @@
 
 import { INVOICE_STATUS_STYLES } from '@/components/invoices-list'
 import { type ChangeOrderSummary, computeAdjustedScopeTotal } from '@hex/core/change-orders'
-import { type CurrencyCode, formatMoney, money } from '@hex/core/money'
+import { type CurrencyCode, addMoney, formatMoney, money } from '@hex/core/money'
 import type { MilestoneSummary } from '@hex/core/projects'
 import {
   type InvoiceStatus,
@@ -768,12 +768,24 @@ export function ProjectDetail({
 
         <div className="flex flex-col justify-between gap-1.5 bg-surface-lowest px-5 py-4">
           <span className="whitespace-nowrap text-xs font-semibold text-on-surface-variant">
-            Signed off
+            Approved value
           </span>
           <span className="whitespace-nowrap font-mono text-[20px] font-semibold leading-7 tabular-nums text-success">
-            {formatMoney(money(summary.signedOffMinor, summary.currency))}
+            {formatMoney(
+              addMoney(
+                money(summary.signedOffMinor, summary.currency),
+                money(changeOrderSummary.approvedDeltaMinor, changeOrderSummary.currency),
+              ),
+            )}
           </span>
-          <p className="truncate text-[11px] text-on-surface-variant">Approved milestone value</p>
+          <p className="truncate font-mono text-[11px] tabular-nums text-on-surface-variant">
+            {changeOrderSummary.approvedDeltaMinor !== 0
+              ? `Milestones ${formatMoney(money(summary.signedOffMinor, summary.currency))} · CO ${formatSignedDelta(
+                  changeOrderSummary.approvedDeltaMinor,
+                  changeOrderSummary.currency,
+                )}`
+              : 'Signed off milestones & COs'}
+          </p>
         </div>
 
         <div className="flex flex-col justify-between gap-1.5 bg-surface-lowest px-5 py-4">

@@ -22,11 +22,11 @@ function getPrivacySections() {
     },
     {
       title: '3. Third-Party Subprocessors',
-      body: 'Depending on deployment configuration, Hex relies on trusted infrastructure providers including Vercel (hosting), Neon Postgres (database), Stripe (payment processing), Resend or configured SMTP (transactional email delivery), and Upstash Redis (rate limiting). Each provider processes only the data required to perform its role.',
+      body: 'Hex relies on vetted cloud infrastructure providers for application hosting, managed database storage, payment processing, transactional email delivery, and security rate limiting. Each provider processes only the data required to perform its role under appropriate confidentiality obligations.',
     },
     {
       title: '4. Data Retention & Security',
-      body: 'All business queries are scoped by workspace organizationId. Public portal pages emit no-referrer, no-store, and noindex headers. Financial rows (invoices, payments, ledger entries) and audit logs are retained immutably for accounting integrity.',
+      body: 'Workspace data is strictly isolated per organization. Public client portal links use unguessable tokens, block search engine indexing, and enforce strict security headers. Financial records (invoices, payments, ledger entries) and approval audit logs are retained immutably for accounting integrity.',
     },
     {
       title: '5. Your Rights & Contact',

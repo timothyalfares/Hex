@@ -313,14 +313,16 @@ export function ClientsManager({ initialClients, initialTotal, canDelete }: Clie
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
+            <table className="w-full min-w-[640px] table-fixed text-left text-sm">
               <thead className="border-b border-surface-highest bg-surface text-xs uppercase tracking-wide text-on-surface-variant">
                 <tr>
-                  <th className="px-5 py-3 font-semibold">Name</th>
-                  <th className="px-5 py-3 font-semibold">Email</th>
-                  <th className="px-5 py-3 font-semibold">Company</th>
-                  <th className="px-5 py-3 font-semibold">Phone</th>
-                  <th className="px-5 py-3 text-right font-semibold">Actions</th>
+                  <th className="w-[24%] px-4 py-3 font-semibold">Name</th>
+                  <th className="w-[30%] px-4 py-3 font-semibold">Email</th>
+                  <th className="w-[18%] px-4 py-3 font-semibold">Company</th>
+                  <th className="w-[16%] px-4 py-3 font-semibold">Phone</th>
+                  <th className="w-[12%] whitespace-nowrap px-4 py-3 text-right font-semibold">
+                    Actions
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-surface-highest">
@@ -329,23 +331,33 @@ export function ClientsManager({ initialClients, initialTotal, canDelete }: Clie
                     key={client.id}
                     className="transition-colors duration-150 hover:bg-surface/60"
                   >
-                    <td className="px-5 py-3.5">
-                      <div className="flex items-center gap-2.5">
+                    <td className="px-4 py-3.5">
+                      <div className="flex min-w-0 items-center gap-2.5">
                         <span
                           aria-hidden="true"
                           className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-container text-xs font-semibold text-on-surface-variant"
                         >
                           {getInitials(client.name)}
                         </span>
-                        <span className="font-medium text-on-surface">{client.name}</span>
+                        <span className="truncate font-medium text-on-surface">{client.name}</span>
                       </div>
                     </td>
-                    <td className="px-5 py-3.5 text-on-surface-variant">{client.email}</td>
-                    <td className="px-5 py-3.5 text-on-surface-variant">{client.company ?? '—'}</td>
-                    <td className="px-5 py-3.5 tabular-nums text-on-surface-variant">
+                    <td
+                      className="truncate px-4 py-3.5 text-on-surface-variant"
+                      title={client.email}
+                    >
+                      {client.email}
+                    </td>
+                    <td
+                      className="truncate px-4 py-3.5 text-on-surface-variant"
+                      title={client.company ?? undefined}
+                    >
+                      {client.company ?? '—'}
+                    </td>
+                    <td className="truncate px-4 py-3.5 tabular-nums text-on-surface-variant">
                       {client.phone ?? '—'}
                     </td>
-                    <td className="px-5 py-3.5 text-right">
+                    <td className="whitespace-nowrap px-4 py-3.5 text-right">
                       <div className="inline-flex items-center gap-1">
                         <button
                           type="button"

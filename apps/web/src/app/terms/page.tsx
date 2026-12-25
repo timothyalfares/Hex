@@ -18,7 +18,7 @@ function getTermsSections() {
     },
     {
       title: '2. Client Portal & Approvals',
-      body: 'Client portal links (/p/[token]) grant bearer access to view project milestones, change orders, and non-draft invoices. Treat portal links as confidential, share them only with intended client recipients, and rotate tokens immediately if a link is exposed.',
+      body: 'Shared client portal links grant bearer access to view project milestones, change orders, and non-draft invoices. Treat portal links as confidential, share them only with intended client recipients, and rotate a link immediately if it is exposed.',
     },
     {
       title: '3. Billing & Stripe Payments',

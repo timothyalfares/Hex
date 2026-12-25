@@ -219,53 +219,88 @@ export function TeamManager({
       <section className="rounded-xl border border-surface-highest bg-surface-lowest p-6">
         <h2 className="mb-3 font-headline text-[16px] font-bold text-on-surface">Members</h2>
         <ul className="divide-y divide-surface-highest">
-          {members.map((m) => {
-            const self = m.userId === currentUserId
-            const isOwner = parseRoleList(m.role).includes('owner')
-            return (
-              <li key={m.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-on-surface">
-                    {m.name}
-                    {self ? ' (you)' : ''}
-                  </p>
-                  <p className="truncate text-xs text-on-surface-variant">{m.email}</p>
-                </div>
-                <div className="flex items-center gap-3">
-                  {canManage && !isOwner && !self ? (
-                    <select
-                      aria-label={`Role for ${m.name}`}
-                      value={m.role}
-                      disabled={busy}
-                      onChange={(e) => handleRoleChange(m.id, e.target.value)}
-                      className={inputClass}
-                    >
-                      {INVITABLE_ROLES.map((r) => (
-                        <option key={r} value={r}>
-                          {r}
-                        </option>
-                      ))}
-                    </select>
-                  ) : (
-                    <span className="text-xs font-semibold capitalize text-on-surface-variant">
-                      {m.role}
-                    </span>
-                  )}
-                  {(canManage && !isOwner && !self) || self ? (
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => handleRemove(m)}
-                      className={linkButtonClass}
-                    >
-                      {self ? 'Leave' : 'Remove'}
-                    </button>
-                  ) : null}
-                </div>
-              </li>
-            )
-          })}
+          {(() => {
+            const ownerCount = members.filter((member) =>
+              parseRoleList(member.role).includes('owner'),
+            ).length
+            return members.map((m) => {
+              const self = m.userId === currentUserId
+              const isOwner = parseRoleList(m.role).includes('owner')
+              const isSoleOwner = isOwner && ownerCount === 1
+              return (
+                <li key={m.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-on-surface">
+                      {m.name}
+                      {self ? ' (you)' : ''}
+                    </p>
+                    <p className="truncate text-xs text-on-surface-variant">{m.email}</p>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    {canManage && !isOwner && !self ? (
+                      <select
+                        aria-label={`Role for ${m.name}`}
+                        value={m.role}
+                        disabled={busy}
+                        onChange={(e) => handleRoleChange(m.id, e.target.value)}
+                        className={inputClass}
+                      >
+                        {INVITABLE_ROLES.map((r) => (
+                          <option key={r} value={r}>
+                            {r}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <span className="text-xs font-semibold capitalize text-on-surface-variant">
+                        {m.role}
+                      </span>
+                    )}
+                    {(canManage && !isOwner && !self) || (self && !isSoleOwner) ? (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => handleRemove(m)}
+                        className={linkButtonClass}
+                      >
+                        {self ? 'Leave' : 'Remove'}
+                      </button>
+                    ) : null}
+                  </div>
+                </li>
+              )
+            })
+          })()}
         </ul>
+      </section>
+
+      <section className="rounded-xl border border-surface-highest bg-surface-lowest p-5">
+        <h2 className="mb-2.5 font-headline text-[14px] font-bold text-on-surface">
+          Role permissions
+        </h2>
+        <dl className="grid gap-2.5 text-xs text-on-surface-variant sm:grid-cols-3">
+          <div className="rounded-lg bg-surface-low p-3">
+            <dt className="font-semibold text-on-surface">Owner</dt>
+            <dd className="mt-1 leading-relaxed">
+              Full workspace control, including exclusive access to connect and manage Stripe payout
+              accounts. Cannot be modified or removed by admins.
+            </dd>
+          </div>
+          <div className="rounded-lg bg-surface-low p-3">
+            <dt className="font-semibold text-on-surface">Admin</dt>
+            <dd className="mt-1 leading-relaxed">
+              Invite/manage teammates, edit workspace settings and subscription billing, delete
+              records, rotate portal links, and manage invoices and negative scope credits.
+            </dd>
+          </div>
+          <div className="rounded-lg bg-surface-low p-3">
+            <dt className="font-semibold text-on-surface">Member</dt>
+            <dd className="mt-1 leading-relaxed">
+              Create and edit clients, projects, milestones, and positive change orders; cannot
+              manage team members, billing/payouts, invoices, or delete records.
+            </dd>
+          </div>
+        </dl>
       </section>
 
       <section className="rounded-xl border border-surface-highest bg-surface-lowest p-6">
