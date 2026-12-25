@@ -7,6 +7,7 @@ import {
   getDemoInvoiceDetail,
   getDemoStepStatus,
   getDemoSummaries,
+  getUnbilledApprovedItems,
 } from '@/lib/demo-portal'
 import { formatMoney, money } from '@hex/core/money'
 import {
@@ -18,6 +19,7 @@ import {
   Eye,
   Link2,
   Plus,
+  Receipt,
   RotateCcw,
   Send,
   Sparkles,
@@ -92,13 +94,16 @@ export function InteractiveDemoShell() {
 
   // Quick change-order composer on the Agency tab
   const [coTitle, setCoTitle] = useState('')
+  const [coDescription, setCoDescription] = useState('')
   const [coDollars, setCoDollars] = useState('1500')
   const [coDays, setCoDays] = useState('2')
   const [coError, setCoError] = useState<string | null>(null)
   const [coNotice, setCoNotice] = useState<string | null>(null)
+  const [invoiceNotice, setInvoiceNotice] = useState<string | null>(null)
 
   const summaries = getDemoSummaries(state)
   const steps = getDemoStepStatus(state)
+  const unbilled = getUnbilledApprovedItems(state)
   const currency = state.project.currency
   const activeInvoiceDetail = activeInvoiceId ? getDemoInvoiceDetail(state, activeInvoiceId) : null
 
@@ -116,10 +121,12 @@ export function InteractiveDemoShell() {
     setActiveInvoiceId(null)
     setActiveTab('client')
     setCoTitle('')
+    setCoDescription('')
     setCoDollars('1500')
     setCoDays('2')
     setCoError(null)
     setCoNotice(null)
+    setInvoiceNotice(null)
   }
 
   function switchTab(next: DemoTab) {
@@ -169,6 +176,7 @@ export function InteractiveDemoShell() {
     const result = dispatch({
       type: 'CREATE_CHANGE_ORDER',
       title: coTitle,
+      description: coDescription,
       amountDeltaMinor: Math.round(parsedDollars * 100),
       daysDelta: parsedDays,
     })
@@ -177,8 +185,20 @@ export function InteractiveDemoShell() {
       return
     }
 
-    setCoNotice(`Sent "${coTitle.trim()}" to the client portal. Switch tabs to approve it.`)
+    setCoNotice(`Sent "${coTitle.trim()}" to the Client tab.`)
     setCoTitle('')
+    setCoDescription('')
+  }
+
+  function handleIssueTriggeredInvoice() {
+    setInvoiceNotice(null)
+    const count = unbilled.milestones.length + unbilled.changeOrders.length
+    const result = dispatch({ type: 'ISSUE_TRIGGERED_INVOICE' })
+    if (result.ok) {
+      setInvoiceNotice(
+        `Issued a new invoice from ${count} approved ${count === 1 ? 'item' : 'items'} — it's now live on the Client tab.`,
+      )
+    }
   }
 
   const demoActions: PortalDemoActions = {
@@ -198,11 +218,11 @@ export function InteractiveDemoShell() {
   }
 
   return (
-    <div className="min-h-screen bg-surface-low text-on-surface">
+    <div className="min-h-screen overflow-x-clip bg-surface-low text-on-surface">
       {/* Persistent 2-tab demo switcher bar (hidden when printing invoice PDF) */}
       <div className="sticky top-0 z-40 border-b border-outline-variant/60 bg-surface-lowest/95 backdrop-blur-md print:hidden">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2.5 px-4 py-2.5 sm:px-6">
-          <div className="flex flex-wrap items-center gap-2.5">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-2 sm:px-6">
+          <div className="flex flex-wrap items-center gap-2">
             <Link
               href="/"
               className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary transition hover:bg-primary/15"
@@ -211,7 +231,6 @@ export function InteractiveDemoShell() {
               Hex demo
             </Link>
 
-            {/* Crystal-clear 2-tab Agency vs Client switcher */}
             <div
               role="tablist"
               aria-label="Demo perspective"
@@ -222,7 +241,7 @@ export function InteractiveDemoShell() {
                 role="tab"
                 aria-selected={activeTab === 'agency'}
                 onClick={() => switchTab('agency')}
-                className={`inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+                className={`inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-semibold transition-colors sm:px-3 sm:py-1.5 ${
                   activeTab === 'agency'
                     ? 'bg-primary text-on-primary shadow-sm'
                     : 'text-on-surface-variant hover:text-on-surface'
@@ -236,7 +255,7 @@ export function InteractiveDemoShell() {
                 role="tab"
                 aria-selected={activeTab === 'client'}
                 onClick={() => switchTab('client')}
-                className={`inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+                className={`inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-semibold transition-colors sm:px-3 sm:py-1.5 ${
                   activeTab === 'client'
                     ? 'bg-primary text-on-primary shadow-sm'
                     : 'text-on-surface-variant hover:text-on-surface'
@@ -249,10 +268,13 @@ export function InteractiveDemoShell() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <span className="hidden text-xs font-medium text-on-surface-variant lg:inline">
+              $49/mo flat &middot; 0% fee
+            </span>
             <button
               type="button"
               onClick={handleReset}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-surface-highest bg-surface-lowest px-3 py-1.5 text-xs font-semibold text-on-surface-variant transition hover:bg-surface hover:text-on-surface"
+              className="inline-flex items-center gap-1 rounded-lg border border-surface-highest bg-surface-lowest px-2.5 py-1 text-xs font-semibold text-on-surface-variant transition hover:bg-surface hover:text-on-surface sm:px-3 sm:py-1.5"
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
               Reset
@@ -260,7 +282,7 @@ export function InteractiveDemoShell() {
 
             <Link
               href="/signup"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-1.5 text-xs font-semibold text-on-primary transition hover:bg-primary-container"
+              className="inline-flex items-center gap-1 rounded-lg bg-primary px-3 py-1 text-xs font-semibold text-on-primary transition hover:bg-primary-container sm:px-3.5 sm:py-1.5"
             >
               Start free trial
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -271,14 +293,13 @@ export function InteractiveDemoShell() {
 
       {/* Contextual sub-bar explaining the active tab + 3-step checklist on Client tab */}
       <div className="border-b border-outline-variant/40 bg-surface px-4 py-2 print:hidden">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2.5 text-xs text-on-surface-variant">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 text-xs text-on-surface-variant">
           {activeTab === 'client' ? (
             <>
               <p>
-                <strong className="font-semibold text-on-surface">
-                  Viewing what your client sees
-                </strong>{' '}
-                via the single zero-login link sent from Hex.
+                <strong className="font-semibold text-on-surface">What your client sees</strong> via
+                a zero-login link sent from Hex &middot;{' '}
+                <span className="font-medium text-on-surface">$49/mo flat, 0% fee</span>
               </p>
               <div className="flex flex-wrap items-center gap-1.5">
                 <StepPill
@@ -305,23 +326,13 @@ export function InteractiveDemoShell() {
               </div>
             </>
           ) : (
-            <>
-              <p>
-                <strong className="font-semibold text-on-surface">
-                  Viewing your agency studio workspace
-                </strong>{' '}
-                — create scope changes here, then switch to <strong>Client tab</strong> to approve
-                them.
-              </p>
-              <button
-                type="button"
-                onClick={() => switchTab('client')}
-                className="inline-flex shrink-0 items-center gap-1 font-semibold text-primary hover:underline"
-              >
-                Open client tab
-                <ArrowRight className="h-3 w-3" aria-hidden="true" />
-              </button>
-            </>
+            <p>
+              <strong className="font-semibold text-on-surface">
+                Your agency studio workspace
+              </strong>{' '}
+              &mdash; send change orders and trigger invoices from approved items; everything syncs
+              live with the Client tab.
+            </p>
           )}
         </div>
       </div>
@@ -333,144 +344,180 @@ export function InteractiveDemoShell() {
             <p className="flex items-center gap-2 font-medium">
               <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>
-                All 3 client steps complete — check the <strong>Agency tab</strong> to see updated
-                totals and the immutable audit log.
+                All 3 steps complete &mdash; check the <strong>Agency tab</strong> to issue an
+                invoice from approved items and inspect the audit trail.
               </span>
             </p>
-            <div className="flex shrink-0 flex-wrap items-center gap-2">
-              {activeTab === 'client' ? (
-                <button
-                  type="button"
-                  onClick={() => switchTab('agency')}
-                  className="whitespace-nowrap rounded-lg border border-success/30 bg-white/70 px-3 py-1.5 text-xs font-semibold text-on-success-container transition hover:bg-white"
-                >
-                  Open Agency tab
-                </button>
-              ) : null}
-              <Link
-                href="/signup"
-                className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg bg-primary px-3.5 py-1.5 text-xs font-semibold text-on-primary transition hover:bg-primary-container"
-              >
-                Start free 14-day trial
-                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </Link>
-            </div>
+            <Link
+              href="/signup"
+              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-primary px-3.5 py-1.5 text-xs font-semibold text-on-primary transition hover:bg-primary-container"
+            >
+              Start free 14-day trial
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
           </div>
         </div>
       ) : null}
 
       {/* Main Content: Agency Tab OR Client Portal Tab */}
       {activeTab === 'agency' ? (
-        <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
+        <main className="mx-auto w-full max-w-6xl space-y-6 px-4 py-7 sm:px-6 sm:py-8">
           <header className="flex flex-wrap items-start justify-between gap-4">
-            <div className="space-y-1">
+            <div className="min-w-0 space-y-1">
               <p className="text-xs font-semibold uppercase tracking-wide text-primary">
                 {state.workspace.name} &middot; Studio Dashboard
               </p>
-              <h1 className="font-headline text-[28px] font-bold leading-tight tracking-[-0.5px] text-on-surface sm:text-[34px]">
+              <h1 className="font-headline text-[26px] font-bold leading-tight tracking-[-0.5px] text-on-surface sm:text-[34px]">
                 {state.project.title}
               </h1>
               <p className="text-sm text-on-surface-variant">
                 Client: <span className="font-medium text-on-surface">{state.client.name}</span> (
-                {state.client.company}) &middot; Synced live with Client tab
+                {state.client.company}) &middot; Demo sandbox (no DB or real charges)
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={handleCopyDemoLink}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-surface-highest bg-surface-lowest px-3.5 py-2 text-xs font-semibold text-on-surface transition hover:bg-surface"
-              >
-                {copiedDemoLink ? (
-                  <>
-                    <Check className="h-3.5 w-3.5 text-success" aria-hidden="true" />
-                    Copied link
-                  </>
-                ) : (
-                  <>
-                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                    Copy demo link
-                  </>
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={() => switchTab('client')}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-on-primary transition hover:bg-primary-container"
-              >
-                <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                View Client tab
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={handleCopyDemoLink}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-surface-highest bg-surface-lowest px-3.5 py-2 text-xs font-semibold text-on-surface transition hover:bg-surface"
+            >
+              {copiedDemoLink ? (
+                <>
+                  <Check className="h-3.5 w-3.5 text-success" aria-hidden="true" />
+                  Copied link
+                </>
+              ) : (
+                <>
+                  <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                  Copy demo link
+                </>
+              )}
+            </button>
           </header>
 
-          {/* Agency KPI Bar (synced live with Client tab) */}
+          {/* Agency KPI Bar (unified naming with Client tab) */}
           <section className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-surface-highest bg-surface-highest lg:grid-cols-4">
-            <div className="flex flex-col gap-1 bg-surface-lowest px-5 py-4">
-              <span className="text-xs font-semibold text-on-surface-variant">Adjusted scope</span>
-              <span className="font-mono text-[20px] font-semibold tabular-nums text-on-surface">
+            <div className="flex min-w-0 flex-col gap-1 bg-surface-lowest px-4 py-4 sm:px-5">
+              <span className="text-xs font-semibold text-on-surface-variant">Project total</span>
+              <span className="truncate font-mono text-[18px] font-semibold tabular-nums text-on-surface sm:text-[20px]">
                 {formatMoney(money(summaries.adjustedScopeMinor, currency))}
               </span>
-              <span className="font-mono text-[11px] tabular-nums text-on-surface-variant">
+              <span className="truncate font-mono text-[11px] tabular-nums text-on-surface-variant">
                 Base {formatMoney(money(summaries.milestoneSummary.totalMinor, currency))}
               </span>
             </div>
-            <div className="flex flex-col gap-1 bg-surface-lowest px-5 py-4">
+            <div className="flex min-w-0 flex-col gap-1 bg-surface-lowest px-4 py-4 sm:px-5">
               <span className="text-xs font-semibold text-on-surface-variant">Approved value</span>
-              <span className="font-mono text-[20px] font-semibold tabular-nums text-success">
+              <span className="truncate font-mono text-[18px] font-semibold tabular-nums text-success sm:text-[20px]">
                 {formatMoney(money(summaries.approvedValueMinor, currency))}
               </span>
-              <span className="text-[11px] text-on-surface-variant">
+              <span className="truncate text-[11px] text-on-surface-variant">
                 Signed milestones &amp; COs
               </span>
             </div>
-            <div className="flex flex-col gap-1 bg-surface-lowest px-5 py-4">
+            <div className="flex min-w-0 flex-col gap-1 bg-surface-lowest px-4 py-4 sm:px-5">
               <span className="text-xs font-semibold text-on-surface-variant">Milestones</span>
-              <span className="font-headline text-[22px] font-bold tabular-nums text-on-surface">
+              <span className="font-headline text-[20px] font-bold tabular-nums text-on-surface sm:text-[22px]">
                 {summaries.milestoneSummary.signedOffCount} /{' '}
                 {summaries.milestoneSummary.totalCount}
               </span>
-              <span className="text-[11px] text-on-surface-variant">Signed off by client</span>
+              <span className="truncate text-[11px] text-on-surface-variant">
+                Signed off by client
+              </span>
             </div>
-            <div className="flex flex-col gap-1 bg-surface-lowest px-5 py-4">
-              <span className="text-xs font-semibold text-on-surface-variant">Change orders</span>
-              <span className="font-headline text-[22px] font-bold tabular-nums text-on-surface">
-                {summaries.changeOrderSummary.approvedCount} approved
+            <div className="flex min-w-0 flex-col gap-1 bg-surface-lowest px-4 py-4 sm:px-5">
+              <span className="text-xs font-semibold text-on-surface-variant">
+                Unbilled approved
               </span>
-              <span className="text-[11px] tabular-nums text-on-surface-variant">
-                {summaries.changeOrderSummary.sentCount} pending &middot;{' '}
-                {summaries.changeOrderSummary.totalCount} total
+              <span className="truncate font-mono text-[18px] font-semibold tabular-nums text-primary sm:text-[20px]">
+                {formatMoney(money(unbilled.totalMinor, currency))}
               </span>
+              <span className="truncate text-[11px] text-on-surface-variant">Ready to invoice</span>
             </div>
           </section>
 
-          <div className="grid gap-6 lg:grid-cols-12">
-            {/* Left column: Client portal link + Quick Change Order creator + Live items */}
-            <div className="space-y-6 lg:col-span-7">
-              <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/20 bg-primary-tint/50 p-4">
-                <div className="min-w-0">
-                  <p className="flex items-center gap-1.5 text-xs font-semibold text-primary">
-                    <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    Client portal link generated for this project
-                  </p>
-                  <p className="mt-0.5 truncate font-mono text-xs text-on-surface-variant">
-                    hex.app/p/northstar-meridian
-                  </p>
+          <div className="grid min-w-0 gap-6 lg:grid-cols-12">
+            {/* Left column: Client link + Triggered Invoice + Change Order form + Live Status */}
+            <div className="min-w-0 space-y-6 lg:col-span-7">
+              <section className="rounded-xl border border-primary/20 bg-primary-tint/50 p-4">
+                <p className="flex items-center gap-1.5 text-xs font-semibold text-primary">
+                  <Link2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  Client portal link shared from Hex
+                </p>
+                <p className="mt-0.5 break-all font-mono text-xs text-on-surface-variant">
+                  hex.app/p/northstar-meridian
+                </p>
+                <p className="mt-1.5 text-xs text-on-surface-variant">
+                  256-bit unguessable token &middot; rotate in 1 click if forwarded.
+                </p>
+              </section>
+
+              {/* Triggered invoicing from approved items (zero double-billing) */}
+              <section className="rounded-xl border border-surface-highest bg-surface-lowest p-5">
+                <div className="mb-2 flex items-center gap-2">
+                  <Receipt className="h-4 w-4 text-primary" aria-hidden="true" />
+                  <h2 className="font-headline text-base font-bold text-on-surface">
+                    Triggered invoicing (zero double-billing)
+                  </h2>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => switchTab('client')}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-surface-lowest px-3 py-1.5 text-xs font-semibold text-primary ring-1 ring-primary/20 transition hover:bg-white"
-                >
-                  Open client view
-                  <ArrowRight className="h-3 w-3" aria-hidden="true" />
-                </button>
+                <p className="text-xs text-on-surface-variant">
+                  Only signed-off milestones and approved change orders that have not been billed
+                  yet can be invoiced.
+                </p>
+
+                {unbilled.totalMinor > 0 ? (
+                  <div className="mt-3 space-y-3">
+                    <ul className="divide-y divide-surface-highest rounded-lg border border-surface-highest bg-surface px-3 text-xs">
+                      {unbilled.milestones.map((ms) => (
+                        <li key={ms.id} className="flex items-center justify-between gap-2 py-2">
+                          <span className="truncate font-medium text-on-surface">{ms.title}</span>
+                          <span className="shrink-0 font-mono tabular-nums text-on-surface">
+                            {formatMoney(money(ms.amountMinor, ms.currency))}
+                          </span>
+                        </li>
+                      ))}
+                      {unbilled.changeOrders.map((co) => (
+                        <li key={co.id} className="flex items-center justify-between gap-2 py-2">
+                          <span className="truncate font-medium text-on-surface">{co.title}</span>
+                          <span className="shrink-0 font-mono tabular-nums text-on-surface">
+                            +{formatMoney(money(co.amountDeltaMinor, co.currency))}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                    <button
+                      type="button"
+                      onClick={handleIssueTriggeredInvoice}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-on-primary transition hover:bg-primary-container"
+                    >
+                      <Receipt className="h-3.5 w-3.5" aria-hidden="true" />
+                      Issue invoice for {formatMoney(money(unbilled.totalMinor, currency))}
+                    </button>
+                  </div>
+                ) : (
+                  <p className="mt-3 rounded-lg bg-surface-low px-3 py-2 text-xs text-on-surface-variant">
+                    All currently approved work is already invoiced. Approve the CO or sign off
+                    Milestone #2 on the Client tab to unlock a new invoice here.
+                  </p>
+                )}
+
+                {invoiceNotice ? (
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-success-container px-3 py-2 text-xs font-medium text-on-success-container">
+                    <span>{invoiceNotice}</span>
+                    <button
+                      type="button"
+                      onClick={() => jumpToSection('portal-invoices')}
+                      className="shrink-0 font-semibold underline"
+                    >
+                      Pay on Client tab →
+                    </button>
+                  </div>
+                ) : null}
               </section>
 
               {/* Interactive 30-sec Change Order creator */}
               <section className="rounded-xl border border-surface-highest bg-surface-lowest p-5">
-                <div className="mb-3 flex items-center gap-2">
+                <div className="mb-2 flex items-center gap-2">
                   <Plus className="h-4 w-4 text-primary" aria-hidden="true" />
                   <h2 className="font-headline text-base font-bold text-on-surface">
                     Try sending a change order
@@ -495,6 +542,22 @@ export function InteractiveDemoShell() {
                       value={coTitle}
                       onChange={(e) => setCoTitle(e.target.value)}
                       placeholder="e.g., Add Spanish language landing page"
+                      className="w-full rounded-lg border border-outline-variant bg-surface-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="demo-co-description"
+                      className="mb-1 block text-xs font-semibold text-on-surface-variant"
+                    >
+                      Scope details (optional)
+                    </label>
+                    <textarea
+                      id="demo-co-description"
+                      rows={2}
+                      value={coDescription}
+                      onChange={(e) => setCoDescription(e.target.value)}
+                      placeholder="Paste context from Slack or explain what's included..."
                       className="w-full rounded-lg border border-outline-variant bg-surface-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
                     />
                   </div>
@@ -550,7 +613,7 @@ export function InteractiveDemoShell() {
                         onClick={() => jumpToSection('portal-change-orders')}
                         className="shrink-0 font-semibold underline"
                       >
-                        Approve on Client tab →
+                        Review on Client tab →
                       </button>
                     </div>
                   ) : null}
@@ -565,7 +628,7 @@ export function InteractiveDemoShell() {
                 </form>
               </section>
 
-              {/* Live status snapshot */}
+              {/* Live status snapshot (Milestones + Change Orders + Invoices) */}
               <section className="rounded-xl border border-surface-highest bg-surface-lowest p-5">
                 <h2 className="mb-3 font-headline text-base font-bold text-on-surface">
                   Live project status
@@ -573,25 +636,72 @@ export function InteractiveDemoShell() {
                 <div className="space-y-4 text-xs">
                   <div>
                     <p className="mb-1.5 font-semibold uppercase tracking-wide text-on-surface-variant">
-                      Change orders
+                      Milestones
                     </p>
                     <ul className="divide-y divide-surface-highest">
-                      {state.changeOrders.map((co) => (
-                        <li key={co.id} className="flex items-center justify-between gap-2 py-2">
-                          <span className="truncate font-medium text-on-surface">{co.title}</span>
+                      {state.milestones.map((ms) => (
+                        <li key={ms.id} className="flex items-center justify-between gap-2 py-2">
+                          <span className="min-w-0 truncate font-medium text-on-surface">
+                            {ms.title}
+                          </span>
                           <span className="flex shrink-0 items-center gap-2">
                             <span className="font-mono tabular-nums text-on-surface-variant">
-                              {co.amountDeltaMinor >= 0 ? '+' : ''}
-                              {formatMoney(money(co.amountDeltaMinor, co.currency))}
+                              {formatMoney(money(ms.amountMinor, ms.currency))}
                             </span>
-                            <span className="rounded-full bg-surface-container px-2 py-0.5 font-semibold capitalize text-on-surface-variant">
-                              {co.status === 'sent' ? 'Pending' : co.status}
+                            <span
+                              className={`rounded-full px-2 py-0.5 font-semibold capitalize ${
+                                ms.status === 'signed_off'
+                                  ? 'bg-success-container text-on-success-container'
+                                  : 'bg-surface-container text-on-surface-variant'
+                              }`}
+                            >
+                              {ms.status.replaceAll('_', ' ')}
                             </span>
                           </span>
                         </li>
                       ))}
                     </ul>
                   </div>
+
+                  <div>
+                    <p className="mb-1.5 font-semibold uppercase tracking-wide text-on-surface-variant">
+                      Change orders
+                    </p>
+                    <ul className="divide-y divide-surface-highest">
+                      {state.changeOrders.map((co) => (
+                        <li key={co.id} className="py-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="min-w-0 truncate font-medium text-on-surface">
+                              {co.title}
+                            </span>
+                            <span className="flex shrink-0 items-center gap-2">
+                              <span className="font-mono tabular-nums text-on-surface-variant">
+                                {co.amountDeltaMinor >= 0 ? '+' : ''}
+                                {formatMoney(money(co.amountDeltaMinor, co.currency))}
+                              </span>
+                              <span
+                                className={`rounded-full px-2 py-0.5 font-semibold capitalize ${
+                                  co.status === 'approved'
+                                    ? 'bg-success-container text-on-success-container'
+                                    : co.status === 'declined'
+                                      ? 'bg-danger-container text-on-danger-container'
+                                      : 'bg-surface-container text-on-surface-variant'
+                                }`}
+                              >
+                                {co.status === 'sent' ? 'Pending' : co.status}
+                              </span>
+                            </span>
+                          </div>
+                          {co.status === 'declined' && co.declineNote ? (
+                            <p className="mt-1 break-words text-[11px] text-danger">
+                              Reason: &ldquo;{co.declineNote}&rdquo;
+                            </p>
+                          ) : null}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
                   <div>
                     <p className="mb-1.5 font-semibold uppercase tracking-wide text-on-surface-variant">
                       Invoices
@@ -625,12 +735,12 @@ export function InteractiveDemoShell() {
             </div>
 
             {/* Right column: Immutable Audit Trail */}
-            <section className="h-fit rounded-xl border border-surface-highest bg-surface-lowest p-5 lg:col-span-5">
+            <section className="h-fit min-w-0 rounded-xl border border-surface-highest bg-surface-lowest p-5 lg:col-span-5">
               <h2 className="font-headline text-base font-bold text-on-surface">
                 Immutable audit log ({state.auditLog.length})
               </h2>
               <p className="mt-0.5 text-xs text-on-surface-variant">
-                Every action taken on either tab is recorded here automatically.
+                Every action taken on either tab is recorded here with timestamps and notes.
               </p>
 
               <ol className="mt-4 space-y-2.5">
@@ -640,13 +750,20 @@ export function InteractiveDemoShell() {
                     className="rounded-xl border border-surface-highest bg-surface p-3"
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <p className="text-xs font-semibold text-on-surface">{entry.label}</p>
+                      <p className="min-w-0 break-words text-xs font-semibold text-on-surface">
+                        {entry.label}
+                      </p>
                       {entry.amountMinor !== undefined ? (
                         <span className="shrink-0 font-mono text-xs font-semibold tabular-nums text-primary">
                           {formatMoney(money(entry.amountMinor, currency))}
                         </span>
                       ) : null}
                     </div>
+                    {entry.detailNote ? (
+                      <p className="mt-1 break-words rounded-md bg-surface-low px-2 py-1 text-[11px] text-on-surface-variant">
+                        &ldquo;{entry.detailNote}&rdquo;
+                      </p>
+                    ) : null}
                     <p className="mt-1 text-[11px] text-on-surface-variant">
                       {entry.actorName} &middot; {formatAuditTimestamp(entry.timestamp)}
                     </p>

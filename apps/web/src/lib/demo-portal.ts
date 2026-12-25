@@ -40,11 +40,13 @@ export interface DemoAuditEntry {
     | 'change_order.sent'
     | 'change_order.approved'
     | 'change_order.declined'
+    | 'invoice.issued'
     | 'invoice.paid'
   label: string
   actorName: string
   timestamp: string
   amountMinor?: number
+  detailNote?: string | null
 }
 
 export interface DemoInvoiceLineItem {
@@ -63,6 +65,8 @@ export interface DemoPortalState {
   changeOrders: SerializedPortalChangeOrder[]
   invoices: SerializedPortalInvoice[]
   invoiceItems: Record<string, DemoInvoiceLineItem[]>
+  billedMilestoneIds: string[]
+  billedChangeOrderIds: string[]
   auditLog: DemoAuditEntry[]
 }
 
@@ -86,10 +90,12 @@ export type DemoPortalAction =
   | {
       type: 'CREATE_CHANGE_ORDER'
       title: string
+      description?: string | null
       amountDeltaMinor: number
       daysDelta: number
       nowIso?: string
     }
+  | { type: 'ISSUE_TRIGGERED_INVOICE'; nowIso?: string }
   | { type: 'PAY_INVOICE'; invoiceId: string; nowIso?: string }
   | { type: 'RESET' }
 
@@ -238,10 +244,10 @@ export function createInitialDemoPortalState(): DemoPortalState {
         invoiceNumber: 'INV-1042',
         status: 'sent',
         currency: 'USD',
-        subtotalMinor: 1_200_000,
+        subtotalMinor: 180_000,
         taxRateBps: 0,
         taxMinor: 0,
-        totalMinor: 1_200_000,
+        totalMinor: 180_000,
         dueDate: '2027-01-08',
         issuedAt: '2026-12-24T09:00:00.000Z',
         paidAt: null,
@@ -265,10 +271,10 @@ export function createInitialDemoPortalState(): DemoPortalState {
     invoiceItems: {
       [DEMO_INVOICE_ID]: [
         {
-          description: 'Milestone 2 — Responsive UI & Design System',
+          description: 'Approved change order — Copywriting Polish for 4 Landing Pages',
           quantity: 1,
-          unitPriceMinor: 1_200_000,
-          lineTotalMinor: 1_200_000,
+          unitPriceMinor: 180_000,
+          lineTotalMinor: 180_000,
         },
       ],
       'demo-inv-1041': [
@@ -280,6 +286,8 @@ export function createInitialDemoPortalState(): DemoPortalState {
         },
       ],
     },
+    billedMilestoneIds: ['demo-ms-discovery'],
+    billedChangeOrderIds: ['demo-co-copy'],
     auditLog: [
       {
         id: 'audit-init-3',
@@ -356,6 +364,29 @@ export function getDemoStepStatus(state: DemoPortalState): DemoStepStatus {
     allDone: completedCount === 3,
     nextHighlight,
   }
+}
+
+export interface UnbilledApprovedSummary {
+  milestones: SerializedPortalMilestone[]
+  changeOrders: SerializedPortalChangeOrder[]
+  totalMinor: number
+}
+
+export function getUnbilledApprovedItems(state: DemoPortalState): UnbilledApprovedSummary {
+  const milestones = state.milestones.filter(
+    (item) => item.status === 'signed_off' && !state.billedMilestoneIds.includes(item.id),
+  )
+  const changeOrders = state.changeOrders.filter(
+    (item) => item.status === 'approved' && !state.billedChangeOrderIds.includes(item.id),
+  )
+  let total = money(0, state.project.currency)
+  for (const ms of milestones) {
+    total = addMoney(total, money(ms.amountMinor, ms.currency))
+  }
+  for (const co of changeOrders) {
+    total = addMoney(total, money(co.amountDeltaMinor, co.currency))
+  }
+  return { milestones, changeOrders, totalMinor: total.amountMinor }
 }
 
 export function getDemoInvoiceDetail(
@@ -462,6 +493,7 @@ export function applyDemoPortalAction(
           label: `Requested changes on "${target.title}"`,
           actorName: signer.name,
           timestamp: nowIso,
+          detailNote: note,
         }
         return { ok: true, state: { ...state, milestones, auditLog: [entry, ...state.auditLog] } }
       }
@@ -531,6 +563,7 @@ export function applyDemoPortalAction(
           label: `Declined "${target.title}"`,
           actorName: signer.name,
           timestamp: nowIso,
+          detailNote: action.note?.trim() || null,
         }
         return { ok: true, state: { ...state, changeOrders, auditLog: [entry, ...state.auditLog] } }
       }
@@ -547,10 +580,11 @@ export function applyDemoPortalAction(
           return { ok: false, error: 'Timeline adjustment must be whole days.' }
         }
         const id = `demo-co-custom-${state.changeOrders.length + 1}`
+        const trimmedDescription = action.description?.trim() || null
         const newCo: SerializedPortalChangeOrder = {
           id,
           title,
-          description: 'Created in the agency demo tab and sent immediately to the client portal.',
+          description: trimmedDescription,
           amountDeltaMinor: action.amountDeltaMinor,
           currency: state.project.currency,
           daysDelta: action.daysDelta,
@@ -569,12 +603,85 @@ export function applyDemoPortalAction(
           actorName: state.workspace.name,
           timestamp: nowIso,
           amountMinor: action.amountDeltaMinor,
+          detailNote: trimmedDescription,
         }
         return {
           ok: true,
           state: {
             ...state,
             changeOrders: [newCo, ...state.changeOrders],
+            auditLog: [entry, ...state.auditLog],
+          },
+        }
+      }
+
+      case 'ISSUE_TRIGGERED_INVOICE': {
+        const unbilled = getUnbilledApprovedItems(state)
+        if (unbilled.milestones.length === 0 && unbilled.changeOrders.length === 0) {
+          return {
+            ok: false,
+            error: 'No unbilled approved milestones or change orders to invoice yet.',
+          }
+        }
+        if (unbilled.totalMinor <= 0) {
+          return { ok: false, error: 'Invoice total must be greater than $0.00.' }
+        }
+        const nextSeq = 1041 + state.invoices.length
+        const invoiceNumber = `INV-${nextSeq}`
+        const invoiceId = `demo-inv-${nextSeq}`
+        const dueDateObj = new Date(nowIso)
+        dueDateObj.setUTCDate(dueDateObj.getUTCDate() + 14)
+
+        const newInvoice: SerializedPortalInvoice = {
+          id: invoiceId,
+          invoiceNumber,
+          status: 'sent',
+          currency: state.project.currency,
+          subtotalMinor: unbilled.totalMinor,
+          taxRateBps: 0,
+          taxMinor: 0,
+          totalMinor: unbilled.totalMinor,
+          dueDate: dueDateObj.toISOString().slice(0, 10),
+          issuedAt: nowIso,
+          paidAt: null,
+          voidedAt: null,
+        }
+        const items: DemoInvoiceLineItem[] = [
+          ...unbilled.milestones.map((ms) => ({
+            description: `Signed milestone — ${ms.title}`,
+            quantity: 1,
+            unitPriceMinor: ms.amountMinor,
+            lineTotalMinor: ms.amountMinor,
+          })),
+          ...unbilled.changeOrders.map((co) => ({
+            description: `Approved change order — ${co.title}`,
+            quantity: 1,
+            unitPriceMinor: co.amountDeltaMinor,
+            lineTotalMinor: co.amountDeltaMinor,
+          })),
+        ]
+        const entry: DemoAuditEntry = {
+          id: `audit-${state.auditLog.length + 1}-${invoiceId}`,
+          action: 'invoice.issued',
+          label: `Issued invoice ${invoiceNumber} from approved scope`,
+          actorName: state.workspace.name,
+          timestamp: nowIso,
+          amountMinor: unbilled.totalMinor,
+        }
+        return {
+          ok: true,
+          state: {
+            ...state,
+            invoices: [newInvoice, ...state.invoices],
+            invoiceItems: { ...state.invoiceItems, [invoiceId]: items },
+            billedMilestoneIds: [
+              ...state.billedMilestoneIds,
+              ...unbilled.milestones.map((m) => m.id),
+            ],
+            billedChangeOrderIds: [
+              ...state.billedChangeOrderIds,
+              ...unbilled.changeOrders.map((c) => c.id),
+            ],
             auditLog: [entry, ...state.auditLog],
           },
         }

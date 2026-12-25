@@ -1733,21 +1733,12 @@ export function PublicPortalView({
                 </span>
               </p>
               <p className="border-t border-surface-highest/60 pt-1.5 font-mono text-[11px] tabular-nums text-on-surface-variant">
-                Project total:{' '}
-                {formatMoney(
-                  computeAdjustedScopeTotal(
-                    summary.totalMinor,
-                    changeOrderSummary.approvedDeltaMinor,
-                    summary.currency,
-                  ),
-                )}{' '}
-                →{' '}
+                Project total unchanged:{' '}
                 <span className="font-semibold text-on-surface">
                   {formatMoney(
                     computeAdjustedScopeTotal(
                       summary.totalMinor,
-                      changeOrderSummary.approvedDeltaMinor +
-                        activeModal.changeOrder.amountDeltaMinor,
+                      changeOrderSummary.approvedDeltaMinor,
                       summary.currency,
                     ),
                   )}

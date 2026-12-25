@@ -8,6 +8,7 @@ import {
   getDemoInvoiceDetail,
   getDemoStepStatus,
   getDemoSummaries,
+  getUnbilledApprovedItems,
 } from '../demo-portal'
 
 const NOW = '2026-12-25T10:00:00.000Z'
@@ -173,6 +174,7 @@ describe('demo-portal state engine', () => {
     const created = applyDemoPortalAction(state, {
       type: 'CREATE_CHANGE_ORDER',
       title: 'Add Pricing Comparison Table',
+      description: 'Side-by-side plan matrix requested in Slack.',
       amountDeltaMinor: 250_000,
       daysDelta: 3,
       nowIso: NOW,
@@ -182,6 +184,7 @@ describe('demo-portal state engine', () => {
     expect(created.state.changeOrders).toHaveLength(3)
     expect(created.state.changeOrders[0]).toMatchObject({
       title: 'Add Pricing Comparison Table',
+      description: 'Side-by-side plan matrix requested in Slack.',
       status: 'sent',
       amountDeltaMinor: 250_000,
       daysDelta: 3,
@@ -189,6 +192,70 @@ describe('demo-portal state engine', () => {
     expect(created.state.auditLog[0]).toMatchObject({
       action: 'change_order.sent',
       amountMinor: 250_000,
+      detailNote: 'Side-by-side plan matrix requested in Slack.',
     })
+  })
+
+  it('triggers an invoice only from unbilled approved items and records decline notes in audit log', () => {
+    let state = createInitialDemoPortalState()
+    // Initially all already-approved items are already billed (INV-1041 + INV-1042)
+    expect(getUnbilledApprovedItems(state).totalMinor).toBe(0)
+    expect(applyDemoPortalAction(state, { type: 'ISSUE_TRIGGERED_INVOICE' }).ok).toBe(false)
+
+    // Approve CO ($4,200) and sign off Milestone 2 ($12,000)
+    const coRes = applyDemoPortalAction(state, {
+      type: 'APPROVE_CHANGE_ORDER',
+      changeOrderId: DEMO_CHANGE_ORDER_ID,
+      signerName: 'Maya Lin',
+      nowIso: NOW,
+    })
+    expect(coRes.ok).toBe(true)
+    if (!coRes.ok) return
+    state = coRes.state
+
+    const msRes = applyDemoPortalAction(state, {
+      type: 'SIGN_OFF_MILESTONE',
+      milestoneId: DEMO_MILESTONE_ID,
+      signerName: 'Maya Lin',
+      nowIso: NOW,
+    })
+    expect(msRes.ok).toBe(true)
+    if (!msRes.ok) return
+    state = msRes.state
+
+    expect(getUnbilledApprovedItems(state).totalMinor).toBe(1_620_000)
+    const invRes = applyDemoPortalAction(state, { type: 'ISSUE_TRIGGERED_INVOICE', nowIso: NOW })
+    expect(invRes.ok).toBe(true)
+    if (!invRes.ok) return
+    state = invRes.state
+    expect(state.invoices[0]).toMatchObject({
+      invoiceNumber: 'INV-1043',
+      status: 'sent',
+      totalMinor: 1_620_000,
+    })
+    // Zero double-billing: cannot issue again with nothing unbilled
+    expect(getUnbilledApprovedItems(state).totalMinor).toBe(0)
+    expect(applyDemoPortalAction(state, { type: 'ISSUE_TRIGGERED_INVOICE' }).ok).toBe(false)
+
+    // Verify decline note is captured in audit log
+    const customCo = applyDemoPortalAction(state, {
+      type: 'CREATE_CHANGE_ORDER',
+      title: 'Dark Mode',
+      amountDeltaMinor: 300_000,
+      daysDelta: 2,
+      nowIso: NOW,
+    })
+    if (!customCo.ok) throw new Error('expected ok')
+    const coId = customCo.state.changeOrders[0]?.id ?? ''
+    const dec = applyDemoPortalAction(customCo.state, {
+      type: 'DECLINE_CHANGE_ORDER',
+      changeOrderId: coId,
+      signerName: 'Maya Lin',
+      note: 'Defer until Q2',
+      nowIso: NOW,
+    })
+    expect(dec.ok).toBe(true)
+    if (!dec.ok) return
+    expect(dec.state.auditLog[0]?.detailNote).toBe('Defer until Q2')
   })
 })
