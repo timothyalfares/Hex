@@ -11,7 +11,7 @@ Living record of strategic reviews, simulated/real buyer & advisor panels, and u
 | `PF-001` | **30-second Change Order flow** (`< 2 min` from Slack request to shareable client approval link with price + days delta) | Agency Buyer CEO, FinTech Strategy CEO | Phase 1 (Slice 3) | Planned |
 | `PF-002` | **Zero-login tokenized client portal (`/p/[token]`)** so clients approve milestones and change orders in one click without creating accounts | Bootstrapped CEO, Agency Buyer CEO | Phase 1 (Slice 2–3) | Planned |
 | `PF-003` | **Accounting-friendly CSV/PDF exports** instead of forcing agencies to rip out Xero or QuickBooks | Bootstrapped CEO, Agency Buyer CEO | Phase 1 (Slice 4) | Planned |
-| `PF-004` | **Fast SOW-to-milestone importer** (reduce mid-project adoption friction when onboarding live engagements) | FinTech Strategy CEO | Phase 2 | Backlog |
+| `PF-004` | **Fast SOW-to-milestone importer** (reduce mid-project adoption friction when onboarding live engagements) | FinTech Strategy CEO | Phase 2 | Spec 017 (Draft) |
 | `PF-005` | **Baseline proposals that auto-seed milestones** upon client acceptance | FinTech Strategy CEO | Phase 2 | Planned |
 | `PF-006` | **Native Xero / QuickBooks sync** so Hex acts as the commercial sign-off layer alongside existing accounting ERPs | Agency Buyer CEO, FinTech Strategy CEO | Phase 4 | Backlog |
 | `PF-007` | **Milestone escrow holds & instant payouts** (leverage audit-logged approval state machine for higher FinTech pricing power) | FinTech Strategy CEO | Phase 4 | Backlog |
@@ -21,6 +21,7 @@ Living record of strategic reviews, simulated/real buyer & advisor panels, and u
 | `PF-011` | **Scope-of-Work Baseline Lock + Deposit Trigger** (rethink `PF-005` as fixed milestone phases + optional deposit invoice, *not* a `qty × unitPrice` proposal editor) | FinTech Strategy CEO, Agency Buyer CEO | Phase 2 (Revised `PF-005`) | Proposed |
 | `PF-012` | **Live Revenue / Unbilled Scope Overview** (replace `/dashboard` redirect to `/projects` with pending sign-offs, unbilled approved COs, and overdue cash summary) | Bootstrapped CEO, Agency Buyer CEO | Phase 2 | Done (Spec 016) |
 | `PF-013` | **Optional preview screenshot on milestones & change orders** (1 `PNG`/`JPEG`/`WebP` image reusing `StoragePort`, locked at sign-off — revisit later by priority) | Agency Buyer CEO, FinTech Strategy CEO | Later | Backlog |
+| `PF-014` | **AI PDF / `.docx` SOW drop-to-milestones** (browser-extracted or opt-in zero-retention LLM extraction feeding Spec 017's preview table + import API; skip brittle regex PDF parsing) | Agency Buyer CEO, FinTech Strategy CEO | Later (with `PF-008`) | Backlog |
 
 ---
 
@@ -95,6 +96,38 @@ Living record of strategic reviews, simulated/real buyer & advisor panels, and u
 - **Bootstrapped CEO:** Big demo/screenshot win while reusing existing `StoragePort` + `VercelBlobStorageAdapter` + magic-byte checks (Spec 011). Cap trial preview images (`20`) and leave both fields strictly optional.
 - **FinTech CEO:** Immutable screenshot locked at `signed_off`/`approved` creates much stronger Stripe Connect dispute evidence than a mutable Figma URL. Documented trade-off: existing Blob store uses `access: 'public'` with unguessable UUID keys (capability-URL MVP); swap to private Blob + proxied reads later for strict NDA/enterprise tiers.
 - **Decision:** Keep **Spec 014** lean with optional **deliverable URL only** (0 new API routes, 2 nullable columns); park optional preview screenshot upload in backlog as **`PF-013`** for later prioritization.
+
+---
+
+## Session 4 (2026-12-26) — Spec 017 (`PF-004`): Paste/CSV vs PDF/DOCX vs AI SOW Importer?
+
+**Question:** Since agency SOWs usually live in signed PDFs, Google Docs, or `.docx` files, should Spec 017 ship as **Option A** (lean paste + CSV + multi-line PDF-copy support), **Option B** (browser-side regex `.pdf`/`.docx` extraction), or **Option C** (AI LLM extraction from PDF/DOCX)?
+**Participants / Personas:** Bootstrapped Micro-SaaS CEO, 12-Person Agency Buyer CEO, FinTech / Scale SaaS CEO
+
+**Result:** **Unanimous 3–0 YES to Option A now, skip Option B, defer Option C to `PF-014` (paired with `PF-008`).** All three agreed brittle regex PDF parsing erodes Day-1 trust, while Option A locks in the right human-in-the-loop preview and atomic import contract with zero new dependencies.
+
+### Bootstrapped Micro-SaaS CEO
+- **Vote:** Option A now (ship today, zero new deps).
+- **Key points:** Avoids PDF/ZIP parser bloat and LLM API bills before paying studios prove demand. Don't over-engineer regex heuristics — keep the parser simple and let the editable preview table absorb edge cases.
+- **Warning:** Don't hide behind another feature after Spec 017; put Specs 001–017 in front of 5–10 real studios before building AI extraction.
+
+### 12-Person Agency Buyer CEO (Target Customer)
+- **Vote:** Conditional YES to Option A — *if* it feels built for SOWs, not just CSV spreadsheets.
+- **Key points:**
+  - *"If the button says 'Import CSV', my reaction is 'I have a PandaDoc PDF, not a CSV.' Lead with **'Paste from Google Docs, Notion, PandaDoc, PDF, or CSV'**."*
+  - Support **multi-line copy-paste** (`Title` on line 1, `$4,000` on line 2 — what PDFs and Docs actually put on the clipboard) and a **duplicate-title warning** if someone re-pastes after editing.
+  - *"A failed non-AI PDF upload (Option B) looks broken and loses trust immediately. I'd rather paste cleanly today and get a truly smart AI PDF drop later (Option C)."*
+
+### FinTech / Scale SaaS CEO
+- **Vote:** Option A now, **hard no** on Option B, save AI extraction for **`PF-014`**.
+- **Key points:**
+  - Option A establishes the exact canonical import contract (`ParsedMilestoneRow[]` → mandatory human review → atomic minor-unit `POST /v1/projects/:id/milestones/import` with non-PII `audit_log`) that future AI extraction can plug into unchanged.
+  - **FinOps edge case caught:** Real SOW fee tables almost always end with **`Total` / `Subtotal` / `GST` / `VAT` / `Tax`** rows. If imported blindly, studios accidentally **double their project value** — detect and flag/warn summary rows in the preview table.
+  - **Privacy note for future `PF-014`:** Signed SOWs contain confidential pricing, client PII, and NDAs; future LLM extraction must use zero-retention processing + explicit opt-in consent + never auto-commit amounts without human confirmation.
+
+### Action Items Logged
+- **Spec 017 updated:** SOW-first copy, multi-line PDF/Docs paste support, non-blocking duplicate-title warning, and **`Total`/`Subtotal`/`Tax`/`GST`/`VAT` summary-row warning** (auto-flagged / unchecked).
+- **Backlog updated:** Added **`PF-014`** (AI PDF/DOCX SOW drop reusing Spec 017's contract).
 
 ---
 

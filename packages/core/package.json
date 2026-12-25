@@ -12,6 +12,7 @@
     "./deliverables": "./src/deliverables.ts",
     "./emails": "./src/emails.ts",
     "./logo": "./src/logo.ts",
+    "./milestone-import": "./src/milestone-import.ts",
     "./money": "./src/money.ts",
     "./states": "./src/states.ts",
     "./ports": "./src/ports.ts",
