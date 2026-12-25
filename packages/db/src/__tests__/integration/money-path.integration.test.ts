@@ -204,6 +204,61 @@ describe.skipIf(!TEST_DB_URL)('PostgreSQL integration: core money path & constra
       }),
     ).toEqual({ applied: false, reason: 'duplicate', organizationId: orgId })
 
+    // Stripe Connect Express lifecycle + portal onlinePaymentsReady toggle against real Postgres.
+    const portalBeforeConnect = await portalRepo.getByToken(firstProject.portalToken)
+    expect(portalBeforeConnect?.onlinePaymentsReady).toBe(false)
+
+    const acctId = `acct_int_${randomUUID().slice(0, 12)}`
+    expect(await billingRepo.saveConnectAccount(orgId, acctId, userId)).toEqual({
+      saved: true,
+      accountId: acctId,
+    })
+    expect(
+      await billingRepo.saveConnectAccount(orgId, 'acct_should_not_overwrite', userId),
+    ).toEqual({
+      saved: false,
+      accountId: acctId,
+    })
+
+    const connectEvt1 = `evt-conn-${randomUUID()}`
+    expect(
+      await billingRepo.applyConnectWebhook({
+        eventId: connectEvt1,
+        eventCreatedAt: t1,
+        organizationId: orgId,
+        accountId: 'acct_mismatch',
+        chargesEnabled: true,
+        payoutsEnabled: true,
+      }),
+    ).toEqual({ applied: false, reason: 'account_mismatch', organizationId: orgId })
+
+    expect(
+      await billingRepo.applyConnectWebhook({
+        eventId: connectEvt1,
+        eventCreatedAt: t1,
+        organizationId: orgId,
+        accountId: acctId,
+        chargesEnabled: true,
+        payoutsEnabled: true,
+        detailsSubmitted: true,
+      }),
+    ).toEqual({ applied: true, organizationId: orgId })
+
+    expect(
+      await billingRepo.applyConnectWebhook({
+        eventId: connectEvt1,
+        eventCreatedAt: t2,
+        organizationId: orgId,
+        accountId: acctId,
+        chargesEnabled: false,
+        payoutsEnabled: false,
+        disabledReason: 'requirements.past_due',
+      }),
+    ).toEqual({ applied: false, reason: 'duplicate', organizationId: orgId })
+
+    const portalAfterConnect = await portalRepo.getByToken(firstProject.portalToken)
+    expect(portalAfterConnect?.onlinePaymentsReady).toBe(true)
+
     // Sanity check RepoError import stays used for real DB error checks.
     expect(RepoError).toBeDefined()
   })
