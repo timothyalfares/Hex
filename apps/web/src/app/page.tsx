@@ -129,12 +129,12 @@ export default function HomePage() {
                 Start free
                 <ArrowRight className="h-4 w-4" />
               </Link>
-              <a
-                href="#roi"
+              <Link
+                href="/demo"
                 className="rounded-lg border border-outline-variant/60 bg-surface-lowest px-5 py-2.5 text-sm font-medium text-on-surface transition hover:bg-surface"
               >
-                Calculate your ROI
-              </a>
+                Try interactive demo
+              </Link>
             </div>
 
             <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-outline-variant/50 pt-5 text-xs font-medium text-on-surface-variant">

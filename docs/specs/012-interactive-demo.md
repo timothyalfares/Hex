@@ -1,6 +1,6 @@
 # Spec 012: Guided Interactive Client Portal Demo (`/demo`)
 
-- **Status:** Approved
+- **Status:** Implemented
 - **Phase:** Phase 3 (Conversion & Growth)
 - **Date:** 2026-12-25
 
@@ -67,8 +67,8 @@ Component adapter contract (additive, optional — live `/p/[token]` behavior is
 
 ## 7. Acceptance Criteria & Tests
 
-- [ ] Unit tests in `apps/web/src/lib/__tests__/demo-portal.test.ts` cover fixture integrity, all state transitions, adjusted scope / approved value minor-unit math, audit entries, invalid transition guards, and reset behavior
-- [ ] Live `/p/[token]` and `/p/[token]/invoices/[invoiceId]` behavior stays unchanged (existing API & portal tests pass)
-- [ ] Zero network requests to `/api/*` or Stripe occur during `/demo` interactions
-- [ ] `Try interactive demo` button on `/` navigates cleanly to `/demo`
-- [ ] `pnpm verify` passes (`typecheck`, `lint`, `test`, `build`)
+- [x] Unit tests in `apps/web/src/lib/__tests__/demo-portal.test.ts` cover fixture integrity, all state transitions, adjusted scope / approved value minor-unit math, audit entries, invalid transition guards, and reset behavior
+- [x] Live `/p/[token]` and `/p/[token]/invoices/[invoiceId]` behavior stays unchanged (existing API & portal tests pass)
+- [x] Zero network requests to `/api/*` or Stripe occur during `/demo` interactions
+- [x] `Try interactive demo` button on `/` navigates cleanly to `/demo`
+- [x] `pnpm verify` passes (`typecheck`, `lint`, `test`, `build`)
