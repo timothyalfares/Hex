@@ -4,6 +4,7 @@ import { drizzle } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
 import { afterAll, describe, expect, it } from 'vitest'
 import { RepoError } from '../../errors'
+import { DrizzleBillingRepository } from '../../repositories/billing-repository'
 import { DrizzleClientRepository } from '../../repositories/client-repository'
 import { DrizzleInvoiceRepository } from '../../repositories/invoice-repository'
 import { DrizzleMilestoneRepository } from '../../repositories/milestone-repository'
@@ -175,6 +176,33 @@ describe.skipIf(!TEST_DB_URL)('PostgreSQL integration: core money path & constra
       .from(auditLog)
       .where(eq(auditLog.organizationId, orgId))
     expect(reconLogs.some((r) => r.action === 'payment.reconciliation_required')).toBe(true)
+
+    // Persistent Stripe billing webhook event deduplication against real UNIQUE(event_id).
+    const billingRepo = new DrizzleBillingRepository(db)
+    const evt1 = `evt-bill-${randomUUID()}`
+    const t1 = new Date('2026-12-01T00:00:00Z')
+    const t2 = new Date('2026-12-01T00:00:01Z')
+    expect(
+      await billingRepo.applySubscriptionWebhook({
+        eventId: evt1,
+        eventType: 'checkout.session.completed',
+        eventCreatedAt: t1,
+        organizationId: orgId,
+        customerId: `cus_int_${randomUUID()}`,
+        subscriptionId: `sub_int_${randomUUID()}`,
+        status: 'active',
+      }),
+    ).toEqual({ applied: true, organizationId: orgId })
+    // Replaying the exact same eventId with a newer timestamp / different status is rejected.
+    expect(
+      await billingRepo.applySubscriptionWebhook({
+        eventId: evt1,
+        eventType: 'customer.subscription.updated',
+        eventCreatedAt: t2,
+        organizationId: orgId,
+        status: 'past_due',
+      }),
+    ).toEqual({ applied: false, reason: 'duplicate', organizationId: orgId })
 
     // Sanity check RepoError import stays used for real DB error checks.
     expect(RepoError).toBeDefined()
