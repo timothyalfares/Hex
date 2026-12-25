@@ -860,12 +860,23 @@ export function PublicPortalView({
               )}
             </span>
             <p className="font-mono text-[11px] leading-snug tabular-nums text-on-surface-variant">
-              {changeOrderSummary.approvedDeltaMinor !== 0
-                ? `Base ${formatMoney(money(summary.totalMinor, summary.currency))} · CO ${formatSignedDelta(
-                    changeOrderSummary.approvedDeltaMinor,
-                    changeOrderSummary.currency,
-                  )}`
-                : 'No approved change orders'}
+              {changeOrderSummary.approvedDeltaMinor !== 0 ? (
+                <>
+                  <span className="whitespace-nowrap">
+                    Base {formatMoney(money(summary.totalMinor, summary.currency))}
+                  </span>
+                  {' · '}
+                  <span className="whitespace-nowrap">
+                    CO{' '}
+                    {formatSignedDelta(
+                      changeOrderSummary.approvedDeltaMinor,
+                      changeOrderSummary.currency,
+                    )}
+                  </span>
+                </>
+              ) : (
+                'No approved change orders'
+              )}
             </p>
           </div>
 
@@ -916,7 +927,7 @@ export function PublicPortalView({
         <section
           id="portal-milestones"
           aria-label="Deliverable milestones"
-          className="scroll-mt-6 space-y-4"
+          className="scroll-mt-24 space-y-4"
         >
           <div>
             <h2 className="font-headline text-[22px] font-bold tracking-[-0.25px] text-on-surface">
@@ -1053,7 +1064,7 @@ export function PublicPortalView({
           <section
             id="portal-change-orders"
             aria-label="Change orders"
-            className="scroll-mt-6 space-y-4"
+            className="scroll-mt-24 space-y-4"
           >
             <div>
               <h2 className="font-headline text-[22px] font-bold tracking-[-0.25px] text-on-surface">
@@ -1195,7 +1206,7 @@ export function PublicPortalView({
 
         {/* Invoices */}
         {invoices.length > 0 ? (
-          <section id="portal-invoices" aria-label="Invoices" className="scroll-mt-6 space-y-4">
+          <section id="portal-invoices" aria-label="Invoices" className="scroll-mt-24 space-y-4">
             <div>
               <h2 className="font-headline text-[22px] font-bold tracking-[-0.25px] text-on-surface">
                 Invoices

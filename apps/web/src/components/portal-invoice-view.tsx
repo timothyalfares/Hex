@@ -123,7 +123,9 @@ export function PortalInvoiceView({
                 disabled={paying}
                 onClick={handlePay}
                 style={{ backgroundColor: brand, color: brandFg }}
-                className="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold hover:opacity-90 disabled:opacity-50"
+                className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold hover:opacity-90 disabled:opacity-50 ${
+                  demoNotice ? 'ring-2 ring-primary ring-offset-2' : ''
+                }`}
               >
                 <CreditCard className="h-3.5 w-3.5" aria-hidden="true" />
                 {onSimulatePay ? 'Simulate payment' : paying ? 'Redirecting...' : 'Pay with Stripe'}
@@ -134,8 +136,9 @@ export function PortalInvoiceView({
 
         {demoNotice ? (
           <p className="rounded-lg border border-primary/20 bg-primary-tint px-4 py-2 text-xs font-medium text-primary print:hidden">
-            Demo mode — no real card is charged. Click &ldquo;Simulate payment&rdquo; to preview the
-            paid receipt state.
+            {invoice.status === 'paid'
+              ? 'Demo mode — simulated payment recorded. No real card was charged.'
+              : 'Demo mode — no real card is charged. Click “Simulate payment” to preview the paid receipt state.'}
           </p>
         ) : null}
 
