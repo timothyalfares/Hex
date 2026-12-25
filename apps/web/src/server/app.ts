@@ -20,9 +20,11 @@ import {
   type BillingRepository,
   type ChangeOrderRepository,
   type ClientRepository,
+  type DashboardRepository,
   DrizzleBillingRepository,
   DrizzleChangeOrderRepository,
   DrizzleClientRepository,
+  DrizzleDashboardRepository,
   DrizzleInvoiceRepository,
   DrizzleMilestoneRepository,
   DrizzlePortalRepository,
@@ -52,6 +54,7 @@ import {
 } from './routes/billing'
 import { registerChangeOrderRoutes } from './routes/change-orders'
 import { registerClientRoutes } from './routes/clients'
+import { registerDashboardRoutes } from './routes/dashboard'
 import { type AppVariables, errorResponse } from './routes/helpers'
 import { registerInvoiceRoutes } from './routes/invoices'
 import { registerMilestoneRoutes } from './routes/milestones'
@@ -99,6 +102,7 @@ function createDefaultBillingPort(): BillingPort | null {
 export interface ApiAppDeps {
   resolveTenant: (headers: Headers) => Promise<TenantResolution>
   clientRepo: () => ClientRepository
+  dashboardRepo: () => DashboardRepository
   workspaceRepo: () => WorkspaceRepository
   billingRepo: () => BillingRepository
   projectRepo: () => ProjectRepository
@@ -122,6 +126,7 @@ export function createApiApp(overrides?: Partial<ApiAppDeps>) {
   const deps: ApiAppDeps = {
     resolveTenant: overrides?.resolveTenant ?? resolveTenantFromHeaders,
     clientRepo: overrides?.clientRepo ?? (() => new DrizzleClientRepository(getDb())),
+    dashboardRepo: overrides?.dashboardRepo ?? (() => new DrizzleDashboardRepository(getDb())),
     workspaceRepo: overrides?.workspaceRepo ?? (() => new DrizzleWorkspaceRepository(getDb())),
     billingRepo: overrides?.billingRepo ?? (() => new DrizzleBillingRepository(getDb())),
     projectRepo: overrides?.projectRepo ?? (() => new DrizzleProjectRepository(getDb())),
@@ -336,6 +341,7 @@ export function createApiApp(overrides?: Partial<ApiAppDeps>) {
     deps.paymentPort,
   )
   registerClientRoutes(app, deps.clientRepo)
+  registerDashboardRoutes(app, deps.dashboardRepo)
   registerProjectRoutes(app, deps.projectRepo, deps.billingRepo)
   registerMilestoneRoutes(
     app,

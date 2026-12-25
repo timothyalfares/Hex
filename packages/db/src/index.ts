@@ -18,6 +18,20 @@ export type {
 export { DrizzleChangeOrderRepository } from './repositories/change-order-repository'
 export { DrizzleClientRepository } from './repositories/client-repository'
 export {
+  DrizzleDashboardRepository,
+  buildDashboardOverview,
+} from './repositories/dashboard-repository'
+export type {
+  DashboardOverviewOptions,
+  DashboardRepository,
+  DashboardSnapshotChangeOrder,
+  DashboardSnapshotClient,
+  DashboardSnapshotInput,
+  DashboardSnapshotInvoice,
+  DashboardSnapshotMilestone,
+  DashboardSnapshotProject,
+} from './repositories/dashboard-repository'
+export {
   DrizzleInvoiceRepository,
   MAX_CSV_EXPORT_ROWS,
   buildInvoiceCsv,

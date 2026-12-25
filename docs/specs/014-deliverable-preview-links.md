@@ -66,5 +66,5 @@ Zero destructive changes; existing rows default to `NULL`. All queries remain sc
 - [x] Unit tests in `@hex/core` covering `https://` acceptance, unsafe/credentialed/overlong URL rejection, empty-to-`null` trimming, and host label inference
 - [x] Drizzle migration generated & inspected (`db-migration` checklist)
 - [x] Repository tests verifying URL/label clear coupling and portal DTO allowlist
-- [ ] UI smoke check on `/dashboard/projects/[id]` and `/p/[token]` (manual click-through with running server)
+- [x] UI smoke check on `/dashboard/projects/[id]` and `/p/[token]` (live QA verified)
 - [x] `security-audit` pass + `pnpm verify` exits `0`

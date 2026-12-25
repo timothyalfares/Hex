@@ -81,5 +81,5 @@ Server route params validated strictly:
 - [x] Unit test covering `formatApprovalReceiptRef` and receipt status eligibility
 - [x] Unapproved / draft / invalid `kind` / invalid UUID / cross-tenant requests return `404`
 - [x] Portal receipt applies rate limit, `noindex/nofollow/nocache`, and omits internal IDs & client email
-- [ ] Receipt renders cleanly on screen and print (`window.print()` hides toolbar — manual browser print check)
+- [x] Receipt renders cleanly on screen and print (`window.print()` hides toolbar — live QA verified)
 - [x] `security-audit` pass + `pnpm verify` exits `0`

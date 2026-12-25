@@ -19,7 +19,7 @@ Living record of strategic reviews, simulated/real buyer & advisor panels, and u
 | `PF-009` | **Deliverable proof links & review nudges** (Figma/Loom/staging links on milestones & COs + automated client follow-up emails for stale sign-offs/COs/overdue invoices) | Agency Buyer CEO, Bootstrapped CEO | Phase 2 (Candidate Next) | Done (Specs 013–014; Scheduled Cron Later) |
 | `PF-010` | **Signed Approval & Change-Order PDF receipt** (printable/downloadable certificate for Xero/QuickBooks/procurement attachment) | Agency Buyer CEO | Phase 2 | Done (Spec 015) |
 | `PF-011` | **Scope-of-Work Baseline Lock + Deposit Trigger** (rethink `PF-005` as fixed milestone phases + optional deposit invoice, *not* a `qty × unitPrice` proposal editor) | FinTech Strategy CEO, Agency Buyer CEO | Phase 2 (Revised `PF-005`) | Proposed |
-| `PF-012` | **Live Revenue / Unbilled Scope Overview** (replace `/dashboard` redirect to `/projects` with pending sign-offs, unbilled approved COs, and overdue cash summary) | Bootstrapped CEO, Agency Buyer CEO | Phase 2 | Proposed |
+| `PF-012` | **Live Revenue / Unbilled Scope Overview** (replace `/dashboard` redirect to `/projects` with pending sign-offs, unbilled approved COs, and overdue cash summary) | Bootstrapped CEO, Agency Buyer CEO | Phase 2 | Done (Spec 016) |
 | `PF-013` | **Optional preview screenshot on milestones & change orders** (1 `PNG`/`JPEG`/`WebP` image reusing `StoragePort`, locked at sign-off — revisit later by priority) | Agency Buyer CEO, FinTech Strategy CEO | Later | Backlog |
 
 ---

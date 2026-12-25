@@ -6,6 +6,7 @@ import { authClient } from '@/lib/auth-client'
 import {
   ChevronsUpDown,
   FolderOpen,
+  LayoutDashboard,
   Loader2,
   LogOut,
   Menu,
@@ -89,10 +90,11 @@ export function DashboardNav({ activeOrg, organizations, userName, userEmail }: 
   }
 
   const navItems = [
-    { href: '/dashboard/projects', label: 'Projects', icon: FolderOpen },
-    { href: '/dashboard/invoices', label: 'Invoices', icon: Receipt },
-    { href: '/dashboard/clients', label: 'Clients', icon: Users },
-    { href: '/dashboard/settings', label: 'Settings', icon: Settings },
+    { href: '/dashboard', label: 'Overview', icon: LayoutDashboard, exact: true },
+    { href: '/dashboard/projects', label: 'Projects', icon: FolderOpen, exact: false },
+    { href: '/dashboard/invoices', label: 'Invoices', icon: Receipt, exact: false },
+    { href: '/dashboard/clients', label: 'Clients', icon: Users, exact: false },
+    { href: '/dashboard/settings', label: 'Settings', icon: Settings, exact: false },
   ]
 
   const workspaceSwitcher = (
@@ -142,8 +144,8 @@ export function DashboardNav({ activeOrg, organizations, userName, userEmail }: 
 
   const navLinks = (
     <nav aria-label="Workspace navigation" className="flex flex-col gap-1">
-      {navItems.map(({ href, label, icon: Icon }) => {
-        const active = pathname.startsWith(href)
+      {navItems.map(({ href, label, icon: Icon, exact }) => {
+        const active = exact ? pathname === href : pathname.startsWith(href)
         return (
           <Link
             key={href}
@@ -196,7 +198,7 @@ export function DashboardNav({ activeOrg, organizations, userName, userEmail }: 
       {/* Mobile top bar */}
       <header className="sticky top-0 z-30 border-b border-surface-highest bg-surface md:hidden print:hidden">
         <div className="flex items-center justify-between gap-3 px-4 py-3">
-          <Link href="/dashboard/projects" className="flex items-center gap-2.5">
+          <Link href="/dashboard" className="flex items-center gap-2.5">
             <HexLogo />
             <span className="font-headline text-[18px] font-bold tracking-[-0.15px] text-on-surface">
               Hex
@@ -226,7 +228,7 @@ export function DashboardNav({ activeOrg, organizations, userName, userEmail }: 
       <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col justify-between border-r border-surface-highest bg-surface p-4 md:flex print:hidden">
         <div className="flex flex-col gap-6">
           <Link
-            href="/dashboard/projects"
+            href="/dashboard"
             className="flex items-center gap-2.5 rounded-lg px-2 pt-1 focus-visible:outline-2 focus-visible:outline-primary"
           >
             <HexLogo />

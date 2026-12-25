@@ -8,6 +8,7 @@
     "./billing": "./src/billing.ts",
     "./business-profile": "./src/business-profile.ts",
     "./color": "./src/color.ts",
+    "./dashboard": "./src/dashboard.ts",
     "./deliverables": "./src/deliverables.ts",
     "./emails": "./src/emails.ts",
     "./logo": "./src/logo.ts",
