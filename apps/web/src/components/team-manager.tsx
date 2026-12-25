@@ -4,6 +4,7 @@ import { INVITABLE_ROLES } from '@hex/core/roles'
 import { parseRoleList } from '@hex/core/schemas'
 import { useRouter } from 'next/navigation'
 import { type FormEvent, useState } from 'react'
+import { ConfirmDialog } from './confirm-dialog'
 
 interface TeamMemberView {
   id: string
@@ -44,6 +45,7 @@ export function TeamManager({
   const [email, setEmail] = useState('')
   const [role, setRole] = useState<(typeof INVITABLE_ROLES)[number]>('member')
   const [busy, setBusy] = useState(false)
+  const [confirmMember, setConfirmMember] = useState<TeamMemberView | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
@@ -131,16 +133,21 @@ export function TeamManager({
     setNotice('Role updated.')
   }
 
-  async function handleRemove(member: TeamMemberView) {
+  function handleRemove(member: TeamMemberView) {
+    setConfirmMember(member)
+  }
+
+  async function executeRemoveMember() {
+    if (!confirmMember) return
+    const member = confirmMember
     const self = member.userId === currentUserId
-    const prompt = self ? 'Leave this workspace?' : `Remove ${member.name} from this workspace?`
-    if (!window.confirm(prompt)) return
     const data = await call<unknown>(
       `/members/${encodeURIComponent(member.id)}`,
       'DELETE',
       undefined,
       self ? 'Could not leave workspace.' : 'Could not remove member.',
     )
+    setConfirmMember(null)
     if (!data) return
     if (self) {
       window.location.assign('/dashboard')
@@ -300,6 +307,22 @@ export function TeamManager({
           </ul>
         )}
       </section>
+
+      <ConfirmDialog
+        open={confirmMember !== null}
+        title={confirmMember?.userId === currentUserId ? 'Leave workspace?' : 'Remove member?'}
+        description={
+          confirmMember?.userId === currentUserId
+            ? 'You will lose access to this workspace until invited back.'
+            : `Remove ${confirmMember?.name ?? 'this member'} from this workspace?`
+        }
+        confirmLabel={confirmMember?.userId === currentUserId ? 'Leave workspace' : 'Remove member'}
+        busy={busy}
+        onCancel={() => setConfirmMember(null)}
+        onConfirm={() => {
+          void executeRemoveMember()
+        }}
+      />
     </div>
   )
 }

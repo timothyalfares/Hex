@@ -2,6 +2,7 @@
 
 import { Pencil, Plus, Search, Trash2, Users, X } from 'lucide-react'
 import { type FormEvent, useEffect, useState } from 'react'
+import { ConfirmDialog } from './confirm-dialog'
 
 export interface SerializedClient {
   id: string
@@ -48,6 +49,8 @@ export function ClientsManager({ initialClients, initialTotal, canDelete }: Clie
   const [notes, setNotes] = useState('')
   const [saving, setSaving] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
+  const [confirmDelete, setConfirmDelete] = useState<SerializedClient | null>(null)
+  const [deleting, setDeleting] = useState(false)
 
   const hasSearch = query.trim().length > 0
 
@@ -152,27 +155,34 @@ export function ClientsManager({ initialClients, initialTotal, canDelete }: Clie
     }
   }
 
-  async function handleDelete(client: SerializedClient) {
-    const confirmed = window.confirm(
-      `Delete ${client.name}? Clients with linked projects or invoices cannot be deleted.`,
-    )
-    if (!confirmed) return
+  function handleDelete(client: SerializedClient) {
+    setConfirmDelete(client)
+  }
 
+  async function executeDeleteClient() {
+    if (!confirmDelete) return
+    const client = confirmDelete
+    setDeleting(true)
     setError(null)
     try {
       const res = await fetch(`/api/v1/clients/${client.id}`, {
         method: 'DELETE',
       })
       if (res.status === 204) {
+        setConfirmDelete(null)
         await refreshClients()
         return
       }
       const body = (await res.json().catch(() => null)) as {
         error?: { message?: string }
       } | null
+      setConfirmDelete(null)
       setError(body?.error?.message ?? 'Could not delete client.')
     } catch {
+      setConfirmDelete(null)
       setError('Failed to delete client.')
+    } finally {
+      setDeleting(false)
     }
   }
 
@@ -495,6 +505,18 @@ export function ClientsManager({ initialClients, initialTotal, canDelete }: Clie
           </dialog>
         </div>
       ) : null}
+
+      <ConfirmDialog
+        open={confirmDelete !== null}
+        title="Delete client?"
+        description={`Delete ${confirmDelete?.name ?? 'this client'}? Clients with linked projects or invoices cannot be deleted.`}
+        confirmLabel="Delete client"
+        busy={deleting}
+        onCancel={() => setConfirmDelete(null)}
+        onConfirm={() => {
+          void executeDeleteClient()
+        }}
+      />
     </div>
   )
 }

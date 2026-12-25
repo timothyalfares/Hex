@@ -7,6 +7,7 @@ import type { InvoiceStatus, PaymentStatus } from '@hex/core/states'
 import { ArrowLeft, Ban, CheckCircle2, Printer, Send, X } from 'lucide-react'
 import Link from 'next/link'
 import { type FormEvent, useEffect, useState } from 'react'
+import { ConfirmDialog } from './confirm-dialog'
 import { INVOICE_STATUS_STYLES } from './invoices-list'
 
 export interface SerializedInvoiceDetailData {
@@ -128,6 +129,7 @@ export function InvoiceDetail({
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [payModalOpen, setPayModalOpen] = useState(false)
+  const [confirmVoidOpen, setConfirmVoidOpen] = useState(false)
   const [paymentRef, setPaymentRef] = useState('')
   const [modalError, setModalError] = useState<string | null>(null)
 
@@ -231,12 +233,11 @@ export function InvoiceDetail({
     }
   }
 
-  async function handleVoid() {
-    const confirmed = window.confirm(
-      `Void ${invoice.invoiceNumber}? Linked milestones and change orders will become unbilled so they can be re-invoiced.`,
-    )
-    if (!confirmed) return
+  function handleVoid() {
+    setConfirmVoidOpen(true)
+  }
 
+  async function executeVoid() {
     setBusy('void')
     setError(null)
     setNotice(null)
@@ -255,6 +256,7 @@ export function InvoiceDetail({
       setError('Failed to void invoice.')
     } finally {
       setBusy(null)
+      setConfirmVoidOpen(false)
     }
   }
 
@@ -645,6 +647,18 @@ export function InvoiceDetail({
           </dialog>
         </div>
       ) : null}
+
+      <ConfirmDialog
+        open={confirmVoidOpen}
+        title={`Void ${invoice.invoiceNumber}?`}
+        description="Linked milestones and change orders will become unbilled so they can be re-invoiced."
+        confirmLabel="Void invoice"
+        busy={busy === 'void'}
+        onCancel={() => setConfirmVoidOpen(false)}
+        onConfirm={() => {
+          void executeVoid()
+        }}
+      />
     </div>
   )
 }

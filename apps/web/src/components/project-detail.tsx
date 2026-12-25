@@ -34,6 +34,7 @@ import {
 } from 'lucide-react'
 import Link from 'next/link'
 import { type FormEvent, useEffect, useState } from 'react'
+import { ConfirmDialog } from './confirm-dialog'
 import { GenerateInvoiceModal } from './generate-invoice-modal'
 import {
   ProjectChangeOrders,
@@ -215,6 +216,12 @@ export function ProjectDetail({
     useState<ChangeOrderSummary>(initialChangeOrderSummary)
 
   const [busyKey, setBusyKey] = useState<string | null>(null)
+  const [confirmAction, setConfirmAction] = useState<
+    | { kind: 'status'; nextStatus: 'completed' | 'archived' }
+    | { kind: 'rotate-token' }
+    | { kind: 'delete-milestone'; milestone: SerializedMilestone }
+    | null
+  >(null)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [lastCreatedInvoice, setLastCreatedInvoice] = useState<{
@@ -362,20 +369,15 @@ export function ProjectDetail({
     }
   }
 
-  async function handleProjectStatus(nextStatus: ProjectStatus) {
-    if (nextStatus === 'completed') {
-      const confirmed = window.confirm(
-        'Mark this project as completed? Milestones become read-only and the client portal switches to view-only.',
-      )
-      if (!confirmed) return
+  function handleProjectStatus(nextStatus: ProjectStatus) {
+    if (nextStatus === 'completed' || nextStatus === 'archived') {
+      setConfirmAction({ kind: 'status', nextStatus })
+      return
     }
-    if (nextStatus === 'archived') {
-      const confirmed = window.confirm(
-        'Archive this project? The client portal link will stop working and no further edits will be allowed.',
-      )
-      if (!confirmed) return
-    }
+    void executeProjectStatus(nextStatus)
+  }
 
+  async function executeProjectStatus(nextStatus: ProjectStatus) {
     setBusyKey(`project:${nextStatus}`)
     clearFeedback()
     try {
@@ -399,6 +401,7 @@ export function ProjectDetail({
       setError('Failed to update project status.')
     } finally {
       setBusyKey(null)
+      setConfirmAction(null)
     }
   }
 
@@ -415,12 +418,11 @@ export function ProjectDetail({
     }
   }
 
-  async function handleRotatePortalLink() {
-    const confirmed = window.confirm(
-      'Rotate portal link? The current URL will stop working immediately.',
-    )
-    if (!confirmed) return
+  function handleRotatePortalLink() {
+    setConfirmAction({ kind: 'rotate-token' })
+  }
 
+  async function executeRotatePortalLink() {
     setBusyKey('rotate-token')
     clearFeedback()
     try {
@@ -442,6 +444,7 @@ export function ProjectDetail({
       setError('Failed to rotate portal link.')
     } finally {
       setBusyKey(null)
+      setConfirmAction(null)
     }
   }
 
@@ -559,12 +562,11 @@ export function ProjectDetail({
     }
   }
 
-  async function handleDeleteMilestone(milestone: SerializedMilestone) {
-    const confirmed = window.confirm(
-      `Delete "${milestone.title}"? Only pending milestones can be deleted.`,
-    )
-    if (!confirmed) return
+  function handleDeleteMilestone(milestone: SerializedMilestone) {
+    setConfirmAction({ kind: 'delete-milestone', milestone })
+  }
 
+  async function executeDeleteMilestone(milestone: SerializedMilestone) {
     setBusyKey(`ms:${milestone.id}:delete`)
     clearFeedback()
     try {
@@ -586,6 +588,7 @@ export function ProjectDetail({
       setError('Failed to delete milestone.')
     } finally {
       setBusyKey(null)
+      setConfirmAction(null)
     }
   }
 
@@ -1481,6 +1484,54 @@ export function ProjectDetail({
           }}
         />
       ) : null}
+
+      <ConfirmDialog
+        open={confirmAction !== null}
+        title={
+          confirmAction?.kind === 'status'
+            ? confirmAction.nextStatus === 'completed'
+              ? 'Mark project completed?'
+              : 'Archive project?'
+            : confirmAction?.kind === 'rotate-token'
+              ? 'Rotate portal link?'
+              : 'Delete milestone?'
+        }
+        description={
+          confirmAction?.kind === 'status'
+            ? confirmAction.nextStatus === 'completed'
+              ? 'Milestones become read-only and the client portal switches to view-only.'
+              : 'The client portal link will stop working and no further edits will be allowed.'
+            : confirmAction?.kind === 'rotate-token'
+              ? 'The current portal URL will stop working immediately.'
+              : `Delete "${confirmAction?.milestone.title ?? 'this milestone'}"? Only pending milestones can be deleted.`
+        }
+        confirmLabel={
+          confirmAction?.kind === 'status'
+            ? confirmAction.nextStatus === 'completed'
+              ? 'Mark completed'
+              : 'Archive project'
+            : confirmAction?.kind === 'rotate-token'
+              ? 'Rotate link'
+              : 'Delete milestone'
+        }
+        tone={
+          confirmAction?.kind === 'status' && confirmAction.nextStatus === 'completed'
+            ? 'primary'
+            : 'danger'
+        }
+        busy={busyKey !== null}
+        onCancel={() => setConfirmAction(null)}
+        onConfirm={() => {
+          if (!confirmAction) return
+          if (confirmAction.kind === 'status') {
+            void executeProjectStatus(confirmAction.nextStatus)
+          } else if (confirmAction.kind === 'rotate-token') {
+            void executeRotatePortalLink()
+          } else {
+            void executeDeleteMilestone(confirmAction.milestone)
+          }
+        }}
+      />
     </div>
   )
 }

@@ -18,6 +18,7 @@ import {
   XCircle,
 } from 'lucide-react'
 import { type FormEvent, useEffect, useState } from 'react'
+import { ConfirmDialog } from './confirm-dialog'
 
 export interface SerializedChangeOrder {
   id: string
@@ -167,6 +168,7 @@ export function ProjectChangeOrders({
   const [daysInput, setDaysInput] = useState('0')
   const [saving, setSaving] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
+  const [confirmDelete, setConfirmDelete] = useState<SerializedChangeOrder | null>(null)
 
   useEffect(() => {
     if (!modalOpen) return
@@ -313,12 +315,13 @@ export function ProjectChangeOrders({
     }
   }
 
-  async function handleDelete(co: SerializedChangeOrder) {
-    const confirmed = window.confirm(
-      `Delete "${co.title}"? Only draft change orders can be deleted.`,
-    )
-    if (!confirmed) return
+  function handleDelete(co: SerializedChangeOrder) {
+    setConfirmDelete(co)
+  }
 
+  async function executeDeleteChangeOrder() {
+    if (!confirmDelete) return
+    const co = confirmDelete
     setBusyKey(`co:${co.id}:delete`)
     onClearFeedback()
     try {
@@ -326,6 +329,7 @@ export function ProjectChangeOrders({
         method: 'DELETE',
       })
       if (res.status === 204) {
+        setConfirmDelete(null)
         const refreshed = await onRefresh()
         if (refreshed) {
           onNotice('Change order deleted.')
@@ -335,8 +339,10 @@ export function ProjectChangeOrders({
       const body = (await res.json().catch(() => null)) as {
         error?: { message?: string }
       } | null
+      setConfirmDelete(null)
       onError(body?.error?.message ?? 'Could not delete change order.')
     } catch {
+      setConfirmDelete(null)
       onError('Failed to delete change order.')
     } finally {
       setBusyKey(null)
@@ -768,6 +774,18 @@ export function ProjectChangeOrders({
           </dialog>
         </div>
       ) : null}
+
+      <ConfirmDialog
+        open={confirmDelete !== null}
+        title="Delete change order?"
+        description={`Delete "${confirmDelete?.title ?? 'this change order'}"? Only draft change orders can be deleted.`}
+        confirmLabel="Delete change order"
+        busy={confirmDelete !== null && busyKey === `co:${confirmDelete.id}:delete`}
+        onCancel={() => setConfirmDelete(null)}
+        onConfirm={() => {
+          void executeDeleteChangeOrder()
+        }}
+      />
     </section>
   )
 }
