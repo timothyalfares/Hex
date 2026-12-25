@@ -1,10 +1,14 @@
 import { z } from 'zod'
+import { assertMinorUnits } from './money'
 
 export const PLAN_TIER = ['trial', 'studio'] as const
 export type PlanTier = (typeof PLAN_TIER)[number]
 
 export const SUBSCRIPTION_STATUS = ['none', 'trialing', 'active', 'past_due', 'canceled'] as const
 export type SubscriptionStatus = (typeof SUBSCRIPTION_STATUS)[number]
+
+export const CONNECT_STATUS = ['not_connected', 'pending', 'active', 'restricted'] as const
+export type ConnectStatus = (typeof CONNECT_STATUS)[number]
 
 export const TRIAL_DAYS = 14
 export const STUDIO_CURRENCY = 'USD' as const
@@ -70,6 +74,25 @@ export const BillingSummarySchema = z
   })
   .strict()
 export type BillingSummary = z.infer<typeof BillingSummarySchema>
+
+export const ConnectSummarySchema = z
+  .object({
+    configured: z.boolean(),
+    accountId: z.string().min(1).nullable(),
+    status: z.enum(CONNECT_STATUS),
+    chargesEnabled: z.boolean(),
+    payoutsEnabled: z.boolean(),
+  })
+  .strict()
+export type ConnectSummary = z.infer<typeof ConnectSummarySchema>
+
+export interface ConnectAccountSnapshot {
+  accountId: string | null
+  chargesEnabled: boolean
+  payoutsEnabled: boolean
+  detailsSubmitted?: boolean
+  disabledReason?: string | null
+}
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000
 
@@ -155,4 +178,69 @@ export function shouldApplySubscriptionUpdate(
 ): boolean {
   if (currentUpdatedAt === null) return true
   return eventCreatedAt.getTime() >= currentUpdatedAt.getTime()
+}
+
+/**
+ * Derives the normalized Stripe Connect Express onboarding state for a workspace.
+ * Fail-closed: missing accountId is `not_connected`, any `disabledReason` is `restricted`.
+ */
+export function deriveConnectStatus(snapshot: ConnectAccountSnapshot): ConnectStatus {
+  if (!snapshot.accountId) return 'not_connected'
+  if (snapshot.disabledReason && snapshot.disabledReason.trim().length > 0) {
+    return 'restricted'
+  }
+  if (snapshot.chargesEnabled && snapshot.payoutsEnabled) {
+    return 'active'
+  }
+  if (snapshot.detailsSubmitted && !snapshot.chargesEnabled) {
+    return 'restricted'
+  }
+  return 'pending'
+}
+
+/**
+ * True only when the platform Stripe adapter is configured and the workspace has an
+ * unrestricted connected account with `chargesEnabled = true`.
+ */
+export function canAcceptOnlinePayments(
+  state: Pick<ConnectAccountSnapshot, 'accountId' | 'chargesEnabled'> & {
+    status: ConnectStatus
+  },
+  platformConfigured: boolean,
+): boolean {
+  if (!platformConfigured) return false
+  if (!state.accountId) return false
+  return state.chargesEnabled && state.status !== 'restricted'
+}
+
+/**
+ * Computes an integer minor-unit Stripe Connect application fee from basis points.
+ * Uses BigInt floor arithmetic to prevent floating-point drift and guarantees
+ * `0 <= feeMinor < amountMinor`.
+ */
+export function computeApplicationFeeMinor(amountMinor: number, feeBps: number): number {
+  assertMinorUnits(amountMinor, 'amountMinor')
+  assertMinorUnits(feeBps, 'feeBps')
+  if (amountMinor <= 0) {
+    throw new RangeError(`amountMinor must be positive, received ${amountMinor}.`)
+  }
+  if (feeBps < 0 || feeBps >= 10_000) {
+    throw new RangeError(`feeBps must be between 0 and 9999, received ${feeBps}.`)
+  }
+  if (feeBps === 0) return 0
+  const feeMinor = Number((BigInt(amountMinor) * BigInt(feeBps)) / 10_000n)
+  if (feeMinor >= amountMinor) {
+    throw new RangeError(
+      `Computed application fee (${feeMinor}) must be less than amountMinor (${amountMinor}).`,
+    )
+  }
+  return feeMinor
+}
+
+/** Guards against applying out-of-order Stripe Connect `account.updated` webhooks. */
+export function shouldApplyConnectUpdate(
+  currentUpdatedAt: Date | null,
+  eventCreatedAt: Date,
+): boolean {
+  return shouldApplySubscriptionUpdate(currentUpdatedAt, eventCreatedAt)
 }

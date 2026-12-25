@@ -3,6 +3,8 @@ import {
   BILLING_ACTION_RATE_LIMIT,
   type BillingState,
   BillingSummarySchema,
+  CONNECT_STATUS,
+  ConnectSummarySchema,
   PLAN_TIER,
   STUDIO_CURRENCY,
   STUDIO_LIMITS,
@@ -10,14 +12,18 @@ import {
   SUBSCRIPTION_STATUS,
   TRIAL_DAYS,
   TRIAL_LIMITS,
+  canAcceptOnlinePayments,
   canCreateInvite,
   canCreateProject,
   canWriteWorkspace,
+  computeApplicationFeeMinor,
   computeTrialEndsAt,
+  deriveConnectStatus,
   getPlanLimits,
   getTrialDaysRemaining,
   isStudioActive,
   isTrialExpired,
+  shouldApplyConnectUpdate,
   shouldApplySubscriptionUpdate,
 } from '../billing'
 
@@ -212,5 +218,125 @@ describe('shouldApplySubscriptionUpdate', () => {
     expect(shouldApplySubscriptionUpdate(t1, t1)).toBe(true)
     expect(shouldApplySubscriptionUpdate(t1, t2)).toBe(true)
     expect(shouldApplySubscriptionUpdate(t1, t0)).toBe(false)
+  })
+})
+
+describe('Stripe Connect helpers (Spec 010)', () => {
+  it('validates CONNECT_STATUS and ConnectSummarySchema strictly', () => {
+    expect(CONNECT_STATUS).toEqual(['not_connected', 'pending', 'active', 'restricted'])
+    expect(
+      ConnectSummarySchema.safeParse({
+        configured: true,
+        accountId: 'acct_123',
+        status: 'active',
+        chargesEnabled: true,
+        payoutsEnabled: true,
+      }).success,
+    ).toBe(true)
+    expect(
+      ConnectSummarySchema.safeParse({
+        configured: true,
+        accountId: null,
+        status: 'not_connected',
+        chargesEnabled: false,
+        payoutsEnabled: false,
+        extra: true,
+      }).success,
+    ).toBe(false)
+  })
+
+  it('derives normalized Connect statuses fail-closed', () => {
+    expect(
+      deriveConnectStatus({ accountId: null, chargesEnabled: true, payoutsEnabled: true }),
+    ).toBe('not_connected')
+    expect(
+      deriveConnectStatus({
+        accountId: 'acct_1',
+        chargesEnabled: true,
+        payoutsEnabled: true,
+        disabledReason: 'requirements.past_due',
+      }),
+    ).toBe('restricted')
+    expect(
+      deriveConnectStatus({ accountId: 'acct_1', chargesEnabled: true, payoutsEnabled: true }),
+    ).toBe('active')
+    expect(
+      deriveConnectStatus({
+        accountId: 'acct_1',
+        chargesEnabled: false,
+        payoutsEnabled: false,
+        detailsSubmitted: true,
+      }),
+    ).toBe('restricted')
+    expect(
+      deriveConnectStatus({
+        accountId: 'acct_1',
+        chargesEnabled: false,
+        payoutsEnabled: false,
+        detailsSubmitted: false,
+      }),
+    ).toBe('pending')
+    expect(
+      deriveConnectStatus({ accountId: 'acct_1', chargesEnabled: true, payoutsEnabled: false }),
+    ).toBe('pending')
+  })
+
+  it('guards online portal payments cleanly', () => {
+    expect(
+      canAcceptOnlinePayments(
+        { accountId: 'acct_1', chargesEnabled: true, status: 'active' },
+        true,
+      ),
+    ).toBe(true)
+    expect(
+      canAcceptOnlinePayments(
+        { accountId: 'acct_1', chargesEnabled: true, status: 'pending' },
+        true,
+      ),
+    ).toBe(true)
+    expect(
+      canAcceptOnlinePayments(
+        { accountId: 'acct_1', chargesEnabled: true, status: 'active' },
+        false,
+      ),
+    ).toBe(false)
+    expect(
+      canAcceptOnlinePayments({ accountId: null, chargesEnabled: true, status: 'active' }, true),
+    ).toBe(false)
+    expect(
+      canAcceptOnlinePayments(
+        { accountId: 'acct_1', chargesEnabled: false, status: 'pending' },
+        true,
+      ),
+    ).toBe(false)
+    expect(
+      canAcceptOnlinePayments(
+        { accountId: 'acct_1', chargesEnabled: true, status: 'restricted' },
+        true,
+      ),
+    ).toBe(false)
+  })
+
+  it('computes exact integer application fees and rejects invalid bounds', () => {
+    expect(computeApplicationFeeMinor(100_00, 0)).toBe(0)
+    expect(computeApplicationFeeMinor(100_00, 250)).toBe(250)
+    expect(computeApplicationFeeMinor(10_01, 100)).toBe(10)
+    expect(computeApplicationFeeMinor(99, 9999)).toBe(98)
+    expect(() => computeApplicationFeeMinor(0, 100)).toThrow(RangeError)
+    expect(() => computeApplicationFeeMinor(-100, 100)).toThrow(RangeError)
+    expect(() => computeApplicationFeeMinor(1000, -1)).toThrow(RangeError)
+    expect(() => computeApplicationFeeMinor(1000, 10_000)).toThrow(RangeError)
+    expect(() => computeApplicationFeeMinor(100.5, 100)).toThrow()
+    expect(() => computeApplicationFeeMinor(1000, 10.5)).toThrow()
+  })
+
+  it('checks out-of-order Connect webhook timestamps', () => {
+    const base = new Date('2026-12-10T12:00:00.000Z')
+    const older = new Date('2026-12-10T11:59:59.000Z')
+    const newer = new Date('2026-12-10T12:00:01.000Z')
+    expect(shouldApplyConnectUpdate(null, base)).toBe(true)
+    expect(shouldApplyConnectUpdate(base, older)).toBe(false)
+    expect(shouldApplyConnectUpdate(base, base)).toBe(true)
+    expect(shouldApplyConnectUpdate(base, newer)).toBe(true)
   })
 })

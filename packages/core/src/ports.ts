@@ -64,6 +64,10 @@ export interface CreateCheckoutSessionInput {
   successUrl: string
   cancelUrl: string
   idempotencyKey: string
+  /** Connected Express account ID for destination charges (Spec 010). */
+  destinationAccountId?: string
+  /** Optional integer minor-unit platform application fee (`0 <= fee < amountMinor`). */
+  applicationFeeMinor?: number
 }
 
 export interface CheckoutSessionResult {
@@ -85,6 +89,53 @@ export interface VerifiedPaymentWebhookEvent {
 export interface PaymentPort {
   createCheckoutSession(input: CreateCheckoutSessionInput): Promise<CheckoutSessionResult>
   verifyWebhookEvent(rawBody: string, signatureHeader: string): VerifiedPaymentWebhookEvent
+}
+
+export interface CreateConnectAccountInput {
+  organizationId: string
+  email?: string
+  businessName?: string
+  country?: string
+  idempotencyKey?: string
+}
+
+export interface ConnectAccountResult {
+  accountId: string
+  chargesEnabled: boolean
+  payoutsEnabled: boolean
+  detailsSubmitted: boolean
+  disabledReason: string | null
+}
+
+export interface CreateConnectOnboardingLinkInput {
+  accountId: string
+  returnUrl: string
+  refreshUrl: string
+}
+
+export interface ConnectLinkResult {
+  url: string
+}
+
+export interface VerifiedConnectWebhookEvent {
+  eventId: string
+  type: 'account.updated' | 'ignored'
+  eventCreatedAt: Date
+  organizationId?: string
+  accountId?: string
+  chargesEnabled?: boolean
+  payoutsEnabled?: boolean
+  detailsSubmitted?: boolean
+  disabledReason?: string | null
+}
+
+export interface ConnectPaymentPort extends PaymentPort {
+  readonly enabled: boolean
+  createConnectAccount(input: CreateConnectAccountInput): Promise<ConnectAccountResult>
+  createConnectOnboardingLink(input: CreateConnectOnboardingLinkInput): Promise<ConnectLinkResult>
+  createConnectLoginLink(accountId: string): Promise<ConnectLinkResult>
+  getConnectAccountStatus(accountId: string): Promise<ConnectAccountResult>
+  verifyConnectWebhookEvent(rawBody: string, signatureHeader: string): VerifiedConnectWebhookEvent
 }
 
 export interface RateLimitResult {
