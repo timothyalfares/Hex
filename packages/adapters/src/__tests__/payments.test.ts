@@ -195,6 +195,190 @@ describe('StripePaymentAdapter', () => {
       PaymentWebhookSignatureError,
     )
   })
+
+  it('forwards Connect destination account and application fee on checkout sessions', async () => {
+    const fetchFn = vi.fn<typeof fetch>().mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          id: 'cs_conn_1',
+          url: 'https://checkout.stripe.com/c/pay/cs_conn_1',
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      ),
+    )
+
+    const adapter = new StripePaymentAdapter({
+      secretKey: 'sk_test_abc',
+      webhookSecret: SECRET,
+      fetchFn,
+      nowMs: () => NOW_MS,
+    })
+
+    await adapter.createCheckoutSession({
+      organizationId: 'org_1',
+      invoiceId: '11111111-1111-4111-8111-111111111111',
+      invoiceNumber: 'INV-0002',
+      amountMinor: 100_000,
+      currency: 'USD',
+      successUrl: 'http://localhost:3000/p/tok?paid=1',
+      cancelUrl: 'http://localhost:3000/p/tok',
+      idempotencyKey: 'checkout:inv_2',
+      destinationAccountId: 'acct_connect_1',
+      applicationFeeMinor: 2500,
+    })
+
+    const body = new URLSearchParams(String(fetchFn.mock.calls[0]?.[1]?.body))
+    expect(body.get('payment_intent_data[transfer_data][destination]')).toBe('acct_connect_1')
+    expect(body.get('payment_intent_data[application_fee_amount]')).toBe('2500')
+
+    await expect(
+      adapter.createCheckoutSession({
+        organizationId: 'org_1',
+        invoiceId: '11111111-1111-4111-8111-111111111111',
+        invoiceNumber: 'INV-0003',
+        amountMinor: 1000,
+        currency: 'USD',
+        successUrl: 'http://localhost:3000/p/tok?paid=1',
+        cancelUrl: 'http://localhost:3000/p/tok',
+        idempotencyKey: 'checkout:inv_3',
+        destinationAccountId: 'acct_connect_1',
+        applicationFeeMinor: 1000,
+      }),
+    ).rejects.toThrow(PaymentProviderError)
+  })
+
+  it('creates Express accounts, onboarding/login links, fetches status, and verifies Connect webhooks', async () => {
+    const connectSecret = 'whsec_connect_test_123'
+    const fetchFn = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            id: 'acct_express_1',
+            charges_enabled: false,
+            payouts_enabled: false,
+            details_submitted: false,
+            requirements: {},
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ url: 'https://connect.stripe.com/setup/e/acct_express_1/abc' }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ url: 'https://connect.stripe.com/express/acct_express_1/login' }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            id: 'acct_express_1',
+            charges_enabled: true,
+            payouts_enabled: true,
+            details_submitted: true,
+            requirements: { disabled_reason: null },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ url: 'http://insecure.example.test' }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        }),
+      )
+
+    const adapter = new StripePaymentAdapter({
+      secretKey: 'sk_test_abc',
+      webhookSecret: SECRET,
+      connectWebhookSecret: connectSecret,
+      fetchFn,
+      nowMs: () => NOW_MS,
+    })
+
+    expect(adapter.enabled).toBe(true)
+
+    const account = await adapter.createConnectAccount({
+      organizationId: 'org_1',
+      email: 'owner@studio.test',
+      businessName: 'Studio One',
+      country: 'au',
+      idempotencyKey: 'connect:org_1',
+    })
+    expect(account).toEqual({
+      accountId: 'acct_express_1',
+      chargesEnabled: false,
+      payoutsEnabled: false,
+      detailsSubmitted: false,
+      disabledReason: null,
+    })
+    const createBody = new URLSearchParams(String(fetchFn.mock.calls[0]?.[1]?.body))
+    expect(createBody.get('type')).toBe('express')
+    expect(createBody.get('country')).toBe('AU')
+    expect(createBody.get('metadata[organizationId]')).toBe('org_1')
+
+    const onboarding = await adapter.createConnectOnboardingLink({
+      accountId: 'acct_express_1',
+      returnUrl: 'https://app.hex.test/dashboard/settings/billing?connect=return',
+      refreshUrl: 'https://app.hex.test/dashboard/settings/billing?connect=refresh',
+    })
+    expect(onboarding.url).toBe('https://connect.stripe.com/setup/e/acct_express_1/abc')
+
+    const login = await adapter.createConnectLoginLink('acct_express_1')
+    expect(login.url).toBe('https://connect.stripe.com/express/acct_express_1/login')
+
+    const status = await adapter.getConnectAccountStatus('acct_express_1')
+    expect(status.chargesEnabled).toBe(true)
+    expect(status.payoutsEnabled).toBe(true)
+
+    await expect(adapter.createConnectLoginLink('acct_express_1')).rejects.toThrow(
+      PaymentProviderError,
+    )
+
+    const accountUpdatedPayload = JSON.stringify({
+      id: 'evt_conn_1',
+      type: 'account.updated',
+      created: NOW_SEC,
+      data: {
+        object: {
+          id: 'acct_express_1',
+          charges_enabled: true,
+          payouts_enabled: false,
+          details_submitted: true,
+          metadata: { organizationId: 'org_1' },
+          requirements: { disabled_reason: 'requirements.past_due' },
+        },
+      },
+    })
+    const validConnectSig = computeStripeSignatureHeader(
+      accountUpdatedPayload,
+      connectSecret,
+      NOW_SEC,
+    )
+    expect(adapter.verifyConnectWebhookEvent(accountUpdatedPayload, validConnectSig)).toEqual({
+      eventId: 'evt_conn_1',
+      type: 'account.updated',
+      eventCreatedAt: new Date(NOW_SEC * 1000),
+      organizationId: 'org_1',
+      accountId: 'acct_express_1',
+      chargesEnabled: true,
+      payoutsEnabled: false,
+      detailsSubmitted: true,
+      disabledReason: 'requirements.past_due',
+    })
+
+    // Platform webhook secret must never verify Connect events.
+    const wrongSig = computeStripeSignatureHeader(accountUpdatedPayload, SECRET, NOW_SEC)
+    expect(() => adapter.verifyConnectWebhookEvent(accountUpdatedPayload, wrongSig)).toThrow(
+      PaymentWebhookSignatureError,
+    )
+  })
 })
 
 describe('MockPaymentAdapter', () => {
