@@ -200,9 +200,7 @@ export default function HomePage() {
 
               <div className="relative z-10 mt-7 rounded-2xl border border-white/15 bg-white/8 p-4 backdrop-blur-sm">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/12 pb-3">
-                  <span className="font-mono text-[11px] text-on-primary/75">
-                    yourstudio.hex.app/acme
-                  </span>
+                  <span className="font-mono text-[11px] text-on-primary/75">hex.app/p/••••••</span>
                   <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-medium">
                     No passwords
                   </span>
@@ -377,23 +375,23 @@ export default function HomePage() {
           </div>
 
           <div className="grid gap-5 md:grid-cols-2">
-            {/* Starter Plan */}
+            {/* 14-Day Free Trial */}
             <div className="flex flex-col justify-between rounded-3xl border border-outline-variant/60 bg-surface-lowest p-7">
               <div>
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="font-headline text-xl font-bold text-on-surface">Starter</h3>
+                  <h3 className="font-headline text-xl font-bold text-on-surface">Free Trial</h3>
                   <span className="rounded-full bg-surface-container px-2.5 py-0.5 text-[11px] font-semibold text-on-surface-variant">
-                    Free Beta
+                    14 days
                   </span>
                 </div>
                 <p className="mt-4 flex items-baseline gap-1.5">
                   <span className="font-mono text-4xl font-bold tracking-tight tabular-nums text-on-surface">
                     $0
                   </span>
-                  <span className="text-sm text-outline">/ mo</span>
+                  <span className="text-sm text-outline">for 14 days · no card</span>
                 </p>
                 <p className="mt-2 text-sm text-on-surface-variant">
-                  Test Hex end-to-end on a live client project.
+                  Evaluate Hex end-to-end on real client projects before subscribing.
                 </p>
 
                 <ul className="mt-6 space-y-3 border-t border-outline-variant/40 pt-6 text-sm text-on-surface-variant">
@@ -411,7 +409,7 @@ export default function HomePage() {
                   href="/signup"
                   className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-outline-variant/70 bg-surface-lowest px-4 py-2.5 text-sm font-semibold text-on-surface transition hover:bg-surface"
                 >
-                  Start free
+                  Start 14-day trial
                   <ArrowRight className="h-4 w-4" />
                 </Link>
               </div>
@@ -439,7 +437,7 @@ export default function HomePage() {
                 <ul className="mt-6 space-y-3 border-t border-outline-variant/40 pt-6 text-sm text-on-surface">
                   {STUDIO_FEATURES.map((item) => (
                     <li key={item} className="flex items-start gap-2.5">
-                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
                       <span>{item}</span>
                     </li>
                   ))}
@@ -451,7 +449,7 @@ export default function HomePage() {
                   href="/signup"
                   className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-on-primary transition hover:bg-primary-container"
                 >
-                  Claim founding rate
+                  Start 14-day trial
                   <ArrowRight className="h-4 w-4" />
                 </Link>
               </div>

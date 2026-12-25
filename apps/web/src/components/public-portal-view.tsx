@@ -682,13 +682,13 @@ export function PublicPortalView({
         {/* Unified 4-column financial, milestone & change-order summary */}
         <section
           aria-label="Project summary"
-          className="grid grid-cols-1 gap-px overflow-hidden rounded-xl border border-surface-highest bg-surface-highest sm:grid-cols-2 lg:grid-cols-4"
+          className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-surface-highest bg-surface-highest lg:grid-cols-4"
         >
-          <div className="flex flex-col justify-between gap-1.5 bg-surface-lowest px-5 py-4">
+          <div className="flex flex-col justify-between gap-1.5 bg-surface-lowest px-4 py-3.5 sm:px-5 sm:py-4">
             <span className="whitespace-nowrap text-xs font-semibold text-on-surface-variant">
-              Adjusted scope
+              Project total
             </span>
-            <span className="whitespace-nowrap font-mono text-[20px] font-semibold leading-7 tabular-nums text-on-surface">
+            <span className="whitespace-nowrap font-mono text-[18px] font-semibold leading-7 tabular-nums text-on-surface sm:text-[20px]">
               {formatMoney(
                 computeAdjustedScopeTotal(
                   summary.totalMinor,
@@ -707,14 +707,21 @@ export function PublicPortalView({
             </p>
           </div>
 
-          <div className="flex flex-col justify-between gap-1.5 bg-surface-lowest px-5 py-4">
+          <div className="flex flex-col justify-between gap-1.5 bg-surface-lowest px-4 py-3.5 sm:px-5 sm:py-4">
             <span className="whitespace-nowrap text-xs font-semibold text-on-surface-variant">
-              Signed off
+              Approved value
             </span>
-            <span className="whitespace-nowrap font-mono text-[20px] font-semibold leading-7 tabular-nums text-success">
-              {formatMoney(money(summary.signedOffMinor, summary.currency))}
+            <span className="whitespace-nowrap font-mono text-[18px] font-semibold leading-7 tabular-nums text-success sm:text-[20px]">
+              {formatMoney(
+                money(
+                  summary.signedOffMinor + changeOrderSummary.approvedDeltaMinor,
+                  summary.currency,
+                ),
+              )}
             </span>
-            <p className="truncate text-[11px] text-on-surface-variant">Approved milestone value</p>
+            <p className="truncate text-[11px] text-on-surface-variant">
+              Signed off milestones &amp; COs
+            </p>
           </div>
 
           <div className="flex flex-col justify-between gap-1.5 bg-surface-lowest px-5 py-4">
@@ -872,44 +879,181 @@ export function PublicPortalView({
         </section>
 
         {/* Change Orders */}
-        <section aria-label="Change orders" className="space-y-4">
-          <div>
-            <h2 className="font-headline text-[22px] font-bold tracking-[-0.25px] text-on-surface">
-              Change orders
-            </h2>
-            <p className="text-sm tabular-nums text-on-surface-variant">
-              {changeOrders.length} {changeOrders.length === 1 ? 'change order' : 'change orders'}
-            </p>
-          </div>
-
-          {changeOrders.length === 0 ? (
-            <div className="rounded-xl border border-surface-highest bg-surface-lowest px-6 py-12 text-center">
-              <p className="font-headline text-[18px] font-bold text-on-surface">
-                No change orders published yet
-              </p>
-              <p className="mt-1 text-sm text-on-surface-variant">
-                Any scope additions, timeline updates, or credits shared by your studio will appear
-                here for review.
+        {changeOrders.length > 0 ? (
+          <section aria-label="Change orders" className="space-y-4">
+            <div>
+              <h2 className="font-headline text-[22px] font-bold tracking-[-0.25px] text-on-surface">
+                Change orders
+              </h2>
+              <p className="text-sm tabular-nums text-on-surface-variant">
+                {changeOrders.length} {changeOrders.length === 1 ? 'change order' : 'change orders'}
               </p>
             </div>
-          ) : (
-            <div className="space-y-4">
-              {changeOrders.map((co) => {
-                const style = CHANGE_ORDER_STATUS_STYLES[co.status]
-                const isCredit = co.amountDeltaMinor < 0
-                const showActions = canActOnMilestones && co.status === 'sent'
 
-                return (
-                  <article
-                    key={co.id}
-                    className="rounded-xl border border-surface-highest bg-surface-lowest p-5 sm:p-6"
-                  >
-                    <div className="space-y-3">
-                      <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div className="min-w-0 flex-1 space-y-1.5">
+            {changeOrders.length === 0 ? (
+              <div className="rounded-xl border border-surface-highest bg-surface-lowest px-6 py-12 text-center">
+                <p className="font-headline text-[18px] font-bold text-on-surface">
+                  No change orders published yet
+                </p>
+                <p className="mt-1 text-sm text-on-surface-variant">
+                  Any scope additions, timeline updates, or credits shared by your studio will
+                  appear here for review.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {changeOrders.map((co) => {
+                  const style = CHANGE_ORDER_STATUS_STYLES[co.status]
+                  const isCredit = co.amountDeltaMinor < 0
+                  const showActions = canActOnMilestones && co.status === 'sent'
+
+                  return (
+                    <article
+                      key={co.id}
+                      className="rounded-xl border border-surface-highest bg-surface-lowest p-5 sm:p-6"
+                    >
+                      <div className="space-y-3">
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div className="min-w-0 flex-1 space-y-1.5">
+                            <div className="flex flex-wrap items-center gap-2.5">
+                              <h3 className="font-headline text-[18px] font-bold leading-6 tracking-[-0.15px] text-on-surface">
+                                {co.title}
+                              </h3>
+                              <span
+                                className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${style.badge}`}
+                              >
+                                <span
+                                  className={`h-1.5 w-1.5 rounded-full ${style.dot}`}
+                                  aria-hidden="true"
+                                />
+                                {style.label}
+                              </span>
+                              {isCredit ? (
+                                <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-success-container px-2.5 py-0.5 text-xs font-semibold text-on-success-container">
+                                  <Minus className="h-3 w-3" aria-hidden="true" />
+                                  Scope credit
+                                </span>
+                              ) : null}
+                            </div>
+
+                            {co.description ? (
+                              <p className="text-sm text-on-surface-variant">{co.description}</p>
+                            ) : null}
+                          </div>
+
+                          <div className="shrink-0 text-left sm:text-right">
+                            <p
+                              className={`font-mono text-[18px] font-medium tabular-nums ${
+                                isCredit ? 'text-danger' : 'text-on-surface'
+                              }`}
+                            >
+                              {formatSignedDelta(co.amountDeltaMinor, co.currency)}
+                            </p>
+                            <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs tabular-nums text-on-surface-variant sm:justify-end">
+                              <span className="inline-flex items-center gap-1">
+                                <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                                {formatDaysDelta(co.daysDelta)}
+                              </span>
+                              {co.status === 'sent' && co.sentAt ? (
+                                <span>Sent {formatShortDate(co.sentAt)}</span>
+                              ) : null}
+                            </div>
+                          </div>
+                        </div>
+
+                        {co.status === 'approved' && co.approvedAt ? (
+                          <div className="inline-flex items-center gap-1.5 rounded-lg bg-success-container px-3 py-2 text-xs font-medium text-on-success-container">
+                            <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                            <span>
+                              Approved by {co.approvedBy} on {formatShortDate(co.approvedAt)}
+                            </span>
+                          </div>
+                        ) : null}
+
+                        {co.status === 'declined' && co.declinedAt ? (
+                          <div className="space-y-1 rounded-lg bg-danger-container px-3 py-2.5 text-xs text-on-danger-container">
+                            <p className="flex items-center gap-1.5 font-semibold">
+                              <XCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                              <span>
+                                Declined by {co.declinedBy} on {formatShortDate(co.declinedAt)}
+                              </span>
+                            </p>
+                            {co.declineNote ? (
+                              <p className="whitespace-pre-wrap">{co.declineNote}</p>
+                            ) : null}
+                          </div>
+                        ) : null}
+
+                        {showActions ? (
+                          <div className="flex flex-wrap items-center gap-2.5 pt-2">
+                            <button
+                              type="button"
+                              onClick={() => openApproveChangeOrderModal(co)}
+                              style={{ backgroundColor: safeBrandColor, color: brandFg }}
+                              className="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold transition-opacity duration-150 hover:opacity-90"
+                            >
+                              <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                              Approve
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => openDeclineChangeOrderModal(co)}
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-surface-highest bg-surface-lowest px-4 py-2 text-xs font-semibold text-on-surface-variant transition-colors duration-150 hover:border-outline-variant hover:text-on-surface"
+                            >
+                              <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                              Decline
+                            </button>
+                          </div>
+                        ) : null}
+                      </div>
+                    </article>
+                  )
+                })}
+              </div>
+            )}
+          </section>
+        ) : null}
+
+        {/* Invoices */}
+        {invoices.length > 0 ? (
+          <section aria-label="Invoices" className="space-y-4">
+            <div>
+              <h2 className="font-headline text-[22px] font-bold tracking-[-0.25px] text-on-surface">
+                Invoices
+              </h2>
+              <p className="text-sm tabular-nums text-on-surface-variant">
+                {invoices.length} {invoices.length === 1 ? 'invoice' : 'invoices'}
+              </p>
+            </div>
+
+            {invoices.length === 0 ? (
+              <div className="rounded-xl border border-surface-highest bg-surface-lowest px-6 py-12 text-center">
+                <p className="font-headline text-[18px] font-bold text-on-surface">
+                  No invoices published yet
+                </p>
+                <p className="mt-1 text-sm text-on-surface-variant">
+                  Issued invoices from your studio will appear here with secure online payment.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {invoices.map((inv) => {
+                  const style = INVOICE_STATUS_STYLES[inv.status]
+                  const canPay =
+                    (inv.status === 'sent' || inv.status === 'overdue') && inv.totalMinor > 0
+                  const isPaying = payingInvoiceId === inv.id
+
+                  return (
+                    <article
+                      key={inv.id}
+                      className="rounded-xl border border-surface-highest bg-surface-lowest p-5 sm:p-6"
+                    >
+                      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="min-w-0 space-y-1.5">
                           <div className="flex flex-wrap items-center gap-2.5">
-                            <h3 className="font-headline text-[18px] font-bold leading-6 tracking-[-0.15px] text-on-surface">
-                              {co.title}
+                            <h3 className="font-mono text-[16px] font-bold text-primary">
+                              {inv.invoiceNumber}
                             </h3>
                             <span
                               className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${style.badge}`}
@@ -920,199 +1064,68 @@ export function PublicPortalView({
                               />
                               {style.label}
                             </span>
-                            {isCredit ? (
-                              <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-danger-container px-2.5 py-0.5 text-xs font-semibold text-on-danger-container">
-                                <Minus className="h-3 w-3" aria-hidden="true" />
-                                Scope credit
+                          </div>
+                          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs tabular-nums text-on-surface-variant">
+                            {inv.issuedAt ? (
+                              <span>Issued {formatShortDate(inv.issuedAt)}</span>
+                            ) : null}
+                            {inv.status !== 'paid' && inv.dueDate ? (
+                              <span className="inline-flex items-center gap-1">
+                                <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
+                                Due {formatShortDate(inv.dueDate)}
+                              </span>
+                            ) : null}
+                            {inv.status === 'paid' && inv.paidAt ? (
+                              <span className="font-medium text-success">
+                                Paid {formatShortDate(inv.paidAt)}
                               </span>
                             ) : null}
                           </div>
-
-                          {co.description ? (
-                            <p className="text-sm text-on-surface-variant">{co.description}</p>
-                          ) : null}
                         </div>
 
-                        <div className="shrink-0 text-left sm:text-right">
-                          <p
-                            className={`font-mono text-[18px] font-medium tabular-nums ${
-                              isCredit ? 'text-danger' : 'text-on-surface'
-                            }`}
-                          >
-                            {formatSignedDelta(co.amountDeltaMinor, co.currency)}
-                          </p>
-                          <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs tabular-nums text-on-surface-variant sm:justify-end">
-                            <span className="inline-flex items-center gap-1">
-                              <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                              {formatDaysDelta(co.daysDelta)}
-                            </span>
-                            {co.status === 'sent' && co.sentAt ? (
-                              <span>Sent {formatShortDate(co.sentAt)}</span>
+                        <div className="flex flex-col items-start gap-2.5 sm:items-end">
+                          <div className="sm:text-right">
+                            <p className="font-mono text-[18px] font-semibold tabular-nums text-on-surface">
+                              {formatMoney(money(inv.totalMinor, inv.currency))}
+                            </p>
+                            {inv.taxMinor > 0 ? (
+                              <p className="font-mono text-[11px] tabular-nums text-on-surface-variant">
+                                Subtotal {formatMoney(money(inv.subtotalMinor, inv.currency))} · Tax{' '}
+                                {formatMoney(money(inv.taxMinor, inv.currency))}
+                              </p>
+                            ) : null}
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Link
+                              href={`/p/${encodeURIComponent(token)}/invoices/${inv.id}`}
+                              className="inline-flex min-h-10 items-center justify-center rounded-lg border border-surface-highest bg-surface-lowest px-3.5 py-2 text-xs font-semibold text-on-surface transition-colors hover:bg-surface-container"
+                            >
+                              View invoice
+                            </Link>
+
+                            {canPay ? (
+                              <button
+                                type="button"
+                                disabled={payingInvoiceId !== null}
+                                onClick={() => handlePayInvoice(inv)}
+                                style={{ backgroundColor: safeBrandColor, color: brandFg }}
+                                className="inline-flex min-h-10 items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold transition-opacity duration-150 hover:opacity-90 disabled:opacity-50"
+                              >
+                                <CreditCard className="h-3.5 w-3.5" aria-hidden="true" />
+                                {isPaying ? 'Redirecting...' : 'Pay with Stripe'}
+                              </button>
                             ) : null}
                           </div>
                         </div>
                       </div>
-
-                      {co.status === 'approved' && co.approvedAt ? (
-                        <div className="inline-flex items-center gap-1.5 rounded-lg bg-success-container px-3 py-2 text-xs font-medium text-on-success-container">
-                          <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-                          <span>
-                            Approved by {co.approvedBy} on {formatShortDate(co.approvedAt)}
-                          </span>
-                        </div>
-                      ) : null}
-
-                      {co.status === 'declined' && co.declinedAt ? (
-                        <div className="space-y-1 rounded-lg bg-danger-container px-3 py-2.5 text-xs text-on-danger-container">
-                          <p className="flex items-center gap-1.5 font-semibold">
-                            <XCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                            <span>
-                              Declined by {co.declinedBy} on {formatShortDate(co.declinedAt)}
-                            </span>
-                          </p>
-                          {co.declineNote ? (
-                            <p className="whitespace-pre-wrap">{co.declineNote}</p>
-                          ) : null}
-                        </div>
-                      ) : null}
-
-                      {showActions ? (
-                        <div className="flex flex-wrap items-center gap-2.5 pt-2">
-                          <button
-                            type="button"
-                            onClick={() => openApproveChangeOrderModal(co)}
-                            style={{ backgroundColor: safeBrandColor, color: brandFg }}
-                            className="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold transition-opacity duration-150 hover:opacity-90"
-                          >
-                            <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                            Approve
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => openDeclineChangeOrderModal(co)}
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-surface-highest bg-surface-lowest px-4 py-2 text-xs font-semibold text-on-surface-variant transition-colors duration-150 hover:border-outline-variant hover:text-on-surface"
-                          >
-                            <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                            Decline
-                          </button>
-                        </div>
-                      ) : null}
-                    </div>
-                  </article>
-                )
-              })}
-            </div>
-          )}
-        </section>
-
-        {/* Invoices */}
-        <section aria-label="Invoices" className="space-y-4">
-          <div>
-            <h2 className="font-headline text-[22px] font-bold tracking-[-0.25px] text-on-surface">
-              Invoices
-            </h2>
-            <p className="text-sm tabular-nums text-on-surface-variant">
-              {invoices.length} {invoices.length === 1 ? 'invoice' : 'invoices'}
-            </p>
-          </div>
-
-          {invoices.length === 0 ? (
-            <div className="rounded-xl border border-surface-highest bg-surface-lowest px-6 py-12 text-center">
-              <p className="font-headline text-[18px] font-bold text-on-surface">
-                No invoices published yet
-              </p>
-              <p className="mt-1 text-sm text-on-surface-variant">
-                Issued invoices from your studio will appear here with secure online payment.
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-4">
-              {invoices.map((inv) => {
-                const style = INVOICE_STATUS_STYLES[inv.status]
-                const canPay =
-                  (inv.status === 'sent' || inv.status === 'overdue') && inv.totalMinor > 0
-                const isPaying = payingInvoiceId === inv.id
-
-                return (
-                  <article
-                    key={inv.id}
-                    className="rounded-xl border border-surface-highest bg-surface-lowest p-5 sm:p-6"
-                  >
-                    <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                      <div className="min-w-0 space-y-1.5">
-                        <div className="flex flex-wrap items-center gap-2.5">
-                          <h3 className="font-mono text-[16px] font-bold text-primary">
-                            {inv.invoiceNumber}
-                          </h3>
-                          <span
-                            className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${style.badge}`}
-                          >
-                            <span
-                              className={`h-1.5 w-1.5 rounded-full ${style.dot}`}
-                              aria-hidden="true"
-                            />
-                            {style.label}
-                          </span>
-                        </div>
-                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs tabular-nums text-on-surface-variant">
-                          {inv.issuedAt ? (
-                            <span>Issued {formatShortDate(inv.issuedAt)}</span>
-                          ) : null}
-                          {inv.dueDate ? (
-                            <span className="inline-flex items-center gap-1">
-                              <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
-                              Due {formatShortDate(inv.dueDate)}
-                            </span>
-                          ) : null}
-                          {inv.status === 'paid' && inv.paidAt ? (
-                            <span className="font-medium text-success">
-                              Paid {formatShortDate(inv.paidAt)}
-                            </span>
-                          ) : null}
-                        </div>
-                      </div>
-
-                      <div className="flex flex-col items-start gap-2.5 sm:items-end">
-                        <div className="sm:text-right">
-                          <p className="font-mono text-[18px] font-semibold tabular-nums text-on-surface">
-                            {formatMoney(money(inv.totalMinor, inv.currency))}
-                          </p>
-                          {inv.taxMinor > 0 ? (
-                            <p className="font-mono text-[11px] tabular-nums text-on-surface-variant">
-                              Subtotal {formatMoney(money(inv.subtotalMinor, inv.currency))} · Tax{' '}
-                              {formatMoney(money(inv.taxMinor, inv.currency))}
-                            </p>
-                          ) : null}
-                        </div>
-
-                        <Link
-                          href={`/p/${encodeURIComponent(token)}/invoices/${inv.id}`}
-                          className="text-xs font-semibold text-on-surface-variant underline-offset-2 hover:text-on-surface hover:underline"
-                        >
-                          View invoice
-                        </Link>
-
-                        {canPay ? (
-                          <button
-                            type="button"
-                            disabled={payingInvoiceId !== null}
-                            onClick={() => handlePayInvoice(inv)}
-                            style={{ backgroundColor: safeBrandColor, color: brandFg }}
-                            className="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold transition-opacity duration-150 hover:opacity-90 disabled:opacity-50"
-                          >
-                            <CreditCard className="h-3.5 w-3.5" aria-hidden="true" />
-                            {isPaying ? 'Redirecting...' : 'Pay with Stripe'}
-                          </button>
-                        ) : null}
-                      </div>
-                    </div>
-                  </article>
-                )
-              })}
-            </div>
-          )}
-        </section>
+                    </article>
+                  )
+                })}
+              </div>
+            )}
+          </section>
+        ) : null}
       </main>
 
       <footer className="border-t border-surface-highest bg-surface py-5 text-center text-xs text-on-surface-variant">
@@ -1349,7 +1362,7 @@ export function PublicPortalView({
                   {activeModal.changeOrder.title}
                 </p>
                 {activeModal.changeOrder.amountDeltaMinor < 0 ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-danger-container px-2 py-0.5 text-[11px] font-semibold text-on-danger-container">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-success-container px-2 py-0.5 text-[11px] font-semibold text-on-success-container">
                     <Minus className="h-3 w-3" aria-hidden="true" />
                     Scope credit
                   </span>
@@ -1358,7 +1371,9 @@ export function PublicPortalView({
               <p className="flex flex-wrap items-center gap-2 text-xs text-on-surface-variant">
                 <span
                   className={`font-mono font-medium tabular-nums ${
-                    activeModal.changeOrder.amountDeltaMinor < 0 ? 'text-danger' : 'text-on-surface'
+                    activeModal.changeOrder.amountDeltaMinor < 0
+                      ? 'text-success'
+                      : 'text-on-surface'
                   }`}
                 >
                   {formatSignedDelta(
@@ -1369,6 +1384,27 @@ export function PublicPortalView({
                 <span className="text-outline-variant">·</span>
                 <span className="tabular-nums">
                   {formatDaysDelta(activeModal.changeOrder.daysDelta)}
+                </span>
+              </p>
+              <p className="border-t border-surface-highest/60 pt-1.5 font-mono text-[11px] tabular-nums text-on-surface-variant">
+                Project total:{' '}
+                {formatMoney(
+                  computeAdjustedScopeTotal(
+                    summary.totalMinor,
+                    changeOrderSummary.approvedDeltaMinor,
+                    summary.currency,
+                  ),
+                )}{' '}
+                →{' '}
+                <span className="font-semibold text-on-surface">
+                  {formatMoney(
+                    computeAdjustedScopeTotal(
+                      summary.totalMinor,
+                      changeOrderSummary.approvedDeltaMinor +
+                        activeModal.changeOrder.amountDeltaMinor,
+                      summary.currency,
+                    ),
+                  )}
                 </span>
               </p>
             </div>
@@ -1463,7 +1499,7 @@ export function PublicPortalView({
                   {activeModal.changeOrder.title}
                 </p>
                 {activeModal.changeOrder.amountDeltaMinor < 0 ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-danger-container px-2 py-0.5 text-[11px] font-semibold text-on-danger-container">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-success-container px-2 py-0.5 text-[11px] font-semibold text-on-success-container">
                     <Minus className="h-3 w-3" aria-hidden="true" />
                     Scope credit
                   </span>
@@ -1472,7 +1508,9 @@ export function PublicPortalView({
               <p className="flex flex-wrap items-center gap-2 text-xs text-on-surface-variant">
                 <span
                   className={`font-mono font-medium tabular-nums ${
-                    activeModal.changeOrder.amountDeltaMinor < 0 ? 'text-danger' : 'text-on-surface'
+                    activeModal.changeOrder.amountDeltaMinor < 0
+                      ? 'text-success'
+                      : 'text-on-surface'
                   }`}
                 >
                   {formatSignedDelta(
@@ -1483,6 +1521,27 @@ export function PublicPortalView({
                 <span className="text-outline-variant">·</span>
                 <span className="tabular-nums">
                   {formatDaysDelta(activeModal.changeOrder.daysDelta)}
+                </span>
+              </p>
+              <p className="border-t border-surface-highest/60 pt-1.5 font-mono text-[11px] tabular-nums text-on-surface-variant">
+                Project total:{' '}
+                {formatMoney(
+                  computeAdjustedScopeTotal(
+                    summary.totalMinor,
+                    changeOrderSummary.approvedDeltaMinor,
+                    summary.currency,
+                  ),
+                )}{' '}
+                →{' '}
+                <span className="font-semibold text-on-surface">
+                  {formatMoney(
+                    computeAdjustedScopeTotal(
+                      summary.totalMinor,
+                      changeOrderSummary.approvedDeltaMinor +
+                        activeModal.changeOrder.amountDeltaMinor,
+                      summary.currency,
+                    ),
+                  )}
                 </span>
               </p>
             </div>

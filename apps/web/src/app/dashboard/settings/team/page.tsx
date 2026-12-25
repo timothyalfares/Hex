@@ -1,3 +1,4 @@
+import { SettingsTabs } from '@/components/settings-tabs'
 import { TeamManager } from '@/components/team-manager'
 import { getDb } from '@/server/db'
 import { requirePageTenant } from '@/server/session'
@@ -22,6 +23,8 @@ export default async function TeamSettingsPage() {
           Invite teammates and manage roles for {tenant.organization.name}.
         </p>
       </header>
+
+      <SettingsTabs />
 
       <TeamManager
         currentUserId={tenant.userId}

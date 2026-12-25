@@ -19,7 +19,7 @@ export default async function DashboardLayout({
   const now = new Date()
 
   return (
-    <div className="min-h-screen bg-surface-low md:flex">
+    <div className="min-h-screen bg-surface-low md:flex print:bg-white">
       <DashboardNav
         activeOrg={{
           id: tenant.organization.id,
@@ -34,7 +34,7 @@ export default async function DashboardLayout({
         userName={tenant.userName}
         userEmail={tenant.userEmail}
       />
-      <main className="min-w-0 flex-1 px-5 py-6 sm:px-8 sm:py-7">
+      <main className="min-w-0 flex-1 px-5 py-6 sm:px-8 sm:py-7 print:p-0">
         <div className="mx-auto max-w-6xl">
           <WorkspaceBanners
             userEmail={tenant.userEmail}

@@ -159,7 +159,10 @@ export default function SignupPage() {
               Terms
             </Link>{' '}
             and{' '}
-            <Link href="/privacy" className="text-on-surface-variant underline underline-offset-2">
+            <Link
+              href="/privacy"
+              className="whitespace-nowrap text-on-surface-variant underline underline-offset-2"
+            >
               Privacy Policy
             </Link>
             .

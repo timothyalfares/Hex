@@ -194,7 +194,7 @@ export function InvoicesList({
                         </span>
                       ) : null}
                     </p>
-                    {inv.dueDate ? (
+                    {inv.status !== 'paid' && inv.dueDate ? (
                       <p className="inline-flex items-center gap-1 text-xs tabular-nums text-on-surface-variant">
                         <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
                         Due {formatShortDate(inv.dueDate)}

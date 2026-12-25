@@ -197,6 +197,10 @@ export function ProjectDetail({
   const [busyKey, setBusyKey] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [lastCreatedInvoice, setLastCreatedInvoice] = useState<{
+    id: string
+    invoiceNumber: string
+  } | null>(null)
   const [copied, setCopied] = useState(false)
 
   // Edit project modal state
@@ -687,8 +691,16 @@ export function ProjectDetail({
       ) : null}
 
       {notice ? (
-        <output className="block rounded-lg border border-success/20 bg-success-container px-4 py-2.5 text-sm text-on-success-container">
-          {notice}
+        <output className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-success/20 bg-success-container px-4 py-2.5 text-sm text-on-success-container">
+          <span>{notice}</span>
+          {lastCreatedInvoice && notice.includes(lastCreatedInvoice.invoiceNumber) ? (
+            <Link
+              href={`/dashboard/invoices/${lastCreatedInvoice.id}`}
+              className="shrink-0 font-semibold underline underline-offset-2"
+            >
+              Open {lastCreatedInvoice.invoiceNumber} →
+            </Link>
+          ) : null}
         </output>
       ) : null}
 
@@ -706,9 +718,9 @@ export function ProjectDetail({
       {/* Unified quiet 4-column financial, milestone & change-order KPI bar */}
       <section
         aria-label="Project financial summary"
-        className="grid grid-cols-1 gap-px overflow-hidden rounded-xl border border-surface-highest bg-surface-highest sm:grid-cols-2 lg:grid-cols-4"
+        className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-surface-highest bg-surface-highest lg:grid-cols-4"
       >
-        <div className="flex flex-col justify-between gap-1.5 bg-surface-lowest px-5 py-4">
+        <div className="flex flex-col justify-between gap-1 bg-surface-lowest px-4 py-3.5 sm:px-5 sm:py-4">
           <span className="whitespace-nowrap text-xs font-semibold text-on-surface-variant">
             Adjusted scope
           </span>
@@ -821,7 +833,7 @@ export function ProjectDetail({
                   type="button"
                   disabled={busyKey !== null}
                   onClick={handleRotatePortalLink}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-surface-highest bg-surface-lowest px-3 py-2 text-xs font-semibold text-on-surface-variant transition-colors duration-150 hover:border-outline-variant hover:text-on-surface disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-medium text-on-surface-variant transition-colors duration-150 hover:bg-danger-container hover:text-on-danger-container disabled:opacity-50"
                 >
                   <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                   Rotate link
@@ -850,7 +862,11 @@ export function ProjectDetail({
               type="button"
               disabled={busyKey !== null}
               onClick={openCreateMilestoneModal}
-              className="inline-flex w-fit items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-on-primary transition-colors duration-150 hover:bg-primary-container focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50"
+              className={`inline-flex w-fit items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50 ${
+                canGenerateInvoice
+                  ? 'border border-surface-highest bg-surface-lowest text-on-surface hover:bg-surface-container'
+                  : 'bg-primary text-on-primary hover:bg-primary-container'
+              }`}
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
               Add milestone
@@ -1352,6 +1368,7 @@ export function ProjectDetail({
           onCreated={async (created) => {
             setInvoiceModalOpen(false)
             await refreshDetail()
+            setLastCreatedInvoice({ id: created.id, invoiceNumber: created.invoiceNumber })
             setNotice(`Draft invoice ${created.invoiceNumber} created.`)
           }}
         />

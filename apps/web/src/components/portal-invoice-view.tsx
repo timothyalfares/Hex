@@ -162,9 +162,17 @@ export function PortalInvoiceView({
               <p className="mt-0.5 tabular-nums">{formatDate(invoice.issuedAt)}</p>
             </div>
             <div>
-              <p className="font-semibold text-on-surface-variant">Due</p>
-              <p className="mt-0.5 tabular-nums">
-                {invoice.dueDate ? formatDate(invoice.dueDate) : 'Upon receipt'}
+              <p className="font-semibold text-on-surface-variant">
+                {invoice.status === 'paid' ? 'Paid' : 'Due'}
+              </p>
+              <p
+                className={`mt-0.5 tabular-nums ${invoice.status === 'paid' ? 'font-semibold text-success' : ''}`}
+              >
+                {invoice.status === 'paid' && invoice.paidAt
+                  ? formatDate(invoice.paidAt)
+                  : invoice.dueDate
+                    ? formatDate(invoice.dueDate)
+                    : 'Upon receipt'}
               </p>
             </div>
           </div>

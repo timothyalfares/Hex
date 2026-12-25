@@ -419,7 +419,7 @@ export function ProjectChangeOrders({
                         {style.label}
                       </span>
                       {isCredit ? (
-                        <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-danger-container px-2.5 py-0.5 text-xs font-semibold text-on-danger-container">
+                        <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-success-container px-2.5 py-0.5 text-xs font-semibold text-on-success-container">
                           <Minus className="h-3 w-3" aria-hidden="true" />
                           Scope credit
                         </span>

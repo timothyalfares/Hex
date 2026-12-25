@@ -1,10 +1,10 @@
 import { BusinessProfileForm } from '@/components/business-profile-form'
+import { SettingsTabs } from '@/components/settings-tabs'
 import { WorkspaceSettingsForm } from '@/components/workspace-settings-form'
 import { getDb } from '@/server/db'
 import { requirePageTenant } from '@/server/session'
 import { WORKSPACE_SETTINGS_DEFAULTS, hasAdminRole } from '@hex/core/schemas'
 import { DrizzleWorkspaceRepository } from '@hex/db'
-import Link from 'next/link'
 
 export const dynamic = 'force-dynamic'
 
@@ -36,20 +36,7 @@ export default async function SettingsPage() {
         </p>
       </header>
 
-      <div className="flex flex-wrap gap-6">
-        <Link
-          href="/dashboard/settings/team"
-          className="inline-block text-sm font-semibold text-primary hover:underline"
-        >
-          Manage team and roles →
-        </Link>
-        <Link
-          href="/dashboard/settings/billing"
-          className="inline-block text-sm font-semibold text-primary hover:underline"
-        >
-          Billing and subscription →
-        </Link>
-      </div>
+      <SettingsTabs />
 
       <WorkspaceSettingsForm
         initialSettings={initialSettings}

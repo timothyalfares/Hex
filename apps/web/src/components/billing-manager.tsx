@@ -1,5 +1,6 @@
 'use client'
 
+import { formatShortDate } from '@/lib/format'
 import {
   type PlanLimits,
   type PlanTier,
@@ -25,17 +26,6 @@ interface BillingManagerProps {
   upgradedNotice: boolean
 }
 
-function formatDate(iso: string | null): string | null {
-  if (!iso) return null
-  const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) return null
-  return date.toLocaleDateString('en-US', {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  })
-}
-
 function statusLabel(status: SubscriptionStatus): string {
   switch (status) {
     case 'active':
@@ -54,12 +44,12 @@ function statusLabel(status: SubscriptionStatus): string {
 function statusBadgeClass(status: SubscriptionStatus): string {
   switch (status) {
     case 'active':
-      return 'bg-emerald-50 text-emerald-800 border-emerald-200'
+      return 'bg-success-container text-on-success-container border-success/20'
     case 'trialing':
       return 'bg-primary-tint text-primary border-primary/20'
     case 'past_due':
     case 'canceled':
-      return 'bg-amber-50 text-amber-900 border-amber-300'
+      return 'bg-warning-container text-on-warning-container border-warning/30'
     default:
       return 'bg-surface-container text-on-surface-variant border-surface-highest'
   }
@@ -96,8 +86,8 @@ export function BillingManager({
     amountMinor: STUDIO_MONTHLY_PRICE_MINOR,
     currency: STUDIO_CURRENCY,
   })
-  const trialEndLabel = formatDate(trialEndsAt)
-  const periodEndLabel = formatDate(currentPeriodEnd)
+  const trialEndLabel = formatShortDate(trialEndsAt) || null
+  const periodEndLabel = formatShortDate(currentPeriodEnd) || null
 
   async function launchBillingAction(action: 'checkout' | 'portal') {
     setBusyAction(action)
@@ -134,11 +124,15 @@ export function BillingManager({
     limits.maxActiveProjects && limits.maxActiveProjects > 0
       ? Math.min(100, Math.round((activeProjectCount / limits.maxActiveProjects) * 100))
       : null
+  const inviteRatio =
+    limits.maxPendingInvites && limits.maxPendingInvites > 0
+      ? Math.min(100, Math.round((pendingInviteCount / limits.maxPendingInvites) * 100))
+      : null
 
   return (
     <div className="space-y-6">
       {upgradedNotice ? (
-        <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+        <div className="rounded-lg border border-success/20 bg-success-container px-4 py-3 text-sm text-on-success-container">
           Checkout complete — your Studio subscription activates automatically as soon as Stripe
           confirms payment. Refresh in a moment if your status has not updated yet.
         </div>
@@ -147,13 +141,13 @@ export function BillingManager({
       {error ? (
         <div
           role="alert"
-          className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+          className="rounded-lg border border-danger/20 bg-danger-container px-4 py-3 text-sm text-on-danger-container"
         >
           {error}
         </div>
       ) : null}
 
-      <section className="rounded-xl border border-surface-highest bg-surface p-6">
+      <section className="rounded-xl border border-surface-highest bg-surface-lowest p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2.5">
@@ -198,9 +192,17 @@ export function BillingManager({
               </span>
             </p>
             {projectRatio !== null ? (
-              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-highest">
+              <div
+                role="progressbar"
+                tabIndex={0}
+                aria-label="Active projects used"
+                aria-valuenow={activeProjectCount}
+                aria-valuemin={0}
+                aria-valuemax={limits.maxActiveProjects ?? undefined}
+                className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-highest"
+              >
                 <div
-                  className={`h-full rounded-full ${projectRatio >= 100 ? 'bg-amber-600' : 'bg-primary'}`}
+                  className={`h-full rounded-full ${projectRatio >= 100 ? 'bg-warning' : 'bg-primary'}`}
                   style={{ width: `${projectRatio}%` }}
                 />
               </div>
@@ -215,6 +217,22 @@ export function BillingManager({
                 / {limits.maxPendingInvites ?? 'Unlimited'}
               </span>
             </p>
+            {inviteRatio !== null ? (
+              <div
+                role="progressbar"
+                tabIndex={0}
+                aria-label="Pending invites used"
+                aria-valuenow={pendingInviteCount}
+                aria-valuemin={0}
+                aria-valuemax={limits.maxPendingInvites ?? undefined}
+                className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-highest"
+              >
+                <div
+                  className={`h-full rounded-full ${inviteRatio >= 100 ? 'bg-warning' : 'bg-primary'}`}
+                  style={{ width: `${inviteRatio}%` }}
+                />
+              </div>
+            ) : null}
           </div>
 
           <div className="rounded-lg bg-surface-low p-4">

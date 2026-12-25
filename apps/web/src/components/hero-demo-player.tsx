@@ -58,6 +58,7 @@ export function HeroDemoPlayer() {
   function handleSelectChapter(index: number) {
     const target = CHAPTERS[index]
     if (!target) return
+    setPlaying(false)
     setElapsedMs(target.startSec * 1000)
   }
 
@@ -76,7 +77,7 @@ export function HeroDemoPlayer() {
             <span className="h-2.5 w-2.5 rounded-full bg-surface-highest" />
           </span>
           <span className="ml-1 truncate rounded-md border border-outline-variant/40 bg-surface-lowest px-2.5 py-0.5 font-mono text-[11px] text-on-surface-variant">
-            acme.hex.app
+            hex.app/p/secure-link
           </span>
         </div>
 
@@ -163,7 +164,7 @@ export function HeroDemoPlayer() {
                 <div>
                   <p className="text-[11px] text-outline">New total</p>
                   <p className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-primary">
-                    {changeOrderApproved ? '$5,700' : '$4,500'}
+                    $5,700
                   </p>
                 </div>
               </div>
