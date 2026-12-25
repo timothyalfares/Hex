@@ -207,6 +207,14 @@ export async function createAuthPostRateLimitResponse(
   return createAuthRateLimitResponse(request, limiter, 'auth', AUTH_POST_RATE_LIMIT)
 }
 
+export function isBillingConfigured(): boolean {
+  return Boolean(
+    process.env.STRIPE_SECRET_KEY?.trim() &&
+      process.env.STRIPE_STUDIO_PRICE_ID?.trim() &&
+      process.env.STRIPE_BILLING_WEBHOOK_SECRET?.trim(),
+  )
+}
+
 export function getAppBaseUrl(): string {
   const raw = process.env.NEXT_PUBLIC_APP_URL?.trim() || process.env.BETTER_AUTH_URL?.trim()
   if (!raw) {

@@ -55,6 +55,7 @@ import {
   extractClientIp,
   getEmailPort,
   getRateLimitPort,
+  isBillingConfigured,
 } from './services'
 import { type TenantResolution, resolveTenantFromHeaders } from './session'
 
@@ -68,12 +69,12 @@ function createDefaultPaymentPort(): PaymentPort | null {
 }
 
 function createDefaultBillingPort(): BillingPort | null {
-  const secretKey = process.env.STRIPE_SECRET_KEY?.trim()
-  const priceId = process.env.STRIPE_STUDIO_PRICE_ID?.trim()
-  const webhookSecret = process.env.STRIPE_BILLING_WEBHOOK_SECRET?.trim()
-  if (!secretKey || !priceId || !webhookSecret) {
+  if (!isBillingConfigured()) {
     return null
   }
+  const secretKey = process.env.STRIPE_SECRET_KEY?.trim() ?? ''
+  const priceId = process.env.STRIPE_STUDIO_PRICE_ID?.trim() ?? ''
+  const webhookSecret = process.env.STRIPE_BILLING_WEBHOOK_SECRET?.trim() ?? ''
   return new StripeBillingAdapter({ secretKey, priceId, webhookSecret })
 }
 

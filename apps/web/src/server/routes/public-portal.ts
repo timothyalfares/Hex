@@ -175,11 +175,6 @@ export function registerPublicPortalRoutes(
   paymentPort: () => PaymentPort | null = () => null,
   emailPort?: () => EmailPort,
 ) {
-  app.use('/public/portal/*', async (c, next) => {
-    applyPortalSecurityHeaders(c)
-    return next()
-  })
-
   app.get('/public/portal/:token', async (c) => {
     const token = c.req.param('token')
     if (!PORTAL_TOKEN_REGEX.test(token)) {

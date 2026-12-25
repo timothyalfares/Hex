@@ -78,7 +78,7 @@ export function PortalInvoiceView({
       <div className="mx-auto max-w-3xl space-y-5 px-4 py-8 sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
           <Link
-            href={`/p/${token}`}
+            href={`/p/${encodeURIComponent(token)}`}
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-on-surface-variant hover:text-on-surface"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
@@ -134,7 +134,7 @@ export function PortalInvoiceView({
             </div>
             <div className="space-y-1 sm:text-right">
               <p className="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
-                Tax invoice
+                {invoice.taxRateBps > 0 || issuer.taxId ? 'Tax invoice' : 'Invoice'}
               </p>
               <div className="flex flex-wrap items-center gap-2.5 sm:justify-end">
                 <h1 className="font-mono text-[22px] font-bold text-primary">

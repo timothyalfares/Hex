@@ -1,5 +1,6 @@
 import { BillingManager } from '@/components/billing-manager'
 import { getDb } from '@/server/db'
+import { isBillingConfigured } from '@/server/services'
 import { requirePageTenant } from '@/server/session'
 import { getPlanLimits, getTrialDaysRemaining } from '@hex/core/billing'
 import { hasAdminRole } from '@hex/core/schemas'
@@ -7,14 +8,6 @@ import { DrizzleBillingRepository } from '@hex/db'
 import Link from 'next/link'
 
 export const dynamic = 'force-dynamic'
-
-function isBillingConfigured(): boolean {
-  return Boolean(
-    process.env.STRIPE_SECRET_KEY?.trim() &&
-      process.env.STRIPE_STUDIO_PRICE_ID?.trim() &&
-      process.env.STRIPE_BILLING_WEBHOOK_SECRET?.trim(),
-  )
-}
 
 export default async function BillingSettingsPage({
   searchParams,

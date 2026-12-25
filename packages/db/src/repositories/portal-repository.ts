@@ -581,7 +581,7 @@ export class DrizzlePortalRepository implements PortalRepository {
       )
       .limit(1)
 
-    if (!inv || inv.status === 'draft') {
+    if (!inv || inv.status === 'draft' || inv.status === 'void') {
       throw new RepoError(404, 'NOT_FOUND', 'Invoice not found for this project.')
     }
 
