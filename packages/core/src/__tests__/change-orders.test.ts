@@ -131,14 +131,27 @@ describe('change order schemas and helpers', () => {
   })
 
   it('validates public approve and decline schemas', () => {
-    expect(PublicApproveChangeOrderSchema.parse({ signerName: '  Jane Doe  ' })).toEqual({
-      signerName: 'Jane Doe',
-    })
-    expect(PublicApproveChangeOrderSchema.safeParse({ signerName: 'Jane\nDoe' }).success).toBe(
-      false,
-    )
     expect(
-      PublicApproveChangeOrderSchema.safeParse({ signerName: 'Jane Doe', extra: true }).success,
+      PublicApproveChangeOrderSchema.parse({ signerName: '  Jane Doe  ', authorized: true }),
+    ).toEqual({
+      signerName: 'Jane Doe',
+      authorized: true,
+    })
+    expect(PublicApproveChangeOrderSchema.safeParse({ signerName: 'Jane Doe' }).success).toBe(false)
+    expect(
+      PublicApproveChangeOrderSchema.safeParse({ signerName: 'Jane Doe', authorized: false })
+        .success,
+    ).toBe(false)
+    expect(
+      PublicApproveChangeOrderSchema.safeParse({ signerName: 'Jane\nDoe', authorized: true })
+        .success,
+    ).toBe(false)
+    expect(
+      PublicApproveChangeOrderSchema.safeParse({
+        signerName: 'Jane Doe',
+        authorized: true,
+        extra: true,
+      }).success,
     ).toBe(false)
 
     expect(PublicDeclineChangeOrderSchema.parse({ signerName: 'Jane Doe' })).toEqual({

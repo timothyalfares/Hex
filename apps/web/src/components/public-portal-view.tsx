@@ -286,6 +286,7 @@ export function PublicPortalView({
 
   const [activeModal, setActiveModal] = useState<ActiveModal>(null)
   const [signerName, setSignerName] = useState('')
+  const [authorizedChecked, setAuthorizedChecked] = useState(false)
   const [revisionNote, setRevisionNote] = useState('')
   const [declineNote, setDeclineNote] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -374,6 +375,7 @@ export function PublicPortalView({
     setNotice(null)
     setModalError(null)
     setSignerName('')
+    setAuthorizedChecked(false)
     setActiveModal({ kind: 'sign-off', milestone })
   }
 
@@ -391,6 +393,7 @@ export function PublicPortalView({
     setNotice(null)
     setModalError(null)
     setSignerName('')
+    setAuthorizedChecked(false)
     setActiveModal({ kind: 'approve-co', changeOrder })
   }
 
@@ -423,6 +426,10 @@ export function PublicPortalView({
       setModalError(nameErr)
       return
     }
+    if (!authorizedChecked) {
+      setModalError('Please confirm you are authorized to approve.')
+      return
+    }
 
     if (demoActions) {
       const result = demoActions.onSignOffMilestone(activeModal.milestone.id, signerName.trim())
@@ -442,7 +449,7 @@ export function PublicPortalView({
       const res = await fetch(url, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ signerName: signerName.trim() }),
+        body: JSON.stringify({ signerName: signerName.trim(), authorized: true }),
       })
       const body = (await res.json().catch(() => null)) as {
         milestone?: SerializedPortalMilestone
@@ -560,6 +567,10 @@ export function PublicPortalView({
       setModalError(nameErr)
       return
     }
+    if (!authorizedChecked) {
+      setModalError('Please confirm you are authorized to approve.')
+      return
+    }
 
     if (demoActions) {
       const result = demoActions.onApproveChangeOrder(activeModal.changeOrder.id, signerName.trim())
@@ -579,7 +590,7 @@ export function PublicPortalView({
       const res = await fetch(url, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ signerName: signerName.trim() }),
+        body: JSON.stringify({ signerName: signerName.trim(), authorized: true }),
       })
       const body = (await res.json().catch(() => null)) as {
         changeOrder?: SerializedPortalChangeOrder
@@ -1461,6 +1472,20 @@ export function PublicPortalView({
                 </p>
               </div>
 
+              <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-surface-highest bg-surface-low px-3 py-2.5 text-xs text-on-surface">
+                <input
+                  type="checkbox"
+                  checked={authorizedChecked}
+                  disabled={submitting}
+                  onChange={(e) => setAuthorizedChecked(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 shrink-0 rounded border-surface-highest accent-primary"
+                />
+                <span>
+                  I am authorized to approve this deliverable and understand this sign-off unlocks
+                  billing.
+                </span>
+              </label>
+
               {modalError ? (
                 <p
                   role="alert"
@@ -1481,7 +1506,7 @@ export function PublicPortalView({
                 </button>
                 <button
                   type="submit"
-                  disabled={submitting}
+                  disabled={submitting || !authorizedChecked}
                   style={{ backgroundColor: safeBrandColor, color: brandFg }}
                   className="rounded-lg px-4 py-2 text-sm font-semibold transition-opacity duration-150 hover:opacity-90 disabled:opacity-50"
                 >
@@ -1702,6 +1727,20 @@ export function PublicPortalView({
                 </p>
               </div>
 
+              <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-surface-highest bg-surface-low px-3 py-2.5 text-xs text-on-surface">
+                <input
+                  type="checkbox"
+                  checked={authorizedChecked}
+                  disabled={submitting}
+                  onChange={(e) => setAuthorizedChecked(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 shrink-0 rounded border-surface-highest accent-primary"
+                />
+                <span>
+                  I am authorized to approve this scope &amp; price change and understand this
+                  approval unlocks billing.
+                </span>
+              </label>
+
               {modalError ? (
                 <p
                   role="alert"
@@ -1722,7 +1761,7 @@ export function PublicPortalView({
                 </button>
                 <button
                   type="submit"
-                  disabled={submitting}
+                  disabled={submitting || !authorizedChecked}
                   style={{ backgroundColor: safeBrandColor, color: brandFg }}
                   className="rounded-lg px-4 py-2 text-sm font-semibold transition-opacity duration-150 hover:opacity-90 disabled:opacity-50"
                 >

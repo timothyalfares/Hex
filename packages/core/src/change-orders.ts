@@ -86,6 +86,9 @@ export const TransitionChangeOrderStatusSchema = z
 export const PublicApproveChangeOrderSchema = z
   .object({
     signerName: SignerNameSchema,
+    authorized: z.literal(true, {
+      errorMap: () => ({ message: 'Please confirm you are authorized to approve.' }),
+    }),
   })
   .strict()
 

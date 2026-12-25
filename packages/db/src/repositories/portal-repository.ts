@@ -282,6 +282,8 @@ export class DrizzlePortalRepository implements PortalRepository {
           amountMinor: updated.amountMinor,
           currency: updated.currency,
           sortOrder: updated.sortOrder,
+          attested: true,
+          attestationVersion: 'v1',
         },
       })
 
@@ -414,6 +416,8 @@ export class DrizzlePortalRepository implements PortalRepository {
           amountDeltaMinor: updated.amountDeltaMinor,
           currency: updated.currency,
           daysDelta: updated.daysDelta,
+          attested: true,
+          attestationVersion: 'v1',
         },
       })
 

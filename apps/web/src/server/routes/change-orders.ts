@@ -192,7 +192,7 @@ export function registerChangeOrderRoutes(
           await sendDirectOutboundEmailWithGuard({
             emailVerified: tenant.userEmailVerified,
             organizationId: tenant.organizationId,
-            input: { to: detail.client.email, ...template },
+            input: { to: detail.client.email, replyTo: tenant.userEmail, ...template },
             emailPort: emailPort(),
             rateLimitPort: rateLimitPort(),
             eventName: 'change_order.sent',
@@ -200,7 +200,11 @@ export function registerChangeOrderRoutes(
           })
           return
         }
-        await emailPort().sendEmail({ to: detail.client.email, ...template })
+        await emailPort().sendEmail({
+          to: detail.client.email,
+          replyTo: tenant.userEmail,
+          ...template,
+        })
       })
     }
     return c.json({ changeOrder: updated })

@@ -149,6 +149,9 @@ export const TransitionMilestoneStatusSchema = z
 export const PublicSignOffSchema = z
   .object({
     signerName: SignerNameSchema,
+    authorized: z.literal(true, {
+      errorMap: () => ({ message: 'Please confirm you are authorized to approve.' }),
+    }),
   })
   .strict()
 

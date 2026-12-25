@@ -168,7 +168,11 @@ async function executeReminderSend(params: {
 
   // 4. Await provider delivery directly so failures return 502 without burning the 24h cooldown.
   try {
-    await params.emailPort.sendEmail({ to: recipientEmail, ...template })
+    await params.emailPort.sendEmail({
+      to: recipientEmail,
+      replyTo: tenant.userEmail,
+      ...template,
+    })
   } catch {
     console.error('[hex:reminder:error]', {
       requestId: c.get('requestId'),

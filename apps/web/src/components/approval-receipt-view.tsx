@@ -247,6 +247,12 @@ export function ApprovalReceiptView({
               <p className="mt-1 font-mono text-xs tabular-nums text-on-surface-variant">
                 {formatReceiptTimestampUtc(receipt.signedAtIso)}
               </p>
+              {!isDeclined ? (
+                <p className="mt-2 text-xs text-on-surface-variant">
+                  Signer confirmed authorization to approve this{' '}
+                  {isChangeOrder ? 'scope & price change' : 'deliverable'} and unlock billing.
+                </p>
+              ) : null}
               {isDeclined && receipt.declineNote ? (
                 <div className="mt-3 border-t border-danger/20 pt-3">
                   <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-on-surface-variant">

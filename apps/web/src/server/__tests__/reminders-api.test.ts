@@ -254,6 +254,7 @@ describe('Client reminder nudge API routes (Spec 013 Task 13.3)', () => {
     expect(sendEmail).toHaveBeenCalledTimes(1)
     expect(sendEmail.mock.calls[0]?.[0]).toMatchObject({
       to: 'jordan@acme.test',
+      replyTo: 'alex@studio.test',
       subject: 'Reminder: Milestone awaiting review — Homepage UI (Website Redesign)',
     })
     expect(sendEmail.mock.calls[0]?.[0].html).toContain('Quick bump before Friday demo')

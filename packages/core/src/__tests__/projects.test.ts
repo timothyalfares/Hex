@@ -95,11 +95,18 @@ describe('project & milestone schemas and helpers', () => {
   })
 
   it('validates public portal signer names and change request feedback', () => {
-    expect(PublicSignOffSchema.parse({ signerName: '  Jane Doe  ' })).toEqual({
+    expect(PublicSignOffSchema.parse({ signerName: '  Jane Doe  ', authorized: true })).toEqual({
       signerName: 'Jane Doe',
+      authorized: true,
     })
-    expect(PublicSignOffSchema.safeParse({ signerName: 'Jane\nDoe' }).success).toBe(false)
-    expect(PublicSignOffSchema.safeParse({ signerName: 'A' }).success).toBe(false)
+    expect(PublicSignOffSchema.safeParse({ signerName: 'Jane Doe' }).success).toBe(false)
+    expect(
+      PublicSignOffSchema.safeParse({ signerName: 'Jane Doe', authorized: false }).success,
+    ).toBe(false)
+    expect(
+      PublicSignOffSchema.safeParse({ signerName: 'Jane\nDoe', authorized: true }).success,
+    ).toBe(false)
+    expect(PublicSignOffSchema.safeParse({ signerName: 'A', authorized: true }).success).toBe(false)
     expect(
       PublicRequestChangesSchema.safeParse({ signerName: 'Jane Doe', note: 'no' }).success,
     ).toBe(false)

@@ -26,6 +26,8 @@ Living record of strategic reviews, simulated/real buyer & advisor panels, and u
 | `PF-016` | **Financial copy & jargon accuracy** (separate `Net COs captured` from `Collected (30D)` cash metric; replace `"UTC due date"` with plain copy; unify `Tax (0%)` vs `Tax (0.00%)` across agency & portal invoices; show full portal URL instead of relative `/p/...`) | FinTech Strategy CEO, Agency Buyer CEO | Pre-Launch Polish | Done |
 | `PF-017` | **Live UI clipping & mobile responsive polish** (fix `Approved value` subtitle truncation at `1280×800` & `390×844`; add mobile card layout for SOW import preview `< sm`; move `Amount cannot be negative` directly under amount input; visually separate destructive `Rotate link` & `Delete` icons) | Agency Buyer CEO | Pre-Launch Polish | Done |
 | `PF-018` | **Flow dead-end & settings friction cleanup** (add `+ New project` CTA on `/dashboard`; make `Invoice` queue link open/prefill invoice modal; make `/dashboard/clients` rows show project count / link to projects; unify or warn on 2 Save buttons in `/dashboard/settings`; add triggered-invoicing hint on `/dashboard/invoices`; consider opening `/demo` on `Agency tab` or keeping clear toggle) | Bootstrapped CEO, Agency Buyer CEO | Phase 2 Polish | Partially Done (client counts & unified Settings save left) |
+| `PF-019` | **Wire `replyTo` on all client outbound emails** (`EmailPort` already supports `replyTo`, yet no email route passes it — client replies to invoices/COs/reminders go to `noreply@`!) | Agency Buyer CEO, Bootstrapped CEO | Launch Blocker (Tiny) | Done (Spec 018) |
+| `PF-020` | **Explicit sign-off/CO approval attestation checkbox & stronger evidence** (require *"I am authorized to approve..."* checkbox on `/p/[token]` + record minimal approval evidence on receipt/audit log for Stripe Connect disputes; note Privacy Policy) | FinTech Strategy CEO, Agency Buyer CEO | Launch Blocker (Small) | Done (Spec 018) |
 
 ---
 
@@ -177,6 +179,34 @@ Living record of strategic reviews, simulated/real buyer & advisor panels, and u
 - **Option 1 (Recommended — 1 tiny PR, ~30 min):** Ship **`PF-015` + `PF-016` + `PF-017` ("Pre-Launch Polish Pack")** — zero DB migration, high perceived trust & finish, then go onboard 5–10 real studios!
 - **Option 2:** Also fold in the quick UX wins from **`PF-018`** (`+ New project` on `/dashboard`, `?action=invoice` deep link, 1-line Invoices hint, safer `Rotate link` separation).
 - **Option 3:** Park polish and move to **Baseline Scope Lock + Deposit (`PF-011`)** or **deploy + customer outreach**.
+
+---
+
+## Session 6 (2026-12-26) — Deal-Breaker Check: What Stops Each CEO From Pulling Out Their Card *Today*?
+
+**Question:** Considering everything live (`Specs 000–017` + Session 5 polish) and what's still in the pipeline (`PF-011`, `PF-013`, `PF-014`, crons, Sentry, Xero/QBO), what is each CEO's **actual deal breaker** to sign up and pay `$49/mo` *today*?
+**Participants / Personas:** Bootstrapped Micro-SaaS CEO, 12-Person Agency Buyer CEO, FinTech / Scale SaaS CEO
+
+**Result:** **All 3 would start a 14-day trial today — and flagged 4 specific gaps that stop them from putting *real client money* through Hex on Day 1** (2 tiny code fixes verified in the repo + 1 operational check + 1 real v1.1 wedge feature).
+
+### 12-Person Agency Buyer CEO — **"I sign up at `$49/mo`, *except*..."**
+1. **DEAL BREAKER #1 — Client replies vanish to `noreply@` (`PF-019`, verified):** Checked the codebase — `EmailPort` already supports `replyTo`, **but zero client email routes pass it**. The first time a client replies *"Can you send this invoice to AP@acme.com?"* and it bounces, I stop using Hex immediately. *(Tiny ~20-min fix!)*
+2. **DEAL BREAKER #2 — Can't take a 50% upfront deposit cleanly (`PF-011`):** Every `$15k–$60k` build starts with a deposit *before* work starts. Today I'd have to invent a fake `"Deposit"` milestone and ask the client to *"sign off completed work"* just to pay me — weird and unprofessional.
+3. **NOT deal breakers at `$49/mo`:** AI PDF/DOCX drop (`PF-014`), preview screenshots (`PF-013`), automated crons, Xero sync *(CSV is fine at `$49/mo`)*, or custom domains *(nice-to-have for `$99–$149/mo` tier later)*.
+
+### FinTech / Scale SaaS CEO — **"I won't run `$20k+` through Stripe Connect without..."**
+1. **DEAL BREAKER #1 — Weak e-sign & dispute evidence on `/p/[token]` (`PF-020`, verified):** Today signing off a milestone or approving a `$6k` Change Order only collects a typed `signerName` — **no explicit authorization checkbox** (*"I am authorized to approve this scope & price change and understand this triggers billing"*) and no request/attestation metadata on the audit trail or PDF receipt. That hurts in a Stripe Connect chargeback or client dispute.
+2. **DEAL BREAKER #2 — No live Stripe Connect E2E check + error monitoring:** Zero Sentry/alerting in `apps/web` and Stripe/Connect webhooks haven't been exercised end-to-end on staging yet. Never route real customer revenue through an unmonitored webhook pipeline.
+3. **Second-wave moat (not Day-1 blocker):** Deposit capture (`PF-011`) to own 100% of project GMV, and Xero/QBO sync when jumping from `$49/mo` → `$149/mo`.
+
+### Bootstrapped Micro-SaaS CEO — **"Don't wait on big features — ship the 2 tiny fixes, then sell."**
+- **Real deal breaker to *launch*:** `PF-019` (`replyTo` black hole) + live Sentry/staging E2E test of all 3 Stripe webhooks.
+- **Stop using the backlog as shelter:** Do **not** delay outreach for `PF-013`, `PF-014`, crons, AWS Phase 3, or even `PF-011` until you hear real prospects say *"I'd pay if you had deposit invoices."*
+- **Recommended 48-hour sequence before taking paid card #1:**
+  1. Ship **`PF-019`** (`replyTo` on all client emails — tiny, zero migration).
+  2. Ship **`PF-020`** (authorization checkbox on `/p/[token]` sign-off & CO approval + receipt wording).
+  3. Wire **error monitoring (Sentry)** + run **1 full staging E2E test** (signup → SOW import submit → portal sign-off → Stripe Connect payout).
+  4. **Go sell to 10 agencies** — build **`PF-011` (Deposit Invoice)** first if it's the #1 objection you actually hear on calls.
 
 ---
 

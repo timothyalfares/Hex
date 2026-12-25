@@ -416,9 +416,11 @@ describe('Hono /api/public/portal/* routes', () => {
     const path = `/api/public/portal/${VALID_TOKEN}/milestones/${milestoneId}/sign-off`
 
     for (const payload of [
-      { signerName: 'A' },
-      { signerName: 'Jane\nDoe' },
-      { signerName: 'Jane Doe', extra: true },
+      { signerName: 'A', authorized: true },
+      { signerName: 'Jane\nDoe', authorized: true },
+      { signerName: 'Jane Doe' },
+      { signerName: 'Jane Doe', authorized: false },
+      { signerName: 'Jane Doe', authorized: true, extra: true },
     ]) {
       const invalid = await app.request(path, {
         method: 'POST',
@@ -445,13 +447,14 @@ describe('Hono /api/public/portal/* routes', () => {
         'content-type': 'application/json; charset=utf-8',
         origin: TRUSTED_ORIGIN,
       },
-      body: JSON.stringify({ signerName: '  Jane Doe  ' }),
+      body: JSON.stringify({ signerName: '  Jane Doe  ', authorized: true }),
     })
     expect(ok.status).toBe(200)
     expectPortalSecurityHeaders(ok)
     expect((await ok.json()).milestone.status).toBe('signed_off')
     expect(repo.signOffMilestone).toHaveBeenCalledWith(VALID_TOKEN, milestoneId, {
       signerName: 'Jane Doe',
+      authorized: true,
     })
 
     repo.signOffMilestone.mockRejectedValueOnce(
@@ -460,7 +463,7 @@ describe('Hono /api/public/portal/* routes', () => {
     const notFound = await app.request(path, {
       method: 'POST',
       headers: ORIGIN_JSON_HEADERS,
-      body: JSON.stringify({ signerName: 'Jane Doe' }),
+      body: JSON.stringify({ signerName: 'Jane Doe', authorized: true }),
     })
     expect(notFound.status).toBe(404)
     expect((await notFound.json()).error.code).toBe('NOT_FOUND')
@@ -472,7 +475,7 @@ describe('Hono /api/public/portal/* routes', () => {
     const completed = await app.request(path, {
       method: 'POST',
       headers: ORIGIN_JSON_HEADERS,
-      body: JSON.stringify({ signerName: 'Jane Doe' }),
+      body: JSON.stringify({ signerName: 'Jane Doe', authorized: true }),
     })
     expect(completed.status).toBe(409)
     expect((await completed.json()).error.code).toBe('PROJECT_COMPLETED')
@@ -484,7 +487,7 @@ describe('Hono /api/public/portal/* routes', () => {
     const conflict = await app.request(path, {
       method: 'POST',
       headers: ORIGIN_JSON_HEADERS,
-      body: JSON.stringify({ signerName: 'Jane Doe' }),
+      body: JSON.stringify({ signerName: 'Jane Doe', authorized: true }),
     })
     expect(conflict.status).toBe(409)
     expect((await conflict.json()).error.code).toBe('INVALID_STATE_TRANSITION')
@@ -582,9 +585,11 @@ describe('Hono /api/public/portal/* routes', () => {
     const path = `/api/public/portal/${VALID_TOKEN}/change-orders/${changeOrderId}/approve`
 
     for (const payload of [
-      { signerName: 'A' },
-      { signerName: 'Jane\nDoe' },
-      { signerName: 'Jane Doe', extra: true },
+      { signerName: 'A', authorized: true },
+      { signerName: 'Jane\nDoe', authorized: true },
+      { signerName: 'Jane Doe' },
+      { signerName: 'Jane Doe', authorized: false },
+      { signerName: 'Jane Doe', authorized: true, extra: true },
     ]) {
       const invalid = await app.request(path, {
         method: 'POST',
@@ -611,13 +616,14 @@ describe('Hono /api/public/portal/* routes', () => {
         'content-type': 'application/json; charset=utf-8',
         origin: TRUSTED_ORIGIN,
       },
-      body: JSON.stringify({ signerName: '  Jane Doe  ' }),
+      body: JSON.stringify({ signerName: '  Jane Doe  ', authorized: true }),
     })
     expect(ok.status).toBe(200)
     expectPortalSecurityHeaders(ok)
     expect((await ok.json()).changeOrder.status).toBe('approved')
     expect(repo.approveChangeOrder).toHaveBeenCalledWith(VALID_TOKEN, changeOrderId, {
       signerName: 'Jane Doe',
+      authorized: true,
     })
 
     repo.approveChangeOrder.mockRejectedValueOnce(
@@ -626,7 +632,7 @@ describe('Hono /api/public/portal/* routes', () => {
     const notFound = await app.request(path, {
       method: 'POST',
       headers: ORIGIN_JSON_HEADERS,
-      body: JSON.stringify({ signerName: 'Jane Doe' }),
+      body: JSON.stringify({ signerName: 'Jane Doe', authorized: true }),
     })
     expect(notFound.status).toBe(404)
     expect((await notFound.json()).error.code).toBe('NOT_FOUND')
@@ -638,7 +644,7 @@ describe('Hono /api/public/portal/* routes', () => {
     const exceedsScope = await app.request(path, {
       method: 'POST',
       headers: ORIGIN_JSON_HEADERS,
-      body: JSON.stringify({ signerName: 'Jane Doe' }),
+      body: JSON.stringify({ signerName: 'Jane Doe', authorized: true }),
     })
     expect(exceedsScope.status).toBe(409)
     expect((await exceedsScope.json()).error.code).toBe('CREDIT_EXCEEDS_SCOPE')
@@ -650,7 +656,7 @@ describe('Hono /api/public/portal/* routes', () => {
     const completed = await app.request(path, {
       method: 'POST',
       headers: ORIGIN_JSON_HEADERS,
-      body: JSON.stringify({ signerName: 'Jane Doe' }),
+      body: JSON.stringify({ signerName: 'Jane Doe', authorized: true }),
     })
     expect(completed.status).toBe(409)
     expect((await completed.json()).error.code).toBe('PROJECT_COMPLETED')
@@ -662,7 +668,7 @@ describe('Hono /api/public/portal/* routes', () => {
     const conflict = await app.request(path, {
       method: 'POST',
       headers: ORIGIN_JSON_HEADERS,
-      body: JSON.stringify({ signerName: 'Jane Doe' }),
+      body: JSON.stringify({ signerName: 'Jane Doe', authorized: true }),
     })
     expect(conflict.status).toBe(409)
     expect((await conflict.json()).error.code).toBe('INVALID_STATE_TRANSITION')

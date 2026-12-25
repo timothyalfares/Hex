@@ -106,6 +106,7 @@ describe.skipIf(!TEST_DB_URL)('PostgreSQL integration: core money path & constra
     const portalRepo = new DrizzlePortalRepository(db)
     await portalRepo.signOffMilestone(firstProject.portalToken, ms.id, {
       signerName: 'Acme Client',
+      authorized: true,
     })
 
     const invoiceRepo = new DrizzleInvoiceRepository(db)
@@ -152,6 +153,7 @@ describe.skipIf(!TEST_DB_URL)('PostgreSQL integration: core money path & constra
     await milestoneRepo.transitionStatus(orgId, userId, firstProject.id, ms2.id, 'ready_for_review')
     await portalRepo.signOffMilestone(firstProject.portalToken, ms2.id, {
       signerName: 'Acme Client',
+      authorized: true,
     })
     const draftInv2 = await invoiceRepo.createFromProject(orgId, firstProject.id, userId, {
       milestoneIds: [ms2.id],

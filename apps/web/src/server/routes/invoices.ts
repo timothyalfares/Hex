@@ -165,7 +165,7 @@ export function registerInvoiceRoutes(
           await sendDirectOutboundEmailWithGuard({
             emailVerified: tenant.userEmailVerified,
             organizationId: tenant.organizationId,
-            input: { to: detail.client.email, ...template },
+            input: { to: detail.client.email, replyTo: tenant.userEmail, ...template },
             emailPort: emailPort(),
             rateLimitPort: rateLimitPort(),
             eventName: 'invoice.issued',
@@ -173,7 +173,11 @@ export function registerInvoiceRoutes(
           })
           return
         }
-        await emailPort().sendEmail({ to: detail.client.email, ...template })
+        await emailPort().sendEmail({
+          to: detail.client.email,
+          replyTo: tenant.userEmail,
+          ...template,
+        })
       })
     }
     return c.json({ invoice: updated })
@@ -236,7 +240,7 @@ export function registerInvoiceRoutes(
           await sendDirectOutboundEmailWithGuard({
             emailVerified: tenant.userEmailVerified,
             organizationId: tenant.organizationId,
-            input: { to: detail.client.email, ...template },
+            input: { to: detail.client.email, replyTo: tenant.userEmail, ...template },
             emailPort: emailPort(),
             rateLimitPort: rateLimitPort(),
             eventName: 'invoice.paid',
@@ -245,7 +249,11 @@ export function registerInvoiceRoutes(
           return
         }
         if (!tenant.userEmailVerified) return
-        await emailPort().sendEmail({ to: detail.client.email, ...template })
+        await emailPort().sendEmail({
+          to: detail.client.email,
+          replyTo: tenant.userEmail,
+          ...template,
+        })
       })
     }
     return c.json(result)

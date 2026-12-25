@@ -202,7 +202,7 @@ export function registerMilestoneRoutes(
           await sendDirectOutboundEmailWithGuard({
             emailVerified: tenant.userEmailVerified,
             organizationId: tenant.organizationId,
-            input: { to: detail.client.email, ...template },
+            input: { to: detail.client.email, replyTo: tenant.userEmail, ...template },
             emailPort: emailPort(),
             rateLimitPort: rateLimitPort(),
             eventName: 'milestone.ready_for_review',
@@ -210,7 +210,11 @@ export function registerMilestoneRoutes(
           })
           return
         }
-        await emailPort().sendEmail({ to: detail.client.email, ...template })
+        await emailPort().sendEmail({
+          to: detail.client.email,
+          replyTo: tenant.userEmail,
+          ...template,
+        })
       })
     }
     return c.json({ milestone: updated })

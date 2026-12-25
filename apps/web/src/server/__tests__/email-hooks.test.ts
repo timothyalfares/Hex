@@ -182,6 +182,7 @@ describe('transactional email hooks', () => {
     expect(emailPort.sendEmail).toHaveBeenCalledWith(
       expect.objectContaining({
         to: 'client@acme.test',
+        replyTo: 'owner@studio.test',
         subject: 'Ready for review: Design System (Website Redesign)',
         text: expect.stringContaining(`/p/${VALID_TOKEN}`),
       }),
@@ -236,6 +237,7 @@ describe('transactional email hooks', () => {
     expect(emailPort.sendEmail).toHaveBeenCalledWith(
       expect.objectContaining({
         to: 'client@acme.test',
+        replyTo: 'owner@studio.test',
         subject: expect.stringContaining('Change order awaiting approval: Extra Landing Page'),
         text: expect.stringContaining(`/p/${VALID_TOKEN}`),
       }),
@@ -275,6 +277,7 @@ describe('transactional email hooks', () => {
       1,
       expect.objectContaining({
         to: 'client@acme.test',
+        replyTo: 'owner@studio.test',
         subject: expect.stringContaining('Invoice HEX-0001 from Hex Studio'),
         text: expect.stringContaining(`/p/${VALID_TOKEN}`),
       }),
@@ -290,6 +293,7 @@ describe('transactional email hooks', () => {
       2,
       expect.objectContaining({
         to: 'client@acme.test',
+        replyTo: 'owner@studio.test',
         subject: expect.stringContaining('Payment receipt: HEX-0001'),
         text: expect.stringContaining(`/p/${VALID_TOKEN}`),
       }),
@@ -329,7 +333,7 @@ describe('transactional email hooks', () => {
       {
         method: 'POST',
         headers: { 'content-type': 'application/json', origin: TRUSTED_ORIGIN },
-        body: JSON.stringify({ signerName: 'Jane Doe' }),
+        body: JSON.stringify({ signerName: 'Jane Doe', authorized: true }),
       },
     )
     expect(signOffRes.status).toBe(200)
@@ -347,7 +351,7 @@ describe('transactional email hooks', () => {
       {
         method: 'POST',
         headers: { 'content-type': 'application/json', origin: TRUSTED_ORIGIN },
-        body: JSON.stringify({ signerName: 'Jane Doe' }),
+        body: JSON.stringify({ signerName: 'Jane Doe', authorized: true }),
       },
     )
     expect(approveRes.status).toBe(200)
