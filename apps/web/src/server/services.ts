@@ -1,11 +1,19 @@
 import {
   ConsoleEmailAdapter,
   InMemoryRateLimitAdapter,
+  LocalStorageAdapter,
   ResendEmailAdapter,
   SmtpEmailAdapter,
   UpstashRateLimitAdapter,
+  VercelBlobStorageAdapter,
 } from '@hex/adapters'
-import type { EmailPort, RateLimitPort, RateLimitResult, SendEmailInput } from '@hex/core/ports'
+import type {
+  EmailPort,
+  RateLimitPort,
+  RateLimitResult,
+  SendEmailInput,
+  StoragePort,
+} from '@hex/core/ports'
 import { after } from 'next/server'
 
 export const PORTAL_GET_RATE_LIMIT = { limit: 60, windowSeconds: 60 } as const
@@ -17,6 +25,33 @@ let inMemoryRateLimiter: InMemoryRateLimitAdapter | null = null
 
 export function resetRateLimitSingletonForTests(): void {
   inMemoryRateLimiter = null
+}
+
+export type StorageDriver = 'vercel-blob' | 'local'
+
+export function getStorageDriver(): StorageDriver {
+  const configured = process.env.STORAGE_DRIVER?.trim().toLowerCase()
+  if (configured === 'vercel-blob') return 'vercel-blob'
+  if (configured === 'local') return 'local'
+  if (process.env.BLOB_READ_WRITE_TOKEN?.trim() || process.env.BLOB_STORE_ID?.trim()) {
+    return 'vercel-blob'
+  }
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error(
+      'STORAGE_DRIVER=vercel-blob (with BLOB_READ_WRITE_TOKEN or connected Vercel Blob OIDC) is required in production.',
+    )
+  }
+  return 'local'
+}
+
+export function getStoragePort(): StoragePort {
+  const driver = getStorageDriver()
+  if (driver === 'vercel-blob') {
+    const token = process.env.BLOB_READ_WRITE_TOKEN?.trim() || undefined
+    return new VercelBlobStorageAdapter({ token })
+  }
+  const baseDir = process.env.LOCAL_STORAGE_DIR?.trim() || '.hex-storage'
+  return new LocalStorageAdapter(baseDir)
 }
 
 export function getEmailPort(): EmailPort {

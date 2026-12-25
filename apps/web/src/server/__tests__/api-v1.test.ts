@@ -307,6 +307,22 @@ class InMemoryTestStore implements ClientRepository, WorkspaceRepository {
     })
     return next
   }
+
+  async updateOrganizationLogo(
+    organizationId: string,
+    actorId: string,
+    logo: string | null,
+    metadata?: { mimeType: string; sizeBytes: number },
+  ) {
+    this.audits.push({
+      organizationId,
+      actorId,
+      action: logo ? 'organization.logo_updated' : 'organization.logo_removed',
+      entityId: organizationId,
+      metadata: logo && metadata ? { ...metadata } : {},
+    })
+    return { previousLogo: null, logo }
+  }
 }
 
 function makeTenant(orgId: string, roles: string[] = ['owner']): TenantContext {

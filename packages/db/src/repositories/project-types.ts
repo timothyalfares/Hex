@@ -169,7 +169,7 @@ export interface PublicPortalInvoiceItemDTO {
 
 /** Client-facing invoice document: allowlisted fields only (no org/client ids, ledger or notes). */
 export interface PublicPortalInvoiceDetail {
-  workspace: { name: string; brandColor: string }
+  workspace: { name: string; brandColor: string; logo: string | null }
   client: { name: string; company: string | null }
   projectTitle: string
   invoice: PublicPortalInvoiceDTO
@@ -207,6 +207,7 @@ export interface PublicPortalView {
   workspace: {
     name: string
     brandColor: string
+    logo: string | null
   }
   project: {
     title: string

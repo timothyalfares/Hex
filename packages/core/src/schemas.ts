@@ -203,6 +203,10 @@ export type ApiErrorCode =
   | 'TRIAL_EXPIRED'
   | 'TRIAL_LIMIT_REACHED'
   | 'BILLING_UNAVAILABLE'
+  | 'STORAGE_UNAVAILABLE'
+  | 'EMPTY_FILE'
+  | 'FILE_TOO_LARGE'
+  | 'UNSUPPORTED_FORMAT'
   | 'INTERNAL_ERROR'
 
 export interface ApiErrorBody {

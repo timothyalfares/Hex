@@ -42,29 +42,10 @@ function teamApiOnly() {
   })
 }
 
-function validateLogoUrl(raw: unknown): string | null | undefined {
-  if (raw === undefined) return undefined
-  if (raw === null || raw === '') return null
-  if (typeof raw !== 'string' || raw.length > 2048) {
-    throw new APIError('BAD_REQUEST', {
-      message: 'Workspace logo URL must be a valid HTTPS URL.',
-    })
-  }
-  let parsed: URL
-  try {
-    parsed = new URL(raw)
-  } catch {
-    throw new APIError('BAD_REQUEST', {
-      message: 'Workspace logo URL must be a valid HTTPS URL.',
-    })
-  }
-  const allowHttp = process.env.NODE_ENV !== 'production' && parsed.protocol === 'http:'
-  if (parsed.protocol !== 'https:' && !allowHttp) {
-    throw new APIError('BAD_REQUEST', {
-      message: 'Workspace logo URL must use HTTPS.',
-    })
-  }
-  return parsed.toString()
+function logoApiOnly() {
+  return new APIError('FORBIDDEN', {
+    message: 'Workspace logo changes must be made through the Hex logo upload API.',
+  })
 }
 
 function buildAuth() {
@@ -179,7 +160,7 @@ function buildAuth() {
             }
 
             if (orgInput.logo !== undefined) {
-              nextData.logo = validateLogoUrl(orgInput.logo)
+              throw logoApiOnly()
             }
 
             if (orgInput.metadata !== undefined) {

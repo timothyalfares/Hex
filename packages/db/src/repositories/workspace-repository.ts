@@ -13,6 +13,8 @@ import type {
   BusinessProfileRecord,
   MembershipWithOrg,
   OwnedOrgBillingSummary,
+  UpdateOrganizationLogoMetadata,
+  UpdateOrganizationLogoResult,
   WorkspaceRepository,
   WorkspaceSettingsRecord,
 } from './types'
@@ -304,6 +306,52 @@ export class DrizzleWorkspaceRepository implements WorkspaceRepository {
         metadata: { changedFields },
       })
       return after
+    })
+  }
+
+  async updateOrganizationLogo(
+    organizationId: string,
+    actorId: string,
+    logo: string | null,
+    metadata?: UpdateOrganizationLogoMetadata,
+  ): Promise<UpdateOrganizationLogoResult> {
+    return this.db.transaction(async (tx) => {
+      const [existing] = await tx
+        .select({ id: organization.id, logo: organization.logo })
+        .from(organization)
+        .where(eq(organization.id, organizationId))
+        .for('update')
+        .limit(1)
+
+      if (!existing) {
+        throw new Error('Organization not found.')
+      }
+
+      const [updated] = await tx
+        .update(organization)
+        .set({ logo })
+        .where(eq(organization.id, organizationId))
+        .returning({ logo: organization.logo })
+
+      if (!updated) {
+        throw new Error('Failed to update organization logo.')
+      }
+
+      await tx.insert(auditLog).values({
+        organizationId,
+        actorId,
+        actorType: 'user',
+        action: logo ? 'organization.logo_updated' : 'organization.logo_removed',
+        entityType: 'organization',
+        entityId: organizationId,
+        metadata:
+          logo && metadata ? { mimeType: metadata.mimeType, sizeBytes: metadata.sizeBytes } : {},
+      })
+
+      return {
+        previousLogo: existing.logo ?? null,
+        logo: updated.logo ?? null,
+      }
     })
   }
 }

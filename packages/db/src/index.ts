@@ -66,6 +66,8 @@ export type {
   ClientRecord,
   ClientRepository,
   MembershipWithOrg,
+  UpdateOrganizationLogoMetadata,
+  UpdateOrganizationLogoResult,
   WorkspaceOrganizationSummary,
   WorkspaceRepository,
   WorkspaceSettingsRecord,

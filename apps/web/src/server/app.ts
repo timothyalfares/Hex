@@ -13,6 +13,7 @@ import type {
   EmailPort,
   PaymentPort,
   RateLimitPort,
+  StoragePort,
 } from '@hex/core/ports'
 import { InvalidStateTransitionError } from '@hex/core/states'
 import {
@@ -56,15 +57,18 @@ import { registerProjectRoutes } from './routes/projects'
 import { applyPortalSecurityHeaders, registerPublicPortalRoutes } from './routes/public-portal'
 import { registerTeamRoutes } from './routes/team'
 import { registerWebhookRoutes } from './routes/webhooks'
-import { registerWorkspaceRoutes } from './routes/workspace'
+import { registerPublicLogoRoutes, registerWorkspaceRoutes } from './routes/workspace'
 import {
   PORTAL_GET_RATE_LIMIT,
   PORTAL_POST_RATE_LIMIT,
+  type StorageDriver,
   checkRateLimitSafe,
   computeRetryAfterSeconds,
   extractClientIp,
   getEmailPort,
   getRateLimitPort,
+  getStorageDriver,
+  getStoragePort,
   isBillingConfigured,
 } from './services'
 import { type TenantResolution, resolveTenantFromHeaders } from './session'
@@ -104,6 +108,8 @@ export interface ApiAppDeps {
   billingPort: () => BillingPort | null
   emailPort: () => EmailPort
   rateLimitPort: () => RateLimitPort
+  storagePort: () => StoragePort
+  storageDriver: () => StorageDriver
   checkDb: () => Promise<boolean>
   trustedOrigins: string[]
 }
@@ -125,6 +131,8 @@ export function createApiApp(overrides?: Partial<ApiAppDeps>) {
     billingPort: overrides?.billingPort ?? createDefaultBillingPort,
     emailPort: overrides?.emailPort ?? getEmailPort,
     rateLimitPort: overrides?.rateLimitPort ?? getRateLimitPort,
+    storagePort: overrides?.storagePort ?? getStoragePort,
+    storageDriver: overrides?.storageDriver ?? getStorageDriver,
     checkDb:
       overrides?.checkDb ??
       (async () => {
@@ -313,7 +321,8 @@ export function createApiApp(overrides?: Partial<ApiAppDeps>) {
     return next()
   })
 
-  registerWorkspaceRoutes(app, deps.workspaceRepo)
+  registerWorkspaceRoutes(app, deps.workspaceRepo, deps.storagePort, deps.storageDriver)
+  registerPublicLogoRoutes(app, deps.storagePort, deps.storageDriver)
   registerBillingRoutes(
     app,
     deps.billingRepo,

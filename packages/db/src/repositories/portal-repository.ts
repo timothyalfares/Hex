@@ -141,6 +141,7 @@ export class DrizzlePortalRepository implements PortalRepository {
         projectStatus: project.status,
         projectCurrency: project.currency,
         orgName: organization.name,
+        orgLogo: organization.logo,
         brandColor: workspaceSettings.brandColor,
         stripeConnectAccountId: workspaceSettings.stripeConnectAccountId,
         stripeConnectStatus: workspaceSettings.stripeConnectStatus,
@@ -200,6 +201,7 @@ export class DrizzlePortalRepository implements PortalRepository {
       workspace: {
         name: found.orgName,
         brandColor: found.brandColor ?? WORKSPACE_SETTINGS_DEFAULTS.brandColor,
+        logo: found.orgLogo ?? null,
       },
       project: {
         title: found.projectTitle,
@@ -499,6 +501,7 @@ export class DrizzlePortalRepository implements PortalRepository {
         projectTitle: project.title,
         projectStatus: project.status,
         orgName: organization.name,
+        orgLogo: organization.logo,
         clientName: client.name,
         clientCompany: client.company,
       })
@@ -546,6 +549,7 @@ export class DrizzlePortalRepository implements PortalRepository {
       workspace: {
         name: found.orgName,
         brandColor: settings?.brandColor ?? WORKSPACE_SETTINGS_DEFAULTS.brandColor,
+        logo: found.orgLogo ?? null,
       },
       client: { name: found.clientName, company: found.clientCompany },
       projectTitle: found.projectTitle,

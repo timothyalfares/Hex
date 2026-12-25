@@ -76,6 +76,16 @@ export interface OwnedOrgBillingSummary {
   hasActiveStudio: boolean
 }
 
+export interface UpdateOrganizationLogoMetadata {
+  mimeType: string
+  sizeBytes: number
+}
+
+export interface UpdateOrganizationLogoResult {
+  previousLogo: string | null
+  logo: string | null
+}
+
 export interface WorkspaceRepository {
   findMembershipWithOrg(userId: string, organizationId: string): Promise<MembershipWithOrg | null>
   listUserOrganizations(userId: string): Promise<MembershipWithOrg[]>
@@ -93,4 +103,10 @@ export interface WorkspaceRepository {
     actorId: string,
     input: UpdateWorkspaceSettingsInput,
   ): Promise<WorkspaceSettingsRecord>
+  updateOrganizationLogo(
+    organizationId: string,
+    actorId: string,
+    logo: string | null,
+    metadata?: UpdateOrganizationLogoMetadata,
+  ): Promise<UpdateOrganizationLogoResult>
 }

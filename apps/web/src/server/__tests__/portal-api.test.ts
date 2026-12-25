@@ -73,7 +73,7 @@ function makePublicChangeOrder(
 function makePortalView(overrides?: Partial<PublicPortalView>): PublicPortalView {
   const m = makePublicMilestone()
   return {
-    workspace: { name: 'Hex Demo Studio', brandColor: '#0F172A' },
+    workspace: { name: 'Hex Demo Studio', brandColor: '#0F172A', logo: null },
     project: {
       title: 'Website Redesign',
       description: 'Phase 1 build',
