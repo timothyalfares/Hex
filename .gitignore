@@ -10,3 +10,4 @@ coverage
 *.tsbuildinfo
 .hex-storage
 .DS_Store
+.neon
