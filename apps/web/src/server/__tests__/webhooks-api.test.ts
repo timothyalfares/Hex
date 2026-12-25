@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { StripePaymentAdapter, computeStripeSignatureHeader } from '@hex/adapters'
 import type { PaymentPort } from '@hex/core/ports'
 import {
+  type BillingRepository,
   type ChangeOrderRepository,
   type ClientRepository,
   type InvoiceRepository,
@@ -69,10 +70,25 @@ describe('Public portal checkout & Stripe webhook routes', () => {
   })
 
   function buildApp() {
+    const billingRepo = {
+      getBillingState: vi.fn(),
+      getUsageCounts: vi.fn(),
+      saveCustomerId: vi.fn(),
+      applySubscriptionWebhook: vi.fn(),
+      getConnectState: vi.fn().mockResolvedValue({
+        accountId: 'acct_test_123',
+        status: 'active',
+        chargesEnabled: true,
+        payoutsEnabled: true,
+        updatedAt: new Date(NOW_MS),
+      }),
+    } satisfies BillingRepository
+
     return createApiApp({
       resolveTenant: resolveTenant as never,
       clientRepo: () => ({}) as ClientRepository,
       workspaceRepo: () => ({}) as WorkspaceRepository,
+      billingRepo: () => billingRepo,
       projectRepo: () => ({}) as ProjectRepository,
       milestoneRepo: () => ({}) as MilestoneRepository,
       changeOrderRepo: () => ({}) as ChangeOrderRepository,

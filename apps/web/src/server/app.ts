@@ -7,7 +7,13 @@ import {
 } from '@hex/adapters'
 import { canWriteWorkspace } from '@hex/core/billing'
 import { CurrencyCodeSchema, InvalidMoneyAmountError } from '@hex/core/money'
-import type { BillingPort, EmailPort, PaymentPort, RateLimitPort } from '@hex/core/ports'
+import type {
+  BillingPort,
+  ConnectPaymentPort,
+  EmailPort,
+  PaymentPort,
+  RateLimitPort,
+} from '@hex/core/ports'
 import { InvalidStateTransitionError } from '@hex/core/states'
 import {
   type BillingRepository,
@@ -36,7 +42,11 @@ import { Hono } from 'hono'
 import { csrf } from 'hono/csrf'
 import { getTrustedOrigins } from './auth'
 import { getDb } from './db'
-import { registerBillingRoutes, registerBillingWebhookRoutes } from './routes/billing'
+import {
+  registerBillingRoutes,
+  registerBillingWebhookRoutes,
+  registerConnectWebhookRoutes,
+} from './routes/billing'
 import { registerChangeOrderRoutes } from './routes/change-orders'
 import { registerClientRoutes } from './routes/clients'
 import { type AppVariables, errorResponse } from './routes/helpers'
@@ -59,13 +69,14 @@ import {
 } from './services'
 import { type TenantResolution, resolveTenantFromHeaders } from './session'
 
-function createDefaultPaymentPort(): PaymentPort | null {
+function createDefaultPaymentPort(): ConnectPaymentPort | null {
   const secretKey = process.env.STRIPE_SECRET_KEY?.trim()
   const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET?.trim()
   if (!secretKey || !webhookSecret) {
     return null
   }
-  return new StripePaymentAdapter({ secretKey, webhookSecret })
+  const connectWebhookSecret = process.env.STRIPE_CONNECT_WEBHOOK_SECRET?.trim() || undefined
+  return new StripePaymentAdapter({ secretKey, webhookSecret, connectWebhookSecret })
 }
 
 function createDefaultBillingPort(): BillingPort | null {
@@ -279,7 +290,9 @@ export function createApiApp(overrides?: Partial<ApiAppDeps>) {
     const isMutating =
       method === 'POST' || method === 'PATCH' || method === 'PUT' || method === 'DELETE'
     const isBillingAction =
-      c.req.path === '/api/v1/billing/checkout' || c.req.path === '/api/v1/billing/portal'
+      c.req.path === '/api/v1/billing/checkout' ||
+      c.req.path === '/api/v1/billing/portal' ||
+      c.req.path.startsWith('/api/v1/billing/connect/')
     const isLeaveOrRemoveMember =
       method === 'DELETE' && c.req.path.startsWith('/api/v1/team/members/')
     if (isMutating && !isBillingAction && !isLeaveOrRemoveMember) {
@@ -301,7 +314,13 @@ export function createApiApp(overrides?: Partial<ApiAppDeps>) {
   })
 
   registerWorkspaceRoutes(app, deps.workspaceRepo)
-  registerBillingRoutes(app, deps.billingRepo, deps.billingPort, deps.rateLimitPort)
+  registerBillingRoutes(
+    app,
+    deps.billingRepo,
+    deps.billingPort,
+    deps.rateLimitPort,
+    deps.paymentPort,
+  )
   registerClientRoutes(app, deps.clientRepo)
   registerProjectRoutes(app, deps.projectRepo, deps.billingRepo)
   registerMilestoneRoutes(
@@ -346,9 +365,11 @@ export function createApiApp(overrides?: Partial<ApiAppDeps>) {
     deps.trustedOrigins,
     deps.paymentPort,
     deps.emailPort,
+    deps.billingRepo,
   )
   registerWebhookRoutes(app, deps.portalRepo, deps.paymentPort, deps.invoiceRepo, deps.emailPort)
   registerBillingWebhookRoutes(app, deps.billingRepo, deps.billingPort)
+  registerConnectWebhookRoutes(app, deps.billingRepo, deps.paymentPort)
 
   return app
 }

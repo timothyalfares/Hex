@@ -1,18 +1,43 @@
 import { randomUUID } from 'node:crypto'
 import { PaymentProviderError } from '@hex/adapters'
-import { BILLING_ACTION_RATE_LIMIT, type BillingSummary, getPlanLimits } from '@hex/core/billing'
-import type { BillingPort, RateLimitPort } from '@hex/core/ports'
+import {
+  BILLING_ACTION_RATE_LIMIT,
+  type BillingSummary,
+  type ConnectSummary,
+  getPlanLimits,
+} from '@hex/core/billing'
+import type { BillingPort, ConnectPaymentPort, PaymentPort, RateLimitPort } from '@hex/core/ports'
 import { hasAdminRole } from '@hex/core/schemas'
 import type { BillingRepository } from '@hex/db'
 import { checkRateLimitSafe, computeRetryAfterSeconds, getAppBaseUrl } from '../services'
 import { type ApiHono, errorResponse, parseEmptyJsonBody, readBoundedBodyText } from './helpers'
 import { WEBHOOK_MAX_BODY_BYTES } from './webhooks'
 
+function asConnectPaymentPort(port: PaymentPort | null): ConnectPaymentPort | null {
+  if (!port) return null
+  const candidate = port as Partial<ConnectPaymentPort>
+  if (
+    candidate.enabled === true &&
+    typeof candidate.createConnectAccount === 'function' &&
+    typeof candidate.createConnectOnboardingLink === 'function' &&
+    typeof candidate.createConnectLoginLink === 'function' &&
+    typeof candidate.verifyConnectWebhookEvent === 'function'
+  ) {
+    return candidate as ConnectPaymentPort
+  }
+  return null
+}
+
+function isOwnerRole(roles: readonly string[]): boolean {
+  return roles.includes('owner')
+}
+
 export function registerBillingRoutes(
   app: ApiHono,
   billingRepo: () => BillingRepository,
   billingPort: () => BillingPort | null,
   rateLimitPort: () => RateLimitPort,
+  paymentPort: () => PaymentPort | null = () => null,
 ) {
   async function checkBillingRateLimit(
     c: Parameters<typeof errorResponse>[0],
@@ -180,6 +205,173 @@ export function registerBillingRoutes(
     c.header('Cache-Control', 'no-store')
     return c.json({ portalUrl: portal.portalUrl })
   })
+
+  app.get('/v1/billing/connect/status', async (c) => {
+    const tenant = c.get('tenant')
+    if (!hasAdminRole(tenant.roles)) {
+      return errorResponse(
+        c,
+        403,
+        'FORBIDDEN_ROLE',
+        'Only workspace owners or admins can view payout settings.',
+      )
+    }
+
+    const repo = billingRepo()
+    const connect = repo.getConnectState
+      ? await repo.getConnectState(tenant.organizationId)
+      : {
+          accountId: null,
+          status: 'not_connected' as const,
+          chargesEnabled: false,
+          payoutsEnabled: false,
+          updatedAt: null,
+        }
+
+    const summary: ConnectSummary = {
+      configured: asConnectPaymentPort(paymentPort()) !== null,
+      accountId: connect.accountId,
+      status: connect.status,
+      chargesEnabled: connect.chargesEnabled,
+      payoutsEnabled: connect.payoutsEnabled,
+    }
+    c.header('Cache-Control', 'no-store')
+    return c.json(summary)
+  })
+
+  app.post('/v1/billing/connect/onboarding', async (c) => {
+    const tenant = c.get('tenant')
+    if (!isOwnerRole(tenant.roles)) {
+      return errorResponse(
+        c,
+        403,
+        'FORBIDDEN_ROLE',
+        'Only the workspace owner can connect a Stripe payout account.',
+      )
+    }
+
+    const bodyCheck = await parseEmptyJsonBody(c)
+    if (!bodyCheck.ok) {
+      return bodyCheck.response
+    }
+
+    const limited = await checkBillingRateLimit(c, tenant.organizationId)
+    if (limited) return limited
+
+    const payments = asConnectPaymentPort(paymentPort())
+    if (!payments) {
+      return errorResponse(
+        c,
+        503,
+        'PAYMENT_UNAVAILABLE',
+        'Stripe Connect payouts are not currently configured.',
+      )
+    }
+
+    const repo = billingRepo()
+    if (!repo.getConnectState || !repo.saveConnectAccount) {
+      return errorResponse(c, 503, 'PAYMENT_UNAVAILABLE', 'Stripe Connect storage unavailable.')
+    }
+
+    const existing = await repo.getConnectState(tenant.organizationId)
+    let accountId = existing.accountId
+
+    try {
+      if (!accountId) {
+        const created = await payments.createConnectAccount({
+          organizationId: tenant.organizationId,
+          email: tenant.userEmail,
+          businessName: tenant.organization.name,
+          idempotencyKey: `connect:account:${tenant.organizationId}`,
+        })
+        const saved = await repo.saveConnectAccount(
+          tenant.organizationId,
+          created.accountId,
+          tenant.userId,
+        )
+        accountId = saved.accountId
+      }
+
+      const billingUrl = `${getAppBaseUrl()}/dashboard/settings/billing`
+      const link = await payments.createConnectOnboardingLink({
+        accountId,
+        returnUrl: `${billingUrl}?connect=return`,
+        refreshUrl: `${billingUrl}?connect=refresh`,
+      })
+
+      c.header('Cache-Control', 'no-store')
+      return c.json({ url: link.url })
+    } catch (err) {
+      if (err instanceof PaymentProviderError) {
+        console.error('[hex:connect:error]', { status: err.status ?? 503 })
+        return errorResponse(
+          c,
+          503,
+          'PAYMENT_UNAVAILABLE',
+          'Unable to start Stripe Connect onboarding right now. Please try again later.',
+        )
+      }
+      throw err
+    }
+  })
+
+  app.post('/v1/billing/connect/login-link', async (c) => {
+    const tenant = c.get('tenant')
+    if (!isOwnerRole(tenant.roles)) {
+      return errorResponse(
+        c,
+        403,
+        'FORBIDDEN_ROLE',
+        'Only the workspace owner can open the Stripe payout dashboard.',
+      )
+    }
+
+    const bodyCheck = await parseEmptyJsonBody(c)
+    if (!bodyCheck.ok) {
+      return bodyCheck.response
+    }
+
+    const limited = await checkBillingRateLimit(c, tenant.organizationId)
+    if (limited) return limited
+
+    const payments = asConnectPaymentPort(paymentPort())
+    if (!payments) {
+      return errorResponse(
+        c,
+        503,
+        'PAYMENT_UNAVAILABLE',
+        'Stripe Connect payouts are not currently configured.',
+      )
+    }
+
+    const repo = billingRepo()
+    const connect = repo.getConnectState ? await repo.getConnectState(tenant.organizationId) : null
+    if (!connect?.accountId) {
+      return errorResponse(
+        c,
+        409,
+        'CONNECT_NOT_CONNECTED',
+        'Connect a Stripe account before opening the payout dashboard.',
+      )
+    }
+
+    try {
+      const link = await payments.createConnectLoginLink(connect.accountId)
+      c.header('Cache-Control', 'no-store')
+      return c.json({ url: link.url })
+    } catch (err) {
+      if (err instanceof PaymentProviderError) {
+        console.error('[hex:connect:error]', { status: err.status ?? 503 })
+        return errorResponse(
+          c,
+          503,
+          'PAYMENT_UNAVAILABLE',
+          'Unable to open the Stripe payout dashboard right now. Please try again later.',
+        )
+      }
+      throw err
+    }
+  })
 }
 
 export function registerBillingWebhookRoutes(
@@ -228,6 +420,79 @@ export function registerBillingWebhookRoutes(
       (result.reason === 'not_found' || result.reason === 'customer_mismatch')
     ) {
       console.warn('[hex:billing:webhook_skipped]', {
+        eventType: event.type,
+        reason: result.reason,
+      })
+    }
+
+    return c.json({
+      received: true,
+      applied: result.applied,
+      ...(result.reason ? { reason: result.reason } : {}),
+    })
+  })
+}
+
+export function registerConnectWebhookRoutes(
+  app: ApiHono,
+  billingRepo: () => BillingRepository,
+  paymentPort: () => PaymentPort | null,
+) {
+  app.post('/webhooks/stripe-connect', async (c) => {
+    const payments = asConnectPaymentPort(paymentPort())
+    if (!payments) {
+      return errorResponse(
+        c,
+        503,
+        'PAYMENT_UNAVAILABLE',
+        'Stripe Connect webhook handling is not currently configured.',
+      )
+    }
+
+    const readResult = await readBoundedBodyText(c, WEBHOOK_MAX_BODY_BYTES)
+    if (!readResult.ok) {
+      if (readResult.reason === 'too_large') {
+        return errorResponse(c, 413, 'VALIDATION_ERROR', 'Webhook payload is too large.')
+      }
+      return errorResponse(c, 400, 'VALIDATION_ERROR', 'Failed to read webhook body.')
+    }
+
+    const signature = c.req.header('stripe-signature') ?? ''
+    const event = payments.verifyConnectWebhookEvent(readResult.text, signature)
+    if (event.type !== 'account.updated') {
+      return c.json({ received: true, ignored: true })
+    }
+
+    if (!event.accountId) {
+      return errorResponse(
+        c,
+        400,
+        'VALIDATION_ERROR',
+        'Stripe Connect webhook payload is missing account ID.',
+      )
+    }
+
+    const repo = billingRepo()
+    if (!repo.applyConnectWebhook) {
+      return errorResponse(c, 503, 'PAYMENT_UNAVAILABLE', 'Stripe Connect storage unavailable.')
+    }
+
+    const result = await repo.applyConnectWebhook({
+      eventId: event.eventId,
+      eventCreatedAt: event.eventCreatedAt,
+      organizationId: event.organizationId,
+      accountId: event.accountId,
+      chargesEnabled: event.chargesEnabled ?? false,
+      payoutsEnabled: event.payoutsEnabled ?? false,
+      detailsSubmitted: event.detailsSubmitted,
+      disabledReason: event.disabledReason,
+    })
+
+    if (
+      !result.applied &&
+      (result.reason === 'not_found' || result.reason === 'account_mismatch')
+    ) {
+      console.warn('[hex:connect:webhook_skipped]', {
         eventType: event.type,
         reason: result.reason,
       })

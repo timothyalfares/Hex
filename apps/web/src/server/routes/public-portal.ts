@@ -1,3 +1,4 @@
+import { canAcceptOnlinePayments, computeApplicationFeeMinor } from '@hex/core/billing'
 import {
   PublicApproveChangeOrderSchema,
   PublicDeclineChangeOrderSchema,
@@ -9,7 +10,7 @@ import {
   PublicRequestChangesSchema,
   PublicSignOffSchema,
 } from '@hex/core/projects'
-import type { PortalRepository } from '@hex/db'
+import type { BillingRepository, PortalRepository } from '@hex/db'
 import type { Context } from 'hono'
 import { z } from 'zod'
 import { getAppBaseUrl, runNotificationBestEffort } from '../services'
@@ -168,12 +169,23 @@ async function notifyAgencyClientAction(
   })
 }
 
+function readConnectFeeBps(): number {
+  const raw = process.env.STRIPE_CONNECT_APPLICATION_FEE_BPS?.trim()
+  if (!raw) return 0
+  const parsed = Number(raw)
+  if (!Number.isSafeInteger(parsed) || parsed < 0 || parsed >= 10_000) {
+    return 0
+  }
+  return parsed
+}
+
 export function registerPublicPortalRoutes(
   app: ApiHono,
   portalRepo: () => PortalRepository,
   trustedOrigins: string[],
   paymentPort: () => PaymentPort | null = () => null,
   emailPort?: () => EmailPort,
+  billingRepo?: () => BillingRepository,
 ) {
   app.get('/public/portal/:token', async (c) => {
     const token = c.req.param('token')
@@ -343,6 +355,26 @@ export function registerPublicPortalRoutes(
     }
 
     const target = await portalRepo().getCheckoutTarget(parsed.token, parsed.entityId)
+    const getConnectState = billingRepo?.().getConnectState
+    if (!getConnectState) {
+      return errorResponse(
+        c,
+        503,
+        'PAYMENTS_NOT_ENABLED',
+        'Online payments are not enabled for this studio.',
+      )
+    }
+    const connect = await getConnectState.call(billingRepo?.(), target.organizationId)
+    if (!canAcceptOnlinePayments(connect, true)) {
+      return errorResponse(
+        c,
+        503,
+        'PAYMENTS_NOT_ENABLED',
+        'Online payments are not enabled for this studio yet.',
+      )
+    }
+
+    const applicationFeeMinor = computeApplicationFeeMinor(target.amountMinor, readConnectFeeBps())
     const rawOrigin = c.req.header('origin')?.trim() ?? ''
     const canonicalOrigin = trustedOrigins.includes(rawOrigin) ? rawOrigin : getAppBaseUrl()
     const basePortalUrl = `${canonicalOrigin}/p/${encodeURIComponent(parsed.token)}`
@@ -358,6 +390,8 @@ export function registerPublicPortalRoutes(
       successUrl: `${basePortalUrl}?payment=success`,
       cancelUrl: `${basePortalUrl}?payment=cancelled`,
       idempotencyKey: `checkout:${target.invoiceId}:${target.amountMinor}:${bucket}`,
+      destinationAccountId: connect.accountId ?? undefined,
+      applicationFeeMinor,
     })
 
     return c.json({ checkoutUrl: session.checkoutUrl })
