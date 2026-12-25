@@ -70,6 +70,8 @@ openssl rand -base64 32
 | Variable | Example / Source |
 | :--- | :--- |
 | `DATABASE_URL` | Neon pooled Postgres URL |
+| `DB_POOL_MAX` | Serverless pool max per isolate (recommended `1`–`2` on Vercel/PgBouncer; default `5`) |
+| `DB_PREPARE` | Set `"false"` when using transaction-mode poolers (PgBouncer / Neon pooler); default `"true"` |
 | `BETTER_AUTH_SECRET` | Output of `openssl rand -base64 32` |
 | `BETTER_AUTH_URL` | `https://app.yourdomain.com` |
 | `NEXT_PUBLIC_APP_URL` | `https://app.yourdomain.com` |

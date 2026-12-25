@@ -25,6 +25,7 @@ export interface InvoiceListResult {
 
 export interface InvoiceDetailRecord {
   invoice: InvoiceRecord
+  workspaceName?: string
   client: {
     id: string
     name: string

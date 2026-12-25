@@ -37,13 +37,17 @@ export const workspaceSettings = pgTable(
       .$type<SubscriptionStatus>()
       .notNull()
       .default('trialing'),
-    trialEndsAt: timestamp('trial_ends_at').default(sql`now() + interval '14 days'`),
+    trialEndsAt: timestamp('trial_ends_at', { withTimezone: true }).default(
+      sql`now() + interval '14 days'`,
+    ),
     stripeCustomerId: text('stripe_customer_id'),
     stripeSubscriptionId: text('stripe_subscription_id'),
-    subscriptionCurrentPeriodEnd: timestamp('subscription_current_period_end'),
-    subscriptionUpdatedAt: timestamp('subscription_updated_at'),
-    createdAt: timestamp('created_at').notNull().defaultNow(),
-    updatedAt: timestamp('updated_at')
+    subscriptionCurrentPeriodEnd: timestamp('subscription_current_period_end', {
+      withTimezone: true,
+    }),
+    subscriptionUpdatedAt: timestamp('subscription_updated_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
       .notNull()
       .defaultNow()
       .$onUpdate(() => new Date()),

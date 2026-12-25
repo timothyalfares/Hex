@@ -50,6 +50,7 @@ describe('Hono /api/v1/team* routes', () => {
       list: vi.fn<TeamRepository['list']>(),
       createInvitation: vi.fn<TeamRepository['createInvitation']>(),
       cancelInvitation: vi.fn<TeamRepository['cancelInvitation']>(),
+      findPendingInvitationById: vi.fn<TeamRepository['findPendingInvitationById']>(),
       resendInvitation: vi.fn<TeamRepository['resendInvitation']>(),
       updateMemberRole: vi.fn<TeamRepository['updateMemberRole']>(),
       removeMember: vi.fn<TeamRepository['removeMember']>(),
@@ -211,15 +212,19 @@ describe('Hono /api/v1/team* routes', () => {
 
   it('resend returns 404 for another org’s invitation and re-sends otherwise', async () => {
     const app = buildApp()
-    repo.resendInvitation.mockResolvedValueOnce(null)
+    repo.findPendingInvitationById.mockResolvedValueOnce(null)
     const missing = await post(app, '/api/v1/team/invitations/inv-other/resend')
     expect(missing.status).toBe(404)
-    expect(repo.resendInvitation).toHaveBeenCalledWith('org-a', 'inv-other')
+    expect(repo.findPendingInvitationById).toHaveBeenCalledWith('org-a', 'inv-other')
+    expect(repo.resendInvitation).not.toHaveBeenCalled()
     expect(sendEmail).not.toHaveBeenCalled()
 
-    repo.resendInvitation.mockResolvedValueOnce(makeInvitation())
+    const inv = makeInvitation()
+    repo.findPendingInvitationById.mockResolvedValueOnce(inv)
+    repo.resendInvitation.mockResolvedValueOnce(inv)
     const ok = await post(app, '/api/v1/team/invitations/inv-1/resend')
     expect(ok.status).toBe(200)
+    expect(repo.resendInvitation).toHaveBeenCalledWith('org-a', 'inv-1')
     expect(sendEmail).toHaveBeenCalledTimes(1)
   })
 

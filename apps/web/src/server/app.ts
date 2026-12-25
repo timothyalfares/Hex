@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import {
   PaymentProviderError,
   PaymentWebhookSignatureError,
@@ -125,8 +126,21 @@ export function createApiApp(overrides?: Partial<ApiAppDeps>) {
   }
 
   const app = new Hono<{ Variables: AppVariables }>().basePath('/api')
+  const REQUEST_ID_RE = /^[A-Za-z0-9._-]{8,128}$/
+
+  app.use('*', async (c, next) => {
+    const incoming = c.req.header('x-request-id')?.trim()
+    const requestId = incoming && REQUEST_ID_RE.test(incoming) ? incoming : randomUUID()
+    c.set('requestId', requestId)
+    c.header('x-request-id', requestId)
+    await next()
+  })
 
   app.onError((err, c) => {
+    const requestId = c.get('requestId')
+    if (requestId) {
+      c.header('x-request-id', requestId)
+    }
     if (c.req.path === '/api/public/portal' || c.req.path.startsWith('/api/public/portal/')) {
       applyPortalSecurityHeaders(c)
     }
@@ -140,7 +154,7 @@ export function createApiApp(overrides?: Partial<ApiAppDeps>) {
       return errorResponse(c, 400, 'VALIDATION_ERROR', err.message)
     }
     if (err instanceof PaymentProviderError) {
-      console.error('[hex:payment:error]', { status: err.status ?? 503 })
+      console.error('[hex:payment:error]', { requestId, status: err.status ?? 503 })
       return errorResponse(
         c,
         503,
@@ -148,7 +162,7 @@ export function createApiApp(overrides?: Partial<ApiAppDeps>) {
         'Unable to start checkout right now. Please try again later.',
       )
     }
-    console.error('[hex:api:error]', formatSafeDbError(err))
+    console.error('[hex:api:error]', { requestId, ...formatSafeDbError(err) })
     return errorResponse(c, 500, 'INTERNAL_ERROR', 'An unexpected error occurred.')
   })
 

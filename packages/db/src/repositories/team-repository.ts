@@ -7,6 +7,7 @@ import {
   guardMemberRemoval,
   guardRoleChange,
 } from '@hex/core/roles'
+import { parseRoleList } from '@hex/core/schemas'
 import { and, asc, count, eq, sql } from 'drizzle-orm'
 import type { Database } from '../client'
 import { RepoError, getPostgresErrorCode } from '../errors'
@@ -192,6 +193,21 @@ export class DrizzleTeamRepository implements TeamRepository {
     })
   }
 
+  async findPendingInvitationById(organizationId: string, invitationId: string) {
+    const [found] = await this.db
+      .select()
+      .from(invitation)
+      .where(
+        and(
+          eq(invitation.id, invitationId),
+          eq(invitation.organizationId, organizationId),
+          eq(invitation.status, 'pending'),
+        ),
+      )
+      .limit(1)
+    return found ?? null
+  }
+
   async resendInvitation(organizationId: string, invitationId: string) {
     const [updated] = await this.db
       .update(invitation)
@@ -207,17 +223,18 @@ export class DrizzleTeamRepository implements TeamRepository {
     return updated ?? null
   }
 
-  /** Loads the target member (org-scoped) and locks the org's owner rows to serialise owner checks. */
+  /** Loads the target member (org-scoped) and locks org member rows to serialize multi-role owner checks. */
   private async lockTarget(
     tx: Parameters<Parameters<Database['transaction']>[0]>[0],
     organizationId: string,
     memberId: string,
   ) {
-    const owners = await tx
-      .select({ id: member.id })
+    const orgMembers = await tx
+      .select({ id: member.id, role: member.role })
       .from(member)
-      .where(and(eq(member.organizationId, organizationId), eq(member.role, 'owner')))
+      .where(eq(member.organizationId, organizationId))
       .for('update')
+    const ownerCount = orgMembers.filter((m) => parseRoleList(m.role).includes('owner')).length
     const [target] = await tx
       .select({
         id: member.id,
@@ -233,7 +250,7 @@ export class DrizzleTeamRepository implements TeamRepository {
       .for('update', { of: member })
       .limit(1)
     if (!target) throw new RepoError(404, 'NOT_FOUND', 'Member not found.')
-    return { target, ownerCount: owners.length }
+    return { target, ownerCount }
   }
 
   async updateMemberRole(
@@ -247,7 +264,7 @@ export class DrizzleTeamRepository implements TeamRepository {
       throwGuard(
         guardRoleChange({
           actorRoles: actor.roles,
-          targetRoles: [target.role],
+          targetRoles: parseRoleList(target.role),
           newRole,
           ownerCount,
         }),
@@ -280,7 +297,7 @@ export class DrizzleTeamRepository implements TeamRepository {
       throwGuard(
         guardMemberRemoval({
           actorRoles: actor.roles,
-          targetRoles: [target.role],
+          targetRoles: parseRoleList(target.role),
           isSelf: self,
           ownerCount,
         }),

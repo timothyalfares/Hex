@@ -10,7 +10,7 @@ import {
 import type { BillingRepository, TeamInvitationRecord, TeamRepository } from '@hex/db'
 import { sendInvitationEmailHook } from '../invitation-email'
 import { checkOutboundEmailQuota } from '../outbound-email'
-import { checkRateLimitSafe, computeRetryAfterSeconds } from '../services'
+import { checkRateLimitSafe, computeRetryAfterSeconds, getAppBaseUrl } from '../services'
 import type { TenantContext } from '../session'
 import {
   type ApiHono,
@@ -35,14 +35,6 @@ function toInvitationDto(row: TeamInvitationRecord) {
   }
 }
 
-function baseUrl(): string {
-  return (
-    process.env.BETTER_AUTH_URL?.trim() ||
-    process.env.NEXT_PUBLIC_APP_URL?.trim() ||
-    'http://localhost:3000'
-  )
-}
-
 async function sendInvite(
   emailPort: EmailPort,
   tenant: TenantContext,
@@ -57,7 +49,7 @@ async function sendInvite(
       inviter: { user: { name: tenant.userName, email: tenant.userEmail } },
     },
     emailPort,
-    baseUrl(),
+    getAppBaseUrl(),
   )
 }
 
@@ -186,18 +178,26 @@ export function registerTeamRoutes(
     const limited = await rateLimited(c, tenant.organizationId)
     if (limited) return limited
 
-    const updated = await teamRepo().resendInvitation(tenant.organizationId, id)
-    if (!updated) return errorResponse(c, 404, 'NOT_FOUND', 'Invitation not found.')
+    const repo = teamRepo()
+    const existing =
+      typeof repo.findPendingInvitationById === 'function'
+        ? await repo.findPendingInvitationById(tenant.organizationId, id)
+        : null
+    if (!existing) return errorResponse(c, 404, 'NOT_FOUND', 'Invitation not found.')
+
     const billingState = c.get('billingState')
     const emailQuota = await checkOutboundEmailQuota(rateLimitPort(), {
       organizationId: tenant.organizationId,
-      recipientEmail: updated.email,
+      recipientEmail: existing.email,
       limits: billingState ? getPlanLimits(billingState) : undefined,
     })
     if (!emailQuota.allowed) {
       c.header('Retry-After', String(computeRetryAfterSeconds(emailQuota.resetAtMs)))
       return errorResponse(c, 429, 'RATE_LIMITED', 'Outbound email limit reached. Try again later.')
     }
+
+    const updated = await repo.resendInvitation(tenant.organizationId, id)
+    if (!updated) return errorResponse(c, 404, 'NOT_FOUND', 'Invitation not found.')
     await sendInvite(emailPort(), tenant, updated)
     return c.json({ invitation: toInvitationDto(updated) })
   })

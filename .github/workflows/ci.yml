@@ -26,3 +26,43 @@ jobs:
 
       - name: Verify (typecheck, lint, test, build)
         run: pnpm verify
+
+  db-integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: hex
+          POSTGRES_PASSWORD: hex
+          POSTGRES_DB: hex_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U hex -d hex_test"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      DATABASE_URL: postgres://hex:hex@localhost:5432/hex_test
+      TEST_DATABASE_URL: postgres://hex:hex@localhost:5432/hex_test
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.11.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Apply Drizzle migrations
+        run: pnpm db:migrate
+
+      - name: Run Postgres integration tests
+        run: pnpm --filter @hex/db exec vitest run src/__tests__/integration/

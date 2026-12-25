@@ -4,7 +4,6 @@ import { type CurrencyCode, formatMoney, money } from '@hex/core/money'
 import type { InvoiceStatus } from '@hex/core/states'
 import { Calendar, Download, Receipt } from 'lucide-react'
 import Link from 'next/link'
-import { useState } from 'react'
 
 export interface SerializedInvoiceListItem {
   id: string
@@ -73,16 +72,34 @@ function formatShortDate(iso: string): string {
   return SHORT_DATE_FORMATTER.format(new Date(normalized))
 }
 
+function buildInvoicesHref(status: InvoiceStatus | 'all', page = 1): string {
+  const params = new URLSearchParams()
+  if (status !== 'all') params.set('status', status)
+  if (page > 1) params.set('page', String(page))
+  const qs = params.toString()
+  return qs ? `/dashboard/invoices?${qs}` : '/dashboard/invoices'
+}
+
 interface InvoicesListProps {
   initialInvoices: SerializedInvoiceListItem[]
+  totalCount: number
+  currentPage: number
+  pageSize: number
+  activeStatus: InvoiceStatus | 'all'
   canManageBilling: boolean
 }
 
-export function InvoicesList({ initialInvoices, canManageBilling }: InvoicesListProps) {
-  const [filter, setFilter] = useState<InvoiceStatus | 'all'>('all')
-
-  const filtered =
-    filter === 'all' ? initialInvoices : initialInvoices.filter((inv) => inv.status === filter)
+export function InvoicesList({
+  initialInvoices,
+  totalCount,
+  currentPage,
+  pageSize,
+  activeStatus,
+  canManageBilling,
+}: InvoicesListProps) {
+  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize))
+  const startIndex = totalCount === 0 ? 0 : (currentPage - 1) * pageSize + 1
+  const endIndex = Math.min(totalCount, currentPage * pageSize)
 
   return (
     <div className="space-y-6">
@@ -92,8 +109,9 @@ export function InvoicesList({ initialInvoices, canManageBilling }: InvoicesList
             Invoices
           </h1>
           <p className="text-sm tabular-nums text-on-surface-variant">
-            {initialInvoices.length} {initialInvoices.length === 1 ? 'invoice' : 'invoices'} across
-            this workspace
+            {totalCount} {activeStatus !== 'all' ? `${activeStatus} ` : ''}
+            {totalCount === 1 ? 'invoice' : 'invoices'}
+            {activeStatus === 'all' ? ' across this workspace' : ''}
           </p>
         </div>
 
@@ -108,15 +126,14 @@ export function InvoicesList({ initialInvoices, canManageBilling }: InvoicesList
         ) : null}
       </header>
 
-      <div className="flex flex-wrap items-center gap-2">
+      <nav aria-label="Invoice status filters" className="flex flex-wrap items-center gap-2">
         {FILTER_OPTIONS.map((option) => {
-          const active = filter === option.value
+          const active = activeStatus === option.value
           return (
-            <button
+            <Link
               key={option.value}
-              type="button"
-              aria-pressed={active}
-              onClick={() => setFilter(option.value)}
+              href={buildInvoicesHref(option.value, 1)}
+              aria-current={active ? 'true' : undefined}
               className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-colors duration-150 ${
                 active
                   ? 'bg-primary text-on-primary'
@@ -124,81 +141,120 @@ export function InvoicesList({ initialInvoices, canManageBilling }: InvoicesList
               }`}
             >
               {option.label}
-            </button>
+            </Link>
           )
         })}
-      </div>
+      </nav>
 
-      {filtered.length === 0 ? (
+      {initialInvoices.length === 0 ? (
         <div className="flex flex-col items-center rounded-xl border border-surface-highest bg-surface-lowest px-6 py-12 text-center">
           <Receipt className="mb-3 h-7 w-7 text-on-surface-variant" aria-hidden="true" />
           <p className="font-headline text-[18px] font-bold text-on-surface">
-            {filter === 'all' ? 'No invoices yet' : `No ${filter} invoices`}
+            {activeStatus === 'all' ? 'No invoices yet' : `No ${activeStatus} invoices`}
           </p>
           <p className="mt-1 max-w-sm text-sm text-on-surface-variant">
-            {filter === 'all'
+            {activeStatus === 'all'
               ? 'Open any project with signed-off milestones or approved change orders and click Generate invoice.'
               : 'Try switching status filters to view other invoices.'}
           </p>
         </div>
       ) : (
-        <div className="space-y-3">
-          {filtered.map((inv) => {
-            const style = INVOICE_STATUS_STYLES[inv.status]
-            return (
-              <Link
-                key={inv.id}
-                href={`/dashboard/invoices/${inv.id}`}
-                className="flex flex-col gap-3 rounded-xl border border-surface-highest bg-surface-lowest p-5 transition-colors duration-150 hover:border-outline-variant sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div className="min-w-0 space-y-1">
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <span className="font-mono text-sm font-semibold text-primary">
-                      {inv.invoiceNumber}
-                    </span>
-                    <span
-                      className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${style.badge}`}
-                    >
-                      <span
-                        className={`h-1.5 w-1.5 rounded-full ${style.dot}`}
-                        aria-hidden="true"
-                      />
-                      {style.label}
-                    </span>
-                  </div>
-                  <p className="truncate text-sm font-medium text-on-surface">
-                    {inv.clientName}
-                    {inv.clientCompany ? ` · ${inv.clientCompany}` : ''}
-                    {inv.projectTitle ? (
-                      <span className="font-normal text-on-surface-variant">
-                        {' '}
-                        — {inv.projectTitle}
+        <div className="space-y-4">
+          <div className="space-y-3">
+            {initialInvoices.map((inv) => {
+              const style = INVOICE_STATUS_STYLES[inv.status]
+              return (
+                <Link
+                  key={inv.id}
+                  href={`/dashboard/invoices/${inv.id}`}
+                  className="flex flex-col gap-3 rounded-xl border border-surface-highest bg-surface-lowest p-5 transition-colors duration-150 hover:border-outline-variant sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <span className="font-mono text-sm font-semibold text-primary">
+                        {inv.invoiceNumber}
                       </span>
-                    ) : null}
-                  </p>
-                  {inv.dueDate ? (
-                    <p className="inline-flex items-center gap-1 text-xs tabular-nums text-on-surface-variant">
-                      <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
-                      Due {formatShortDate(inv.dueDate)}
+                      <span
+                        className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${style.badge}`}
+                      >
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${style.dot}`}
+                          aria-hidden="true"
+                        />
+                        {style.label}
+                      </span>
+                    </div>
+                    <p className="truncate text-sm font-medium text-on-surface">
+                      {inv.clientName}
+                      {inv.clientCompany ? ` · ${inv.clientCompany}` : ''}
+                      {inv.projectTitle ? (
+                        <span className="font-normal text-on-surface-variant">
+                          {' '}
+                          — {inv.projectTitle}
+                        </span>
+                      ) : null}
                     </p>
-                  ) : null}
-                </div>
+                    {inv.dueDate ? (
+                      <p className="inline-flex items-center gap-1 text-xs tabular-nums text-on-surface-variant">
+                        <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
+                        Due {formatShortDate(inv.dueDate)}
+                      </p>
+                    ) : null}
+                  </div>
 
-                <div className="shrink-0 text-left sm:text-right">
-                  <p className="font-mono text-[18px] font-semibold tabular-nums text-on-surface">
-                    {formatMoney(money(inv.totalMinor, inv.currency))}
-                  </p>
-                  <p className="text-[11px] tabular-nums text-on-surface-variant">
-                    {inv.paidAt
-                      ? `Paid ${formatShortDate(inv.paidAt)}`
-                      : inv.issuedAt
-                        ? `Issued ${formatShortDate(inv.issuedAt)}`
-                        : `Created ${formatShortDate(inv.createdAt)}`}
-                  </p>
-                </div>
-              </Link>
-            )
-          })}
+                  <div className="shrink-0 text-left sm:text-right">
+                    <p className="font-mono text-[18px] font-semibold tabular-nums text-on-surface">
+                      {formatMoney(money(inv.totalMinor, inv.currency))}
+                    </p>
+                    <p className="text-[11px] tabular-nums text-on-surface-variant">
+                      {inv.paidAt
+                        ? `Paid ${formatShortDate(inv.paidAt)}`
+                        : inv.issuedAt
+                          ? `Issued ${formatShortDate(inv.issuedAt)}`
+                          : `Created ${formatShortDate(inv.createdAt)}`}
+                    </p>
+                  </div>
+                </Link>
+              )
+            })}
+          </div>
+
+          {totalPages > 1 ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-surface-highest pt-4 text-sm">
+              <p className="tabular-nums text-on-surface-variant">
+                Showing {startIndex}–{endIndex} of {totalCount}
+              </p>
+              <div className="flex items-center gap-2">
+                {currentPage > 1 ? (
+                  <Link
+                    href={buildInvoicesHref(activeStatus, currentPage - 1)}
+                    className="rounded-lg border border-surface-highest bg-surface-lowest px-3 py-1.5 font-semibold text-on-surface hover:bg-surface-container"
+                  >
+                    Previous
+                  </Link>
+                ) : (
+                  <span className="rounded-lg border border-surface-highest bg-surface-low px-3 py-1.5 font-semibold text-on-surface-variant/60">
+                    Previous
+                  </span>
+                )}
+                <span className="px-2 tabular-nums text-on-surface-variant">
+                  Page {currentPage} of {totalPages}
+                </span>
+                {currentPage < totalPages ? (
+                  <Link
+                    href={buildInvoicesHref(activeStatus, currentPage + 1)}
+                    className="rounded-lg border border-surface-highest bg-surface-lowest px-3 py-1.5 font-semibold text-on-surface hover:bg-surface-container"
+                  >
+                    Next
+                  </Link>
+                ) : (
+                  <span className="rounded-lg border border-surface-highest bg-surface-low px-3 py-1.5 font-semibold text-on-surface-variant/60">
+                    Next
+                  </span>
+                )}
+              </div>
+            </div>
+          ) : null}
         </div>
       )}
     </div>

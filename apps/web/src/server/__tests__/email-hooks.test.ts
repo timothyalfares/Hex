@@ -368,15 +368,14 @@ describe('transactional email hooks', () => {
       .mockResolvedValueOnce({ settled: true, duplicate: false })
       .mockResolvedValueOnce({ settled: true, duplicate: true })
 
+    const getByToken = vi.fn()
     const portalRepo = {
       settleStripeWebhookPayment,
-      getByToken: vi.fn().mockResolvedValue({
-        workspace: { name: 'Hex Studio', brandColor: '#003441' },
-      }),
+      getByToken,
     } as unknown as PortalRepository
 
     const invoiceRepo = {
-      findDetailById: vi.fn().mockResolvedValue(INVOICE_DETAIL),
+      findDetailById: vi.fn().mockResolvedValue({ ...INVOICE_DETAIL, workspaceName: 'Hex Studio' }),
     } as unknown as InvoiceRepository
 
     const paymentPort: PaymentPort = {
@@ -407,6 +406,7 @@ describe('transactional email hooks', () => {
       body: '{}',
     })
     expect(first.status).toBe(200)
+    expect(getByToken).not.toHaveBeenCalled()
     expect(emailPort.sendEmail).toHaveBeenCalledTimes(1)
     expect(emailPort.sendEmail).toHaveBeenCalledWith(
       expect.objectContaining({

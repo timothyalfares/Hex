@@ -26,8 +26,8 @@ export const eventType = pgTable(
     priceMinor: integer('price_minor').notNull().default(0),
     currency: text('currency').notNull().default('USD'),
     active: boolean('active').notNull().default(true),
-    createdAt: timestamp('created_at').notNull().defaultNow(),
-    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
     uniqueIndex('event_type_org_slug_uidx').on(table.organizationId, table.slug),
@@ -49,7 +49,7 @@ export const availabilityRule = pgTable(
     startMinutes: integer('start_minutes').notNull(), // minutes from midnight
     endMinutes: integer('end_minutes').notNull(), // minutes from midnight
     timezone: text('timezone').notNull().default('UTC'),
-    createdAt: timestamp('created_at').notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [index('availability_org_user_idx').on(table.organizationId, table.userId)],
 )
@@ -67,15 +67,15 @@ export const booking = pgTable(
     clientName: text('client_name').notNull(),
     clientEmail: text('client_email').notNull(),
     notes: text('notes'),
-    startsAt: timestamp('starts_at').notNull(),
-    endsAt: timestamp('ends_at').notNull(),
+    startsAt: timestamp('starts_at', { withTimezone: true }).notNull(),
+    endsAt: timestamp('ends_at', { withTimezone: true }).notNull(),
     timezone: text('timezone').notNull().default('UTC'),
     status: text('status').notNull().default('pending'),
     depositInvoiceId: uuid('deposit_invoice_id').references(() => invoice.id, {
       onDelete: 'restrict',
     }),
-    createdAt: timestamp('created_at').notNull().defaultNow(),
-    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
     index('booking_org_idx').on(table.organizationId),

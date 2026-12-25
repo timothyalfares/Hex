@@ -5,6 +5,7 @@ import {
 } from '@hex/db'
 import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
+import { cache } from 'react'
 import { getAuth } from './auth'
 import { getDb } from './db'
 
@@ -66,8 +67,9 @@ export interface PageTenantResult {
 /**
  * Verifies session + live workspace membership directly in every Server Component
  * (never relying solely on layout guards, which Next.js skips on soft navigation).
+ * Wrapped in React `cache()` so layout + page share one auth/membership round trip per request.
  */
-export async function requirePageTenant(): Promise<PageTenantResult> {
+export const requirePageTenant = cache(async (): Promise<PageTenantResult> => {
   const reqHeaders = await headers()
   const resolution = await resolveTenantFromHeaders(reqHeaders)
 
@@ -84,4 +86,4 @@ export async function requirePageTenant(): Promise<PageTenantResult> {
     tenant: resolution.tenant,
     organizations,
   }
-}
+})

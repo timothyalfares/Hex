@@ -6,6 +6,7 @@ import {
   UpstashRateLimitAdapter,
 } from '@hex/adapters'
 import type { EmailPort, RateLimitPort, RateLimitResult, SendEmailInput } from '@hex/core/ports'
+import { after } from 'next/server'
 
 export const PORTAL_GET_RATE_LIMIT = { limit: 60, windowSeconds: 60 } as const
 export const PORTAL_POST_RATE_LIMIT = { limit: 20, windowSeconds: 60 } as const
@@ -219,6 +220,19 @@ export function getAppBaseUrl(): string {
     throw new Error('NEXT_PUBLIC_APP_URL / BETTER_AUTH_URL must use HTTPS in production.')
   }
   return normalized
+}
+
+/**
+ * Schedules non-blocking post-response work via Next.js `after()`.
+ * Falls back to inline execution outside a Next.js request scope (e.g., Vitest tests).
+ */
+export function runAfterResponse(task: () => Promise<void>): Promise<void> {
+  try {
+    after(task)
+    return Promise.resolve()
+  } catch {
+    return task()
+  }
 }
 
 export async function runNotificationBestEffort(

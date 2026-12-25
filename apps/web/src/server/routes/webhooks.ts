@@ -2,7 +2,7 @@ import { buildPaymentReceiptEmail } from '@hex/core/emails'
 import type { EmailPort, PaymentPort } from '@hex/core/ports'
 import { UuidParamSchema } from '@hex/core/schemas'
 import type { InvoiceRepository, PortalRepository } from '@hex/db'
-import { getAppBaseUrl, runNotificationBestEffort } from '../services'
+import { getAppBaseUrl, runAfterResponse, runNotificationBestEffort } from '../services'
 import { type ApiHono, errorResponse, readBoundedBodyText } from './helpers'
 
 export const WEBHOOK_MAX_BODY_BYTES = 256 * 1024
@@ -69,26 +69,23 @@ export function registerWebhookRoutes(
       const invoiceId = event.invoiceId
       const amountMinor = event.amountMinor
       const currency = event.currency
-      await runNotificationBestEffort('invoice.paid.stripe', async () => {
-        const invRepo = invoiceRepo()
-        if (typeof invRepo.findDetailById !== 'function') return
-        const detail = await invRepo.findDetailById(organizationId, invoiceId)
-        if (!detail?.client.email || !detail.project?.portalToken) return
-        const pRepo = portalRepo()
-        const portal =
-          typeof pRepo.getByToken === 'function'
-            ? await pRepo.getByToken(detail.project.portalToken)
-            : null
-        const template = buildPaymentReceiptEmail({
-          workspaceName: portal?.workspace.name ?? 'Hex',
-          projectTitle: detail.project.title,
-          invoiceNumber: detail.invoice.invoiceNumber,
-          amountMinor,
-          currency,
-          portalUrl: `${getAppBaseUrl()}/p/${encodeURIComponent(detail.project.portalToken)}`,
-        })
-        await emailPort().sendEmail({ to: detail.client.email, ...template })
-      })
+      await runAfterResponse(() =>
+        runNotificationBestEffort('invoice.paid.stripe', async () => {
+          const invRepo = invoiceRepo()
+          if (typeof invRepo.findDetailById !== 'function') return
+          const detail = await invRepo.findDetailById(organizationId, invoiceId)
+          if (!detail?.client.email || !detail.project?.portalToken) return
+          const template = buildPaymentReceiptEmail({
+            workspaceName: detail.workspaceName ?? 'Hex',
+            projectTitle: detail.project.title,
+            invoiceNumber: detail.invoice.invoiceNumber,
+            amountMinor,
+            currency,
+            portalUrl: `${getAppBaseUrl()}/p/${encodeURIComponent(detail.project.portalToken)}`,
+          })
+          await emailPort().sendEmail({ to: detail.client.email, ...template })
+        }),
+      )
     }
 
     return c.json({ received: true, settled: result.settled, duplicate: result.duplicate })

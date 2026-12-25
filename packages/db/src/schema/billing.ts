@@ -35,12 +35,12 @@ export const proposal = pgTable(
     taxRateBps: integer('tax_rate_bps').notNull().default(0),
     taxMinor: integer('tax_minor').notNull().default(0),
     totalMinor: integer('total_minor').notNull().default(0),
-    validUntil: timestamp('valid_until'),
-    sentAt: timestamp('sent_at'),
-    acceptedAt: timestamp('accepted_at'),
+    validUntil: timestamp('valid_until', { withTimezone: true }),
+    sentAt: timestamp('sent_at', { withTimezone: true }),
+    acceptedAt: timestamp('accepted_at', { withTimezone: true }),
     acceptedBy: text('accepted_by'),
-    createdAt: timestamp('created_at').notNull().defaultNow(),
-    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
     index('proposal_org_idx').on(table.organizationId),
@@ -83,14 +83,14 @@ export const invoice = pgTable(
     taxMinor: integer('tax_minor').notNull().default(0),
     totalMinor: integer('total_minor').notNull().default(0),
     notes: text('notes'),
-    dueDate: timestamp('due_date'),
-    issuedAt: timestamp('issued_at'),
-    paidAt: timestamp('paid_at'),
-    voidedAt: timestamp('voided_at'),
+    dueDate: timestamp('due_date', { withTimezone: true }),
+    issuedAt: timestamp('issued_at', { withTimezone: true }),
+    paidAt: timestamp('paid_at', { withTimezone: true }),
+    voidedAt: timestamp('voided_at', { withTimezone: true }),
     pdfStorageKey: text('pdf_storage_key'),
     issuerSnapshot: jsonb('issuer_snapshot').$type<IssuerSnapshot>(),
-    createdAt: timestamp('created_at').notNull().defaultNow(),
-    updatedAt: timestamp('updated_at')
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
       .notNull()
       .defaultNow()
       .$onUpdate(() => new Date()),
@@ -98,6 +98,8 @@ export const invoice = pgTable(
   (table) => [
     uniqueIndex('invoice_org_number_uidx').on(table.organizationId, table.invoiceNumber),
     index('invoice_org_idx').on(table.organizationId),
+    index('invoice_org_status_idx').on(table.organizationId, table.status),
+    index('invoice_org_created_idx').on(table.organizationId, table.createdAt),
     index('invoice_project_idx').on(table.projectId),
     index('invoice_client_idx').on(table.clientId),
     check(
@@ -137,6 +139,7 @@ export const invoiceItem = pgTable(
   },
   (table) => [
     index('invoice_item_invoice_idx').on(table.invoiceId),
+    index('invoice_item_source_idx').on(table.sourceType, table.sourceId),
     check(
       'invoice_item_source_type_chk',
       sql`${table.sourceType} IN ('milestone', 'change_order', 'custom')`,
@@ -165,8 +168,8 @@ export const payment = pgTable(
     amountMinor: integer('amount_minor').notNull(),
     currency: text('currency').$type<CurrencyCode>().notNull(),
     status: text('status').$type<PaymentStatus>().notNull().default('pending'),
-    receivedAt: timestamp('received_at'),
-    createdAt: timestamp('created_at').notNull().defaultNow(),
+    receivedAt: timestamp('received_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
     index('payment_org_idx').on(table.organizationId),
@@ -204,7 +207,7 @@ export const ledgerEntry = pgTable(
     referenceType: text('reference_type').notNull(), // invoice | payment | change_order
     referenceId: text('reference_id').notNull(),
     description: text('description').notNull(),
-    recordedAt: timestamp('recorded_at').notNull().defaultNow(),
+    recordedAt: timestamp('recorded_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
     index('ledger_org_recorded_idx').on(table.organizationId, table.recordedAt),
@@ -239,10 +242,11 @@ export const auditLog = pgTable(
     entityType: text('entity_type').notNull(),
     entityId: text('entity_id').notNull(),
     metadata: jsonb('metadata').$type<Record<string, unknown>>(),
-    createdAt: timestamp('created_at').notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
     index('audit_org_created_idx').on(table.organizationId, table.createdAt),
+    index('audit_org_action_created_idx').on(table.organizationId, table.action, table.createdAt),
     index('audit_entity_idx').on(table.entityType, table.entityId),
   ],
 )

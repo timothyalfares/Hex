@@ -38,6 +38,11 @@ export interface TeamRepository {
     actorId: string,
     invitationId: string,
   ): Promise<TeamInvitationRecord | null>
+  /** Looks up a single pending invitation scoped to `organizationId` without mutating it. */
+  findPendingInvitationById(
+    organizationId: string,
+    invitationId: string,
+  ): Promise<TeamInvitationRecord | null>
   /** Extends expiry of a pending invitation. Returns null when not found in this org. */
   resendInvitation(
     organizationId: string,

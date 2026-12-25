@@ -14,7 +14,7 @@ import {
 } from '@hex/core/invoices'
 import { WORKSPACE_SETTINGS_DEFAULTS } from '@hex/core/schemas'
 import { transitionInvoice } from '@hex/core/states'
-import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gte, inArray, isNull, lt, or, sql } from 'drizzle-orm'
 import type { Database } from '../client'
 import { RepoError } from '../errors'
 import {
@@ -24,6 +24,7 @@ import {
   invoiceItem,
   ledgerEntry,
   milestone,
+  organization,
   payment,
   project,
   workspaceSettings,
@@ -97,12 +98,30 @@ export function buildInvoiceCsv(rows: readonly InvoiceCsvRow[]): string {
   return lines.join('\n')
 }
 
+export const MAX_CSV_EXPORT_ROWS = 10_000
+
 export class DrizzleInvoiceRepository implements InvoiceRepository {
   constructor(private readonly db: Database) {}
 
   async list(organizationId: string, query: InvoiceQuery): Promise<InvoiceListResult> {
     const conditions = [eq(invoice.organizationId, organizationId)]
-    if (query.status) {
+    if (query.status === 'overdue' || query.status === 'sent') {
+      const startOfTodayUtc = new Date()
+      startOfTodayUtc.setUTCHours(0, 0, 0, 0)
+      if (query.status === 'overdue') {
+        const overdueCond = or(
+          eq(invoice.status, 'overdue'),
+          and(eq(invoice.status, 'sent'), lt(invoice.dueDate, startOfTodayUtc)),
+        )
+        if (overdueCond) conditions.push(overdueCond)
+      } else {
+        const activeSentCond = and(
+          eq(invoice.status, 'sent'),
+          or(isNull(invoice.dueDate), gte(invoice.dueDate, startOfTodayUtc)),
+        )
+        if (activeSentCond) conditions.push(activeSentCond)
+      }
+    } else if (query.status) {
       conditions.push(eq(invoice.status, query.status))
     }
     if (query.projectId) {
@@ -152,6 +171,7 @@ export class DrizzleInvoiceRepository implements InvoiceRepository {
     const [row] = await this.db
       .select({
         invoice,
+        workspaceName: organization.name,
         client: {
           id: client.id,
           name: client.name,
@@ -165,6 +185,7 @@ export class DrizzleInvoiceRepository implements InvoiceRepository {
         },
       })
       .from(invoice)
+      .innerJoin(organization, eq(organization.id, invoice.organizationId))
       .innerJoin(
         client,
         and(eq(client.id, invoice.clientId), eq(client.organizationId, organizationId)),
@@ -223,6 +244,7 @@ export class DrizzleInvoiceRepository implements InvoiceRepository {
 
     return {
       invoice: row.invoice,
+      workspaceName: row.workspaceName,
       client: row.client,
       project: row.project,
       items,
@@ -773,6 +795,7 @@ export class DrizzleInvoiceRepository implements InvoiceRepository {
       )
       .where(eq(invoice.organizationId, organizationId))
       .orderBy(desc(invoice.createdAt), asc(invoice.id))
+      .limit(MAX_CSV_EXPORT_ROWS)
 
     return rows
   }

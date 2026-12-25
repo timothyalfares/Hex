@@ -8,6 +8,7 @@ import type { TenantContext } from '../session'
 export type AppVariables = {
   tenant: TenantContext
   billingState?: BillingState
+  requestId: string
 }
 
 export type ApiHono = Hono<{ Variables: AppVariables }>

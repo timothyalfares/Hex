@@ -27,8 +27,8 @@ export const client = pgTable(
     company: text('company'),
     phone: text('phone'),
     notes: text('notes'),
-    createdAt: timestamp('created_at').notNull().defaultNow(),
-    updatedAt: timestamp('updated_at')
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
       .notNull()
       .defaultNow()
       .$onUpdate(() => new Date()),
@@ -58,8 +58,8 @@ export const project = pgTable(
     status: text('status').$type<ProjectStatus>().notNull().default('inquiry'),
     currency: text('currency').$type<CurrencyCode>().notNull().default('USD'),
     portalToken: text('portal_token').notNull().unique(),
-    createdAt: timestamp('created_at').notNull().defaultNow(),
-    updatedAt: timestamp('updated_at')
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
       .notNull()
       .defaultNow()
       .$onUpdate(() => new Date()),
@@ -96,20 +96,20 @@ export const milestone = pgTable(
       .references(() => project.id, { onDelete: 'restrict' }),
     title: text('title').notNull(),
     description: text('description'),
-    dueDate: timestamp('due_date'),
+    dueDate: timestamp('due_date', { withTimezone: true }),
     amountMinor: integer('amount_minor').notNull().default(0),
     currency: text('currency').$type<CurrencyCode>().notNull().default('USD'),
     sortOrder: integer('sort_order').notNull().default(0),
     status: text('status').$type<MilestoneStatus>().notNull().default('pending'),
-    signedOffAt: timestamp('signed_off_at'),
+    signedOffAt: timestamp('signed_off_at', { withTimezone: true }),
     signedOffBy: text('signed_off_by'),
     revisionNote: text('revision_note'),
-    revisionRequestedAt: timestamp('revision_requested_at'),
+    revisionRequestedAt: timestamp('revision_requested_at', { withTimezone: true }),
     billedInvoiceId: uuid('billed_invoice_id').references((): AnyPgColumn => invoice.id, {
       onDelete: 'restrict',
     }),
-    createdAt: timestamp('created_at').notNull().defaultNow(),
-    updatedAt: timestamp('updated_at')
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
       .notNull()
       .defaultNow()
       .$onUpdate(() => new Date()),
@@ -160,17 +160,17 @@ export const changeOrder = pgTable(
     currency: text('currency').$type<CurrencyCode>().notNull().default('USD'),
     daysDelta: integer('days_delta').notNull().default(0),
     status: text('status').$type<ChangeOrderStatus>().notNull().default('draft'),
-    sentAt: timestamp('sent_at'),
-    approvedAt: timestamp('approved_at'),
+    sentAt: timestamp('sent_at', { withTimezone: true }),
+    approvedAt: timestamp('approved_at', { withTimezone: true }),
     approvedBy: text('approved_by'),
-    declinedAt: timestamp('declined_at'),
+    declinedAt: timestamp('declined_at', { withTimezone: true }),
     declinedBy: text('declined_by'),
     declineNote: text('decline_note'),
     billedInvoiceId: uuid('billed_invoice_id').references((): AnyPgColumn => invoice.id, {
       onDelete: 'restrict',
     }),
-    createdAt: timestamp('created_at').notNull().defaultNow(),
-    updatedAt: timestamp('updated_at')
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
       .notNull()
       .defaultNow()
       .$onUpdate(() => new Date()),
