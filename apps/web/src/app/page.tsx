@@ -22,7 +22,7 @@ const STARTER_FEATURES = [
 
 const STUDIO_FEATURES = [
   'Unlimited active projects & team invites',
-  'Multiple workspaces (Owner / Admin / Member RBAC)',
+  'Team collaboration (Owner / Admin / Member RBAC)',
   'Stripe Checkout + ACH / bank-transfer tracking',
   'Custom studio branding & token rotation',
   'Accountant-ready CSV export & balanced ledger',
@@ -276,7 +276,7 @@ export default function HomePage() {
               <div className="mt-7 rounded-2xl border border-outline-variant/50 bg-surface p-4">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-mono text-xs font-semibold text-on-surface">
-                    Invoice #HEX-0001
+                    Invoice #INV-0001
                   </span>
                   <span className="rounded-full bg-success-container px-2.5 py-0.5 text-[11px] font-semibold text-on-success-container">
                     Paid via Stripe

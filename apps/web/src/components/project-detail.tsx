@@ -259,6 +259,7 @@ export function ProjectDetail({
   const [msFormError, setMsFormError] = useState<string | null>(null)
   const [importModalOpen, setImportModalOpen] = useState(false)
   const [invoiceModalOpen, setInvoiceModalOpen] = useState(false)
+  const [portalOrigin, setPortalOrigin] = useState('')
 
   const isReadOnly = project.status === 'completed' || project.status === 'archived'
   const isArchived = project.status === 'archived'
@@ -273,6 +274,14 @@ export function ProjectDetail({
     canManageLifecycle &&
     !isArchived &&
     (billableMilestones.length > 0 || billableChangeOrders.length > 0)
+
+  useEffect(() => {
+    setPortalOrigin(window.location.origin)
+    const params = new URLSearchParams(window.location.search)
+    if (params.get('action') === 'invoice' && canGenerateInvoice) {
+      setInvoiceModalOpen(true)
+    }
+  }, [canGenerateInvoice])
 
   useEffect(() => {
     if (!editProjectOpen && !milestoneModalOpen) return
@@ -802,7 +811,7 @@ export function ProjectDetail({
               ),
             )}
           </span>
-          <p className="truncate font-mono text-[11px] tabular-nums text-on-surface-variant">
+          <p className="font-mono text-[11px] leading-snug tabular-nums text-on-surface-variant">
             {changeOrderSummary.approvedDeltaMinor !== 0
               ? `Milestones ${formatMoney(money(summary.signedOffMinor, summary.currency))} · CO ${formatSignedDelta(
                   changeOrderSummary.approvedDeltaMinor,
@@ -856,8 +865,10 @@ export function ProjectDetail({
                 Client portal link is disabled for archived projects.
               </p>
             ) : (
-              <p className="truncate rounded-lg bg-surface-low px-2.5 py-1.5 font-mono text-xs text-on-surface">
-                /p/{project.portalToken}
+              <p className="break-all rounded-lg bg-surface-low px-2.5 py-1.5 font-mono text-xs text-on-surface sm:truncate sm:break-normal">
+                {portalOrigin
+                  ? `${portalOrigin}/p/${project.portalToken}`
+                  : `/p/${project.portalToken}`}
               </p>
             )}
           </div>
@@ -892,7 +903,7 @@ export function ProjectDetail({
                   type="button"
                   disabled={busyKey !== null}
                   onClick={handleRotatePortalLink}
-                  className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-medium text-on-surface-variant transition-colors duration-150 hover:bg-danger-container hover:text-on-danger-container disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-lg border-l border-surface-highest px-3 py-2 text-xs font-medium text-on-surface-variant transition-colors duration-150 hover:border-transparent hover:bg-danger-container hover:text-on-danger-container disabled:opacity-50 sm:ml-1"
                 >
                   <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                   Rotate link

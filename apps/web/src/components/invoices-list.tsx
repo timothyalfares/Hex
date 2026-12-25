@@ -113,6 +113,13 @@ export function InvoicesList({
             {totalCount === 1 ? 'invoice' : 'invoices'}
             {activeStatus === 'all' ? ' across this workspace' : ''}
           </p>
+          <p className="text-xs text-on-surface-variant">
+            Invoices are created from signed-off milestones or approved change orders inside a{' '}
+            <Link href="/dashboard/projects" className="font-semibold text-primary hover:underline">
+              project
+            </Link>
+            .
+          </p>
         </div>
 
         {canManageBilling ? (

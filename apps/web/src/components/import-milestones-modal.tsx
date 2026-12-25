@@ -47,13 +47,14 @@ const FORMAT_LABELS: Record<ImportDetectedFormat, string> = {
   sow_lines: 'SOW lines',
 }
 
-const BLOCKING_WARNINGS = new Set<ImportRowWarningCode>([
+const AMOUNT_WARNINGS = new Set<ImportRowWarningCode>([
   'missing_amount',
   'invalid_amount',
   'negative_amount',
   'ambiguous_amount',
-  'invalid_date',
 ])
+
+const BLOCKING_WARNINGS = new Set<ImportRowWarningCode>([...AMOUNT_WARNINGS, 'invalid_date'])
 
 function warningLabel(code: ImportRowWarningCode, currency: CurrencyCode): string {
   switch (code) {
@@ -400,109 +401,127 @@ export function ImportMilestonesModal({
                   </span>
                 </div>
 
-                <div className="overflow-x-auto rounded-xl border border-surface-highest">
-                  <table className="w-full min-w-[680px] border-collapse text-left text-xs">
-                    <thead className="bg-surface-container/70 text-[11px] font-semibold uppercase tracking-wide text-on-surface-variant">
-                      <tr>
-                        <th className="w-10 px-3 py-2 text-center">Use</th>
-                        <th className="px-3 py-2">Milestone title</th>
-                        <th className="w-36 px-3 py-2">Amount ({currency})</th>
-                        <th className="w-36 px-3 py-2">Due date</th>
-                        <th className="w-10 px-2 py-2" aria-label="Remove" />
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-surface-highest bg-surface-lowest">
-                      {rows.map((row) => {
-                        const validation = getRowValidation(row)
-                        return (
-                          <tr
-                            key={row.id}
-                            className={row.included ? '' : 'bg-surface-low/70 opacity-70'}
-                          >
-                            <td className="px-3 py-2.5 text-center align-top">
-                              <input
-                                type="checkbox"
-                                checked={row.included}
-                                disabled={saving}
-                                aria-label={`Include ${row.title || 'row'}`}
-                                onChange={(e) =>
-                                  updateRows((prev) =>
-                                    prev.map((item) =>
-                                      item.id === row.id
-                                        ? { ...item, included: e.target.checked }
-                                        : item,
-                                    ),
-                                  )
-                                }
-                                className="mt-2 h-4 w-4 rounded border-surface-highest accent-primary"
-                              />
-                            </td>
-                            <td className="px-3 py-2 align-top">
-                              <input
-                                type="text"
-                                value={row.title}
-                                disabled={saving}
-                                maxLength={160}
-                                aria-label="Milestone title"
-                                onChange={(e) =>
-                                  updateRows((prev) =>
-                                    prev.map((item) =>
-                                      item.id === row.id
-                                        ? { ...item, title: e.target.value }
-                                        : item,
-                                    ),
-                                  )
-                                }
-                                className={`w-full rounded-lg border bg-surface-lowest px-2.5 py-1.5 text-xs font-medium text-on-surface focus:border-primary focus:outline-none ${
-                                  row.included && validation.titleError
-                                    ? 'border-error'
-                                    : 'border-surface-highest'
-                                }`}
-                              />
-                              <input
-                                type="text"
-                                value={row.description}
-                                disabled={saving}
-                                maxLength={4000}
-                                placeholder="Optional notes..."
-                                aria-label="Milestone description"
-                                onChange={(e) =>
-                                  updateRows((prev) =>
-                                    prev.map((item) =>
-                                      item.id === row.id
-                                        ? { ...item, description: e.target.value }
-                                        : item,
-                                    ),
-                                  )
-                                }
-                                className="mt-1 w-full rounded-md border border-transparent bg-transparent px-2.5 py-0.5 text-[11px] text-on-surface-variant placeholder:text-on-surface-variant/60 hover:border-surface-highest focus:border-primary focus:bg-surface-lowest focus:outline-none"
-                              />
-                              {validation.titleError || row.warnings.length > 0 ? (
-                                <div className="mt-1.5 flex flex-wrap gap-1">
-                                  {validation.titleError ? (
-                                    <span className="rounded-full bg-error-container px-2 py-0.5 text-[10px] font-semibold text-error">
-                                      {validation.titleError}
-                                    </span>
-                                  ) : null}
-                                  {row.warnings.map((code) => {
-                                    const isBlocking = BLOCKING_WARNINGS.has(code)
-                                    return (
-                                      <span
-                                        key={code}
-                                        className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                                          isBlocking && row.included
-                                            ? 'bg-error-container text-error'
-                                            : 'bg-amber-100 text-amber-900'
-                                        }`}
-                                      >
-                                        {warningLabel(code, currency)}
-                                      </span>
-                                    )
-                                  })}
-                                </div>
-                              ) : null}
-                            </td>
-                            <td className="px-3 py-2 align-top">
+                <div className="overflow-hidden rounded-xl border border-surface-highest">
+                  <div className="hidden grid-cols-[2.5rem_1fr_9rem_9rem_2.5rem] items-center gap-2 bg-surface-container/70 px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-on-surface-variant md:grid">
+                    <span className="text-center">Use</span>
+                    <span>Milestone title</span>
+                    <span>Amount ({currency})</span>
+                    <span>Due date</span>
+                    <span className="sr-only">Remove</span>
+                  </div>
+                  <div className="divide-y divide-surface-highest bg-surface-lowest">
+                    {rows.map((row) => {
+                      const validation = getRowValidation(row)
+                      const metaWarnings = row.warnings.filter(
+                        (code) => !AMOUNT_WARNINGS.has(code) && code !== 'invalid_date',
+                      )
+                      const amountWarnings = row.warnings.filter((code) =>
+                        AMOUNT_WARNINGS.has(code),
+                      )
+                      const hasDateWarning = row.warnings.includes('invalid_date')
+
+                      return (
+                        <div
+                          key={row.id}
+                          className={`grid grid-cols-[auto_1fr_auto] items-start gap-2.5 px-3 py-3 md:grid-cols-[2.5rem_1fr_9rem_9rem_2.5rem] md:gap-2 md:py-2.5 ${
+                            row.included ? '' : 'bg-surface-low/70 opacity-70'
+                          }`}
+                        >
+                          <div className="flex justify-center pt-1.5">
+                            <input
+                              type="checkbox"
+                              checked={row.included}
+                              disabled={saving}
+                              aria-label={`Include ${row.title || 'row'}`}
+                              onChange={(e) =>
+                                updateRows((prev) =>
+                                  prev.map((item) =>
+                                    item.id === row.id
+                                      ? { ...item, included: e.target.checked }
+                                      : item,
+                                  ),
+                                )
+                              }
+                              className="h-4 w-4 rounded border-surface-highest accent-primary"
+                            />
+                          </div>
+
+                          <div className="min-w-0">
+                            <input
+                              type="text"
+                              value={row.title}
+                              disabled={saving}
+                              maxLength={160}
+                              aria-label="Milestone title"
+                              onChange={(e) =>
+                                updateRows((prev) =>
+                                  prev.map((item) =>
+                                    item.id === row.id ? { ...item, title: e.target.value } : item,
+                                  ),
+                                )
+                              }
+                              className={`w-full rounded-lg border bg-surface-lowest px-2.5 py-1.5 text-xs font-medium text-on-surface focus:border-primary focus:outline-none ${
+                                row.included && validation.titleError
+                                  ? 'border-error'
+                                  : 'border-surface-highest'
+                              }`}
+                            />
+                            <input
+                              type="text"
+                              value={row.description}
+                              disabled={saving}
+                              maxLength={4000}
+                              placeholder="Optional notes..."
+                              aria-label="Milestone description"
+                              onChange={(e) =>
+                                updateRows((prev) =>
+                                  prev.map((item) =>
+                                    item.id === row.id
+                                      ? { ...item, description: e.target.value }
+                                      : item,
+                                  ),
+                                )
+                              }
+                              className="mt-1 w-full rounded-md border border-transparent bg-transparent px-2.5 py-0.5 text-[11px] text-on-surface-variant placeholder:text-on-surface-variant/60 hover:border-surface-highest focus:border-primary focus:bg-surface-lowest focus:outline-none"
+                            />
+                            {validation.titleError || metaWarnings.length > 0 ? (
+                              <div className="mt-1.5 flex flex-wrap gap-1">
+                                {validation.titleError ? (
+                                  <span className="rounded-full bg-error-container px-2 py-0.5 text-[10px] font-semibold text-error">
+                                    {validation.titleError}
+                                  </span>
+                                ) : null}
+                                {metaWarnings.map((code) => (
+                                  <span
+                                    key={code}
+                                    className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-900"
+                                  >
+                                    {warningLabel(code, currency)}
+                                  </span>
+                                ))}
+                              </div>
+                            ) : null}
+                          </div>
+
+                          <div className="flex justify-end md:col-start-5 md:row-start-1">
+                            <button
+                              type="button"
+                              disabled={saving}
+                              aria-label={`Remove ${row.title || 'row'}`}
+                              onClick={() =>
+                                updateRows((prev) => prev.filter((item) => item.id !== row.id))
+                              }
+                              className="mt-0.5 rounded-lg p-1.5 text-on-surface-variant transition-colors hover:bg-error-container hover:text-error disabled:opacity-50"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            </button>
+                          </div>
+
+                          <div className="col-span-3 grid grid-cols-2 gap-2 pl-6 md:contents">
+                            <div className="min-w-0 md:col-start-3 md:row-start-1">
+                              <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-on-surface-variant md:hidden">
+                                Amount ({currency})
+                              </span>
                               <input
                                 type="text"
                                 value={row.amountInput}
@@ -524,8 +543,22 @@ export function ImportMilestonesModal({
                                     : 'border-surface-highest'
                                 }`}
                               />
-                            </td>
-                            <td className="px-3 py-2 align-top">
+                              {amountWarnings.map((code) => (
+                                <p
+                                  key={code}
+                                  className={`mt-1 text-[10px] font-semibold leading-tight ${
+                                    row.included ? 'text-error' : 'text-amber-800'
+                                  }`}
+                                >
+                                  {warningLabel(code, currency)}
+                                </p>
+                              ))}
+                            </div>
+
+                            <div className="min-w-0 md:col-start-4 md:row-start-1">
+                              <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-on-surface-variant md:hidden">
+                                Due date
+                              </span>
                               <input
                                 type="text"
                                 value={row.dueDateInput}
@@ -542,30 +575,26 @@ export function ImportMilestonesModal({
                                   )
                                 }
                                 className={`w-full rounded-lg border bg-surface-lowest px-2.5 py-1.5 font-mono text-xs tabular-nums text-on-surface focus:border-primary focus:outline-none ${
-                                  row.included && row.warnings.includes('invalid_date')
+                                  row.included && hasDateWarning
                                     ? 'border-error'
                                     : 'border-surface-highest'
                                 }`}
                               />
-                            </td>
-                            <td className="px-2 py-2 align-top">
-                              <button
-                                type="button"
-                                disabled={saving}
-                                aria-label={`Remove ${row.title || 'row'}`}
-                                onClick={() =>
-                                  updateRows((prev) => prev.filter((item) => item.id !== row.id))
-                                }
-                                className="mt-1 rounded-lg p-1.5 text-on-surface-variant transition-colors hover:bg-error-container hover:text-error disabled:opacity-50"
-                              >
-                                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                              </button>
-                            </td>
-                          </tr>
-                        )
-                      })}
-                    </tbody>
-                  </table>
+                              {hasDateWarning ? (
+                                <p
+                                  className={`mt-1 text-[10px] font-semibold leading-tight ${
+                                    row.included ? 'text-error' : 'text-amber-800'
+                                  }`}
+                                >
+                                  {warningLabel('invalid_date', currency)}
+                                </p>
+                              ) : null}
+                            </div>
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
                 </div>
               </div>
             ) : null}

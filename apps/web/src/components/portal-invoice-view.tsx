@@ -256,7 +256,13 @@ export function PortalInvoiceView({
                 </span>
               </div>
               <div className="flex justify-between text-on-surface-variant">
-                <span>Tax ({(invoice.taxRateBps / 100).toFixed(2)}%)</span>
+                <span>
+                  Tax (
+                  {invoice.taxRateBps % 100 === 0
+                    ? `${Math.floor(invoice.taxRateBps / 100)}%`
+                    : `${Math.floor(invoice.taxRateBps / 100)}.${String(invoice.taxRateBps % 100).padStart(2, '0')}%`}
+                  )
+                </span>
                 <span className="font-mono tabular-nums text-on-surface">
                   {formatMoney(money(invoice.taxMinor, cur))}
                 </span>

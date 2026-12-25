@@ -310,9 +310,9 @@ export function BillingManager({
           </div>
 
           <div className="rounded-lg bg-surface-low p-4">
-            <p className="text-xs font-medium text-on-surface-variant">Workspaces</p>
+            <p className="text-xs font-medium text-on-surface-variant">Workspace plan</p>
             <p className="mt-1 font-headline text-lg font-bold text-on-surface">
-              {isActiveStudio ? 'Multiple' : '1 trial'}
+              {isActiveStudio ? 'Studio' : '14-day trial'}
             </p>
           </div>
         </div>

@@ -358,7 +358,7 @@ export function ClientsManager({ initialClients, initialTotal, canDelete }: Clie
                       {client.phone ?? '—'}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3.5 text-right">
-                      <div className="inline-flex items-center gap-1">
+                      <div className="inline-flex items-center gap-2">
                         <button
                           type="button"
                           onClick={() => openEditModal(client)}
@@ -372,7 +372,7 @@ export function ClientsManager({ initialClients, initialTotal, canDelete }: Clie
                             type="button"
                             onClick={() => handleDelete(client)}
                             aria-label={`Delete ${client.name}`}
-                            className="rounded-lg p-1.5 text-on-surface-variant transition-colors duration-150 hover:bg-danger-container hover:text-on-danger-container"
+                            className="rounded-lg border-l border-surface-highest py-1.5 pl-2.5 pr-1.5 text-on-surface-variant transition-colors duration-150 hover:border-transparent hover:bg-danger-container hover:text-on-danger-container"
                           >
                             <Trash2 className="h-4 w-4" aria-hidden="true" />
                           </button>

@@ -189,10 +189,10 @@ export function DashboardOverview({ overview, workspaceName, isAdmin }: Dashboar
             Invoices
           </Link>
           <Link
-            href="/dashboard/projects"
+            href="/dashboard/projects?new=1"
             className="rounded-lg bg-primary px-3.5 py-2 text-sm font-semibold text-on-primary transition-colors hover:bg-primary-container"
           >
-            Projects
+            + New project
           </Link>
         </div>
       </div>
@@ -443,15 +443,7 @@ export function DashboardOverview({ overview, workspaceName, isAdmin }: Dashboar
                   defaultCurrency={overview.defaultCurrency}
                 />
               </div>
-              <p className="mt-2 text-xs text-on-surface-variant">
-                Net COs captured:{' '}
-                <span className="font-medium tabular-nums text-on-surface">
-                  {formatTotalList(
-                    overview.totals.approvedChangeOrdersByCurrency,
-                    overview.defaultCurrency,
-                  )}
-                </span>
-              </p>
+              <p className="mt-2 text-xs text-on-surface-variant">Paid invoices (last 30 days)</p>
             </Link>
           </section>
 
@@ -668,7 +660,7 @@ export function DashboardOverview({ overview, workspaceName, isAdmin }: Dashboar
                         Receipt
                       </Link>
                       <Link
-                        href={`/dashboard/projects/${encodeURIComponent(item.projectId)}`}
+                        href={`/dashboard/projects/${encodeURIComponent(item.projectId)}?action=invoice`}
                         className="rounded-lg bg-primary-tint px-3 py-1.5 text-xs font-semibold text-primary hover:bg-secondary-container"
                       >
                         Invoice
@@ -688,7 +680,7 @@ export function DashboardOverview({ overview, workspaceName, isAdmin }: Dashboar
                   Overdue invoices
                 </h2>
                 <p className="text-xs text-on-surface-variant">
-                  Sent invoices past their UTC due date, ordered oldest first.
+                  Sent invoices past due, ordered oldest first.
                 </p>
               </div>
               {overview.counts.overdueInvoices > overview.queues.overdueInvoices.length ? (

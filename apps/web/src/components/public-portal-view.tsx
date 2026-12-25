@@ -898,7 +898,7 @@ export function PublicPortalView({
                 ),
               )}
             </span>
-            <p className="truncate text-[11px] text-on-surface-variant">
+            <p className="text-[11px] leading-snug text-on-surface-variant">
               Signed off milestones &amp; COs
             </p>
           </div>

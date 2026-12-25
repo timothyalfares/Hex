@@ -139,6 +139,13 @@ export function ProjectsManager({
   const [saving, setSaving] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
 
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    if (params.get('new') === '1') {
+      setModalOpen(true)
+    }
+  }, [])
+
   async function searchClients(term: string) {
     setClientSearch(term)
     const seq = searchSeqRef.current + 1

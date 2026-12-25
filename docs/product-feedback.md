@@ -22,6 +22,10 @@ Living record of strategic reviews, simulated/real buyer & advisor panels, and u
 | `PF-012` | **Live Revenue / Unbilled Scope Overview** (replace `/dashboard` redirect to `/projects` with pending sign-offs, unbilled approved COs, and overdue cash summary) | Bootstrapped CEO, Agency Buyer CEO | Phase 2 | Done (Spec 016) |
 | `PF-013` | **Optional preview screenshot on milestones & change orders** (1 `PNG`/`JPEG`/`WebP` image reusing `StoragePort`, locked at sign-off — revisit later by priority) | Agency Buyer CEO, FinTech Strategy CEO | Later | Backlog |
 | `PF-014` | **AI PDF / `.docx` SOW drop-to-milestones** (browser-extracted or opt-in zero-retention LLM extraction feeding Spec 017's preview table + import API; skip brittle regex PDF parsing) | Agency Buyer CEO, FinTech Strategy CEO | Later (with `PF-008`) | Backlog |
+| `PF-015` | **Remove or ship "Multiple workspaces" claim** (`/` Studio tier & Billing page advertise multiple workspaces, yet there is no workspace switcher or creator UI) | Bootstrapped CEO, Agency Buyer CEO | Pre-Launch Polish | Done (copy aligned) |
+| `PF-016` | **Financial copy & jargon accuracy** (separate `Net COs captured` from `Collected (30D)` cash metric; replace `"UTC due date"` with plain copy; unify `Tax (0%)` vs `Tax (0.00%)` across agency & portal invoices; show full portal URL instead of relative `/p/...`) | FinTech Strategy CEO, Agency Buyer CEO | Pre-Launch Polish | Done |
+| `PF-017` | **Live UI clipping & mobile responsive polish** (fix `Approved value` subtitle truncation at `1280×800` & `390×844`; add mobile card layout for SOW import preview `< sm`; move `Amount cannot be negative` directly under amount input; visually separate destructive `Rotate link` & `Delete` icons) | Agency Buyer CEO | Pre-Launch Polish | Done |
+| `PF-018` | **Flow dead-end & settings friction cleanup** (add `+ New project` CTA on `/dashboard`; make `Invoice` queue link open/prefill invoice modal; make `/dashboard/clients` rows show project count / link to projects; unify or warn on 2 Save buttons in `/dashboard/settings`; add triggered-invoicing hint on `/dashboard/invoices`; consider opening `/demo` on `Agency tab` or keeping clear toggle) | Bootstrapped CEO, Agency Buyer CEO | Phase 2 Polish | Partially Done (client counts & unified Settings save left) |
 
 ---
 
@@ -128,6 +132,51 @@ Living record of strategic reviews, simulated/real buyer & advisor panels, and u
 ### Action Items Logged
 - **Spec 017 updated:** SOW-first copy, multi-line PDF/Docs paste support, non-blocking duplicate-title warning, and **`Total`/`Subtotal`/`Tax`/`GST`/`VAT` summary-row warning** (auto-flagged / unchecked).
 - **Backlog updated:** Added **`PF-014`** (AI PDF/DOCX SOW drop reusing Spec 017's contract).
+
+---
+
+## Session 5 (2026-12-26) — Live App Walkthrough by the 3-CEO Panel (`localhost:3000`)
+
+**Question:** Now that Specs 000–017 are shipped (including the SOW importer), what do the 3 CEOs actually think after clicking through every screen of the live app (`/`, `/demo`, `/dashboard`, `/dashboard/projects/[id]`, SOW importer modal, `/p/[token]`, `/dashboard/invoices`, `/dashboard/clients`, `/dashboard/settings/*`)?
+**Participants / Personas:** Bootstrapped Micro-SaaS CEO, 12-Person Agency Buyer CEO, FinTech / Scale SaaS CEO
+
+**Result:** **Strong product-market fit feel on the core wedge — ship after fixing 1 trust-mismatch + a tiny polish pass (`PF-015`–`PF-017`), NOT another big feature.** Zero console errors and zero broken flows across all routes; every issue found is polish, copy honesty, or small workflow friction.
+
+### What All 3 CEOs Loved (Keep Untouched)
+- **`/` positioning:** *"Get milestones signed. Bill scope creep in 30 seconds."* + Slack callout + `$33,600/yr` ROI calculator + `$49/mo · 0% fee` framing.
+- **`/demo`:** Two-tab Agency ↔ Client live sync (`Northstar Studio` / `Maya Lin · Meridian Health`) with `Immutable audit log`.
+- **`/p/[token]`:** Zero-login clarity, `Needs your attention` jump link, deliverable button next to `Approve & Sign Off`, and `Record PDF` even on declined COs.
+- **Commercial depth:** `Setup 3/4` bar + `Approved & unbilled scope` queue on `/dashboard`, `Double-entry ledger` on invoice detail, `Role permissions` cards on Team settings, and `Import from SOW / CSV` auto-skipping `Total` rows.
+
+### Bootstrapped Micro-SaaS CEO
+- **Verdict:** **Stop building new features and go sell it** — right after fixing 1 embarrassing mismatch (`PF-015`).
+- **Top catches:**
+  - **Promise vs app mismatch (`PF-015`):** Both `/` Pricing (`Studio` tier) and Billing (`Workspaces: 1 trial`) advertise **multiple workspaces**, yet there is no workspace switcher or "+ New workspace" UI anywhere. Fix the copy *today* (or ship a switcher later) — nothing breaks trust faster during a trial than advertising a button that doesn't exist.
+  - **`/dashboard` needs a primary `+ New project` button** instead of duplicating nav links (`Invoices` / `Projects`), and `/dashboard/invoices` should add a 1-line note explaining invoices are triggered from approved project items.
+  - **Billing note:** Landing page shows `Invoice #HEX-0001` while the app defaults to `INV-0001` — tiny consistency fix.
+
+### 12-Person Agency Buyer CEO (Target Customer)
+- **Verdict:** *"I'd pay `$49/mo` today without thinking twice — it already feels 10x tighter than HoneyBook for a studio. Fix the little rough edges that make me pause."*
+- **Top catches:**
+  - **Visual polish (`PF-017`):** `Approved value` clips to `Milestones $1,400.00 · CO +$4...` right on desktop `1280×800` (and `Signed off milestones & C...` on mobile `/p/[token]`). The SOW importer modal is great on desktop, but its `680px` table scrolls horizontally on mobile (`390×844`). Move `Amount cannot be negative` right beneath the amount input.
+  - **Scary buttons next to everyday ones:** `Rotate link` sits right next to `Open portal`, and the `Delete` trash icon sits right next to `Edit` on `/dashboard/clients`.
+  - **Client directory dead end (`PF-018`):** Clicking a client row on `/dashboard/clients` does nothing and shows no project count or billed total.
+  - **Two Save buttons on General settings (`PF-018`):** I'd definitely edit both `Billing defaults` and `Business profile` and only click the bottom button — losing the top half.
+  - **Relative portal link:** `Client portal link` displays `/p/im1c...` instead of the full URL (`https://...`), which makes it look unfinished when I double-check before pasting into Slack.
+  - **`/demo` opening tab:** Consider defaulting to `Agency tab` or making the Agency toggle louder so agency buyers see how *they* send a CO in 30 seconds before jumping to the client view.
+
+### FinTech / Scale SaaS CEO
+- **Verdict:** **Audit trail, immutability, and double-entry ledger look enterprise-grade.** Clean up 3 small financial-clarity items before scaling paid GMV:
+- **Top catches:**
+  - **Metric semantics bug (`PF-016`):** On `/dashboard`, the `COLLECTED (30D)` card reads `$1,250.00` with subtext `Net COs captured: $400.00` — even though `$250` of those COs were paid and `$150` are still **unbilled**! Don't mix *cash collected* with *approved CO scope* inside the same KPI card; give COs their own sub-label or move it beside `Approved / Unbilled`.
+  - **Engineering jargon:** Replace `"Sent invoices past their UTC due date"` with `"Sent invoices past due"` (agency owners don't want to read `"UTC"`).
+  - **Tax formatting mismatch:** Portal invoice renders `Tax (0.00%)` while agency dashboard renders `Tax (0%)` — unify to one formatter.
+  - **Action queue deep link (`PF-018`):** Clicking `Invoice` on an `Approved & unbilled scope` row should jump straight into the open `GenerateInvoiceModal` (e.g., `?action=invoice`) to shave clicks off cash collection.
+
+### Recommended Next Move
+- **Option 1 (Recommended — 1 tiny PR, ~30 min):** Ship **`PF-015` + `PF-016` + `PF-017` ("Pre-Launch Polish Pack")** — zero DB migration, high perceived trust & finish, then go onboard 5–10 real studios!
+- **Option 2:** Also fold in the quick UX wins from **`PF-018`** (`+ New project` on `/dashboard`, `?action=invoice` deep link, 1-line Invoices hint, safer `Rotate link` separation).
+- **Option 3:** Park polish and move to **Baseline Scope Lock + Deposit (`PF-011`)** or **deploy + customer outreach**.
 
 ---
 
