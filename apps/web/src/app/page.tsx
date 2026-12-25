@@ -1,4 +1,5 @@
 import { HeroDemoPlayer } from '@/components/hero-demo-player'
+import { HexLogo } from '@/components/hex-logo'
 import { ScopeRoiCalculator } from '@/components/scope-roi-calculator'
 import {
   ArrowRight,
@@ -56,9 +57,7 @@ export default function HomePage() {
       <header className="sticky top-0 z-20 border-b border-outline-variant/50 bg-surface-lowest/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-3.5">
           <Link href="/" className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-on-primary">
-              <Hexagon className="h-4 w-4" />
-            </div>
+            <HexLogo size={32} />
             <span className="font-headline text-base font-bold tracking-tight text-on-surface">
               Hex
             </span>

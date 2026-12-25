@@ -1,4 +1,5 @@
-import { ArrowLeft, Hexagon } from 'lucide-react'
+import { HexLogo } from '@/components/hex-logo'
+import { ArrowLeft } from 'lucide-react'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 
@@ -35,9 +36,7 @@ export default function PrivacyPage() {
       <header className="border-b border-outline-variant/60 bg-surface-lowest">
         <div className="mx-auto flex max-w-4xl items-center justify-between px-6 py-4">
           <Link href="/" className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-on-primary">
-              <Hexagon className="h-4 w-4" />
-            </div>
+            <HexLogo size={32} />
             <span className="font-headline text-base font-bold text-on-surface">Hex</span>
           </Link>
           <div className="flex items-center gap-4 text-xs font-medium text-on-surface-variant">

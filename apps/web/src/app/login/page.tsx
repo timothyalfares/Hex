@@ -1,9 +1,9 @@
 'use client'
 
+import { HexLogo } from '@/components/hex-logo'
 import { PasswordInput } from '@/components/password-input'
 import { authClient } from '@/lib/auth-client'
 import { readAuthQuery } from '@/lib/safe-next'
-import { Hexagon } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { type FormEvent, useEffect, useState } from 'react'
@@ -67,9 +67,7 @@ export default function LoginPage() {
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6 py-12">
       <Link href="/" className="mb-8 flex items-center gap-3 self-start">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-on-primary">
-          <Hexagon className="h-5 w-5" />
-        </div>
+        <HexLogo size={40} />
         <div>
           <p className="font-headline text-lg font-bold leading-none tracking-tight text-on-surface">
             Hex

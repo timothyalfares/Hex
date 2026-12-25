@@ -1,5 +1,6 @@
 'use client'
 
+import { HexLogo } from '@/components/hex-logo'
 import { authClient } from '@/lib/auth-client'
 import {
   ChevronsUpDown,
@@ -27,19 +28,6 @@ interface DashboardNavProps {
   organizations: OrgOption[]
   userName?: string | null
   userEmail: string
-}
-
-function HexBrandMark() {
-  return (
-    <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
-      <path d="M14 2L24.3923 8V20L14 26L3.6077 20V8L14 2Z" fill="#003441" />
-      <path
-        d="M14 7.5L19.6292 10.75V17.25L14 20.5L8.37083 17.25V10.75L14 7.5Z"
-        stroke="#FFFFFF"
-        strokeWidth="1.75"
-      />
-    </svg>
-  )
 }
 
 function getInitial(value: string): string {
@@ -200,7 +188,7 @@ export function DashboardNav({ activeOrg, organizations, userName, userEmail }: 
       <header className="sticky top-0 z-30 border-b border-surface-highest bg-surface md:hidden print:hidden">
         <div className="flex items-center justify-between gap-3 px-4 py-3">
           <Link href="/dashboard/projects" className="flex items-center gap-2.5">
-            <HexBrandMark />
+            <HexLogo />
             <span className="font-headline text-[18px] font-bold tracking-[-0.15px] text-on-surface">
               Hex
             </span>
@@ -232,7 +220,7 @@ export function DashboardNav({ activeOrg, organizations, userName, userEmail }: 
             href="/dashboard/projects"
             className="flex items-center gap-2.5 rounded-lg px-2 pt-1 focus-visible:outline-2 focus-visible:outline-primary"
           >
-            <HexBrandMark />
+            <HexLogo />
             <span className="font-headline text-[18px] font-bold tracking-[-0.15px] text-on-surface">
               Hex
             </span>
