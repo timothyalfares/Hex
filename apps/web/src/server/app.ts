@@ -27,12 +27,14 @@ import {
   DrizzleMilestoneRepository,
   DrizzlePortalRepository,
   DrizzleProjectRepository,
+  DrizzleReminderRepository,
   DrizzleTeamRepository,
   DrizzleWorkspaceRepository,
   type InvoiceRepository,
   type MilestoneRepository,
   type PortalRepository,
   type ProjectRepository,
+  type ReminderRepository,
   RepoError,
   type TeamRepository,
   type WorkspaceRepository,
@@ -55,6 +57,7 @@ import { registerInvoiceRoutes } from './routes/invoices'
 import { registerMilestoneRoutes } from './routes/milestones'
 import { registerProjectRoutes } from './routes/projects'
 import { applyPortalSecurityHeaders, registerPublicPortalRoutes } from './routes/public-portal'
+import { registerReminderRoutes } from './routes/reminders'
 import { registerTeamRoutes } from './routes/team'
 import { registerWebhookRoutes } from './routes/webhooks'
 import { registerPublicLogoRoutes, registerWorkspaceRoutes } from './routes/workspace'
@@ -99,6 +102,7 @@ export interface ApiAppDeps {
   workspaceRepo: () => WorkspaceRepository
   billingRepo: () => BillingRepository
   projectRepo: () => ProjectRepository
+  reminderRepo: () => ReminderRepository
   milestoneRepo: () => MilestoneRepository
   changeOrderRepo: () => ChangeOrderRepository
   invoiceRepo: () => InvoiceRepository
@@ -121,6 +125,7 @@ export function createApiApp(overrides?: Partial<ApiAppDeps>) {
     workspaceRepo: overrides?.workspaceRepo ?? (() => new DrizzleWorkspaceRepository(getDb())),
     billingRepo: overrides?.billingRepo ?? (() => new DrizzleBillingRepository(getDb())),
     projectRepo: overrides?.projectRepo ?? (() => new DrizzleProjectRepository(getDb())),
+    reminderRepo: overrides?.reminderRepo ?? (() => new DrizzleReminderRepository(getDb())),
     milestoneRepo: overrides?.milestoneRepo ?? (() => new DrizzleMilestoneRepository(getDb())),
     changeOrderRepo:
       overrides?.changeOrderRepo ?? (() => new DrizzleChangeOrderRepository(getDb())),
@@ -347,6 +352,14 @@ export function createApiApp(overrides?: Partial<ApiAppDeps>) {
     deps.rateLimitPort,
   )
   registerInvoiceRoutes(app, deps.invoiceRepo, deps.emailPort, deps.rateLimitPort)
+  registerReminderRoutes(
+    app,
+    deps.reminderRepo,
+    deps.projectRepo,
+    deps.invoiceRepo,
+    deps.emailPort,
+    deps.rateLimitPort,
+  )
   registerTeamRoutes(app, deps.teamRepo, deps.emailPort, deps.rateLimitPort, deps.billingRepo)
   app.use('/public/portal/*', async (c, next) => {
     applyPortalSecurityHeaders(c)
