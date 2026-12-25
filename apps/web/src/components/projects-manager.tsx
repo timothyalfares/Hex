@@ -116,10 +116,18 @@ export function ProjectsManager({
   const [error, setError] = useState<string | null>(null)
 
   const [modalOpen, setModalOpen] = useState(false)
+  const [knownClients, setKnownClients] = useState<ProjectClientOption[]>(clients)
   const [clientId, setClientId] = useState(clients[0]?.id ?? '')
   const [clientSearch, setClientSearch] = useState('')
   const [clientOptions, setClientOptions] = useState<ProjectClientOption[]>(clients)
   const [searchingClients, setSearchingClients] = useState(false)
+  const [creatingClient, setCreatingClient] = useState(false)
+  const [newClientName, setNewClientName] = useState('')
+  const [newClientEmail, setNewClientEmail] = useState('')
+  const [newClientCompany, setNewClientCompany] = useState('')
+  const [savingClient, setSavingClient] = useState(false)
+  const [newClientError, setNewClientError] = useState<string | null>(null)
+  const [inlineClientNotice, setInlineClientNotice] = useState<string | null>(null)
   const searchSeqRef = useRef(0)
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
@@ -133,9 +141,9 @@ export function ProjectsManager({
     searchSeqRef.current = seq
     const trimmed = term.trim()
     if (!trimmed) {
-      setClientOptions(clients)
+      setClientOptions(knownClients)
       setSearchingClients(false)
-      if (!clientId && clients[0]?.id) setClientId(clients[0].id)
+      if (!clientId && knownClients[0]?.id) setClientId(knownClients[0].id)
       return
     }
     setSearchingClients(true)
@@ -176,13 +184,13 @@ export function ProjectsManager({
   useEffect(() => {
     if (!modalOpen) return
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape' && !saving) {
+      if (event.key === 'Escape' && !saving && !savingClient) {
         setModalOpen(false)
       }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [modalOpen, saving])
+  }, [modalOpen, saving, savingClient])
 
   async function refreshProjects(overrides?: {
     q?: string
@@ -245,16 +253,73 @@ export function ProjectsManager({
   }
 
   function openCreateModal() {
-    setClientId(clients[0]?.id ?? '')
+    setClientId(knownClients[0]?.id ?? '')
     setTitle('')
     setDescription('')
     setCurrency(defaultCurrency)
     setFormError(null)
     setClientSearch('')
-    setClientOptions(clients)
-    setClientId(clients[0]?.id ?? '')
+    setClientOptions(knownClients)
     setSearchingClients(false)
+    setCreatingClient(knownClients.length === 0)
+    setNewClientName('')
+    setNewClientEmail('')
+    setNewClientCompany('')
+    setNewClientError(null)
+    setInlineClientNotice(null)
     setModalOpen(true)
+  }
+
+  async function handleCreateInlineClient() {
+    const trimmedName = newClientName.trim()
+    const trimmedEmail = newClientEmail.trim()
+    const trimmedCompany = newClientCompany.trim()
+    if (!trimmedName || !trimmedEmail) {
+      setNewClientError('Enter both a client name and email address.')
+      return
+    }
+
+    setSavingClient(true)
+    setNewClientError(null)
+    setFormError(null)
+    try {
+      const res = await fetch('/api/v1/clients', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          name: trimmedName,
+          email: trimmedEmail,
+          company: trimmedCompany || null,
+        }),
+      })
+      const body = (await res.json().catch(() => null)) as {
+        client?: ProjectClientOption
+        error?: { message?: string }
+      } | null
+      if (!res.ok || !body?.client?.id) {
+        setNewClientError(body?.error?.message ?? 'Could not create client.')
+        return
+      }
+      const nextOption: ProjectClientOption = {
+        id: body.client.id,
+        name: body.client.name,
+        company: body.client.company ?? null,
+      }
+      const nextKnown = [nextOption, ...knownClients.filter((c) => c.id !== nextOption.id)]
+      setKnownClients(nextKnown)
+      setClientOptions(nextKnown)
+      setClientSearch('')
+      setClientId(nextOption.id)
+      setCreatingClient(false)
+      setNewClientName('')
+      setNewClientEmail('')
+      setNewClientCompany('')
+      setInlineClientNotice(`Added ${nextOption.name} — ready to create project.`)
+    } catch {
+      setNewClientError('Failed to create client.')
+    } finally {
+      setSavingClient(false)
+    }
   }
 
   async function handleCreate(event: FormEvent<HTMLFormElement>) {
@@ -423,7 +488,7 @@ export function ProjectsManager({
             className="rounded-lg border border-surface-highest bg-surface-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none sm:w-48"
           >
             <option value="">All clients</option>
-            {clients.map((client) => (
+            {knownClients.map((client) => (
               <option key={client.id} value={client.id}>
                 {client.company ? `${client.name} (${client.company})` : client.name}
               </option>
@@ -480,22 +545,32 @@ export function ProjectsManager({
                 Clear filters
               </button>
             </>
-          ) : clients.length === 0 ? (
+          ) : knownClients.length === 0 ? (
             <>
               <p className="font-headline text-[18px] font-bold text-on-surface">
-                Add a client first
+                Create your first project
               </p>
               <p className="mt-1 max-w-sm text-sm text-on-surface-variant">
-                Every project is linked to a client record so you can share their branded portal and
-                collect milestone sign-offs.
+                Every project is linked to a client record. You can add your first client right
+                inside the New project modal.
               </p>
-              <Link
-                href="/dashboard/clients"
-                className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-on-primary transition-colors duration-150 hover:bg-primary-container"
-              >
-                Go to Clients
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </Link>
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={openCreateModal}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-on-primary transition-colors duration-150 hover:bg-primary-container"
+                >
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  New project
+                </button>
+                <Link
+                  href="/dashboard/clients"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-surface-highest bg-surface-lowest px-4 py-2 text-sm font-medium text-on-surface-variant transition-colors duration-150 hover:border-outline-variant hover:text-on-surface"
+                >
+                  Manage Clients
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </Link>
+              </div>
             </>
           ) : (
             <>
@@ -629,20 +704,133 @@ export function ProjectsManager({
 
             <form onSubmit={handleCreate} className="space-y-4">
               <div>
-                <label
-                  htmlFor="project-client"
-                  className="mb-1 block text-xs font-semibold text-on-surface-variant"
-                >
-                  Client *
-                </label>
-                {clients.length === 0 ? (
-                  <p className="rounded-lg border border-warning/20 bg-warning-container px-3 py-2 text-xs text-on-warning-container">
-                    No clients exist in this workspace yet.{' '}
-                    <Link href="/dashboard/clients" className="font-semibold underline">
-                      Add a client first
-                    </Link>
-                    .
-                  </p>
+                <div className="mb-1 flex items-center justify-between gap-2">
+                  <label
+                    htmlFor={creatingClient ? 'inline-client-name' : 'project-client'}
+                    className="block text-xs font-semibold text-on-surface-variant"
+                  >
+                    Client *
+                  </label>
+                  {creatingClient ? (
+                    knownClients.length > 0 ? (
+                      <button
+                        type="button"
+                        disabled={savingClient}
+                        onClick={() => {
+                          setCreatingClient(false)
+                          setNewClientError(null)
+                        }}
+                        className="text-xs font-semibold text-on-surface-variant hover:text-on-surface disabled:opacity-50"
+                      >
+                        Choose existing
+                      </button>
+                    ) : null
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCreatingClient(true)
+                        setNewClientError(null)
+                        setInlineClientNotice(null)
+                      }}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+                    >
+                      <Plus className="h-3 w-3" aria-hidden="true" />
+                      Create client
+                    </button>
+                  )}
+                </div>
+
+                {creatingClient ? (
+                  <div className="space-y-2.5 rounded-xl border border-surface-highest bg-surface-low p-3">
+                    <p className="text-xs text-on-surface-variant">
+                      {knownClients.length === 0
+                        ? 'Add your first client without leaving this modal.'
+                        : 'Create a new client and select them automatically.'}
+                    </p>
+                    <input
+                      id="inline-client-name"
+                      type="text"
+                      maxLength={120}
+                      value={newClientName}
+                      onChange={(e) => {
+                        setNewClientName(e.target.value)
+                        if (newClientError) setNewClientError(null)
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault()
+                          void handleCreateInlineClient()
+                        }
+                      }}
+                      placeholder="Client name *"
+                      aria-label="New client name"
+                      className="w-full rounded-lg border border-surface-highest bg-surface-lowest px-3 py-1.5 text-sm text-on-surface focus:border-primary focus:outline-none"
+                    />
+                    <input
+                      type="email"
+                      maxLength={254}
+                      value={newClientEmail}
+                      onChange={(e) => {
+                        setNewClientEmail(e.target.value)
+                        if (newClientError) setNewClientError(null)
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault()
+                          void handleCreateInlineClient()
+                        }
+                      }}
+                      placeholder="client@company.com *"
+                      aria-label="New client email"
+                      className="w-full rounded-lg border border-surface-highest bg-surface-lowest px-3 py-1.5 text-sm text-on-surface focus:border-primary focus:outline-none"
+                    />
+                    <input
+                      type="text"
+                      maxLength={120}
+                      value={newClientCompany}
+                      onChange={(e) => setNewClientCompany(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault()
+                          void handleCreateInlineClient()
+                        }
+                      }}
+                      placeholder="Company (optional)"
+                      aria-label="New client company"
+                      className="w-full rounded-lg border border-surface-highest bg-surface-lowest px-3 py-1.5 text-sm text-on-surface focus:border-primary focus:outline-none"
+                    />
+                    {newClientError ? (
+                      <p role="alert" className="text-xs font-medium text-danger">
+                        {newClientError}
+                      </p>
+                    ) : null}
+                    <div className="flex justify-end gap-2 pt-0.5">
+                      {knownClients.length > 0 ? (
+                        <button
+                          type="button"
+                          disabled={savingClient}
+                          onClick={() => {
+                            setCreatingClient(false)
+                            setNewClientError(null)
+                          }}
+                          className="rounded-lg border border-surface-highest bg-surface-lowest px-3 py-1.5 text-xs font-medium text-on-surface-variant hover:text-on-surface disabled:opacity-50"
+                        >
+                          Cancel
+                        </button>
+                      ) : null}
+                      <button
+                        type="button"
+                        disabled={savingClient}
+                        onClick={() => {
+                          void handleCreateInlineClient()
+                        }}
+                        className="rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-on-primary hover:bg-primary-container disabled:opacity-50"
+                      >
+                        {savingClient ? 'Adding...' : 'Save client'}
+                      </button>
+                    </div>
+                  </div>
                 ) : (
                   <div className="space-y-2">
                     <div className="relative">
@@ -677,6 +865,9 @@ export function ProjectsManager({
                         ))
                       )}
                     </select>
+                    {inlineClientNotice ? (
+                      <p className="text-xs font-medium text-success">{inlineClientNotice}</p>
+                    ) : null}
                   </div>
                 )}
               </div>
@@ -759,7 +950,13 @@ export function ProjectsManager({
                 </button>
                 <button
                   type="submit"
-                  disabled={saving || clientOptions.length === 0 || !clientId}
+                  disabled={
+                    saving ||
+                    savingClient ||
+                    creatingClient ||
+                    clientOptions.length === 0 ||
+                    !clientId
+                  }
                   className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-on-primary transition-colors duration-150 hover:bg-primary-container disabled:opacity-50"
                 >
                   {saving ? 'Creating...' : 'Create project'}
