@@ -7,6 +7,7 @@ import { INT4_MAX } from '@hex/core/validation'
 import {
   CheckCircle2,
   Clock,
+  FileText,
   Lock,
   Minus,
   Pencil,
@@ -17,6 +18,7 @@ import {
   X,
   XCircle,
 } from 'lucide-react'
+import Link from 'next/link'
 import { type FormEvent, useEffect, useState } from 'react'
 import { ConfirmDialog } from './confirm-dialog'
 import { DeliverableLinkPill } from './deliverable-link-pill'
@@ -586,17 +588,35 @@ export function ProjectChangeOrders({
                     ) : null}
 
                     {co.status === 'approved' ? (
-                      <span className="inline-flex items-center gap-1 text-xs text-on-surface-variant">
-                        <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-                        Approved &amp; locked
-                      </span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Link
+                          href={`/dashboard/projects/${projectId}/receipts/change-order/${co.id}`}
+                          className="inline-flex items-center gap-1 rounded-lg border border-surface-highest bg-surface-lowest px-2.5 py-1.5 text-xs font-semibold text-on-surface-variant transition-colors duration-150 hover:border-primary/40 hover:bg-primary-tint hover:text-primary"
+                        >
+                          <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+                          Receipt
+                        </Link>
+                        <span className="inline-flex items-center gap-1 text-xs text-on-surface-variant">
+                          <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                          Approved &amp; locked
+                        </span>
+                      </div>
                     ) : null}
 
                     {co.status === 'declined' ? (
-                      <span className="inline-flex items-center gap-1 text-xs text-on-surface-variant">
-                        <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-                        Declined &amp; locked
-                      </span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Link
+                          href={`/dashboard/projects/${projectId}/receipts/change-order/${co.id}`}
+                          className="inline-flex items-center gap-1 rounded-lg border border-surface-highest bg-surface-lowest px-2.5 py-1.5 text-xs font-semibold text-on-surface-variant transition-colors duration-150 hover:border-primary/40 hover:bg-primary-tint hover:text-primary"
+                        >
+                          <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+                          Record
+                        </Link>
+                        <span className="inline-flex items-center gap-1 text-xs text-on-surface-variant">
+                          <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                          Declined &amp; locked
+                        </span>
+                      </div>
                     ) : null}
                   </div>
                 </div>

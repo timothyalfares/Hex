@@ -25,6 +25,7 @@ import {
   MessageSquare,
   Minus,
   PenLine,
+  Printer,
   X,
   XCircle,
 } from 'lucide-react'
@@ -1016,12 +1017,23 @@ export function PublicPortalView({
                       </div>
 
                       {milestone.status === 'signed_off' && milestone.signedOffAt ? (
-                        <div className="inline-flex items-center gap-1.5 rounded-lg bg-success-container px-3 py-2 text-xs font-medium text-on-success-container">
-                          <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-                          <span>
-                            Signed off by {milestone.signedOffBy} on{' '}
-                            {formatShortDate(milestone.signedOffAt)}
-                          </span>
+                        <div className="flex flex-wrap items-center gap-2.5">
+                          <div className="inline-flex items-center gap-1.5 rounded-lg bg-success-container px-3 py-2 text-xs font-medium text-on-success-container">
+                            <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                            <span>
+                              Signed off by {milestone.signedOffBy} on{' '}
+                              {formatShortDate(milestone.signedOffAt)}
+                            </span>
+                          </div>
+                          {!demoActions ? (
+                            <Link
+                              href={`/p/${encodeURIComponent(token)}/receipts/milestone/${milestone.id}`}
+                              className="inline-flex items-center gap-1 rounded-lg border border-surface-highest bg-surface-lowest px-2.5 py-2 text-xs font-semibold text-on-surface-variant transition-colors duration-150 hover:border-primary/40 hover:bg-primary-tint hover:text-primary"
+                            >
+                              <Printer className="h-3.5 w-3.5" aria-hidden="true" />
+                              Receipt PDF
+                            </Link>
+                          ) : null}
                         </div>
                       ) : null}
 
@@ -1172,24 +1184,46 @@ export function PublicPortalView({
                         </div>
 
                         {co.status === 'approved' && co.approvedAt ? (
-                          <div className="inline-flex items-center gap-1.5 rounded-lg bg-success-container px-3 py-2 text-xs font-medium text-on-success-container">
-                            <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-                            <span>
-                              Approved by {co.approvedBy} on {formatShortDate(co.approvedAt)}
-                            </span>
+                          <div className="flex flex-wrap items-center gap-2.5">
+                            <div className="inline-flex items-center gap-1.5 rounded-lg bg-success-container px-3 py-2 text-xs font-medium text-on-success-container">
+                              <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                              <span>
+                                Approved by {co.approvedBy} on {formatShortDate(co.approvedAt)}
+                              </span>
+                            </div>
+                            {!demoActions ? (
+                              <Link
+                                href={`/p/${encodeURIComponent(token)}/receipts/change-order/${co.id}`}
+                                className="inline-flex items-center gap-1 rounded-lg border border-surface-highest bg-surface-lowest px-2.5 py-2 text-xs font-semibold text-on-surface-variant transition-colors duration-150 hover:border-primary/40 hover:bg-primary-tint hover:text-primary"
+                              >
+                                <Printer className="h-3.5 w-3.5" aria-hidden="true" />
+                                Receipt PDF
+                              </Link>
+                            ) : null}
                           </div>
                         ) : null}
 
                         {co.status === 'declined' && co.declinedAt ? (
-                          <div className="space-y-1 rounded-lg bg-danger-container px-3 py-2.5 text-xs text-on-danger-container">
-                            <p className="flex items-center gap-1.5 font-semibold">
-                              <XCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                              <span>
-                                Declined by {co.declinedBy} on {formatShortDate(co.declinedAt)}
-                              </span>
-                            </p>
-                            {co.declineNote ? (
-                              <p className="whitespace-pre-wrap">{co.declineNote}</p>
+                          <div className="space-y-1.5">
+                            <div className="space-y-1 rounded-lg bg-danger-container px-3 py-2.5 text-xs text-on-danger-container">
+                              <p className="flex items-center gap-1.5 font-semibold">
+                                <XCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                                <span>
+                                  Declined by {co.declinedBy} on {formatShortDate(co.declinedAt)}
+                                </span>
+                              </p>
+                              {co.declineNote ? (
+                                <p className="whitespace-pre-wrap">{co.declineNote}</p>
+                              ) : null}
+                            </div>
+                            {!demoActions ? (
+                              <Link
+                                href={`/p/${encodeURIComponent(token)}/receipts/change-order/${co.id}`}
+                                className="inline-flex items-center gap-1 rounded-lg border border-surface-highest bg-surface-lowest px-2.5 py-1.5 text-xs font-semibold text-on-surface-variant transition-colors duration-150 hover:border-primary/40 hover:bg-primary-tint hover:text-primary"
+                              >
+                                <Printer className="h-3.5 w-3.5" aria-hidden="true" />
+                                Record PDF
+                              </Link>
                             ) : null}
                           </div>
                         ) : null}

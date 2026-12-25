@@ -20,6 +20,7 @@ import {
   CheckCircle2,
   Copy,
   ExternalLink,
+  FileText,
   Link2,
   Lock,
   Pencil,
@@ -1168,10 +1169,19 @@ export function ProjectDetail({
                       ) : null}
 
                       {milestone.status === 'signed_off' ? (
-                        <span className="inline-flex items-center gap-1 text-xs text-on-surface-variant">
-                          <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-                          Signed off &amp; locked
-                        </span>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Link
+                            href={`/dashboard/projects/${project.id}/receipts/milestone/${milestone.id}`}
+                            className="inline-flex items-center gap-1 rounded-lg border border-surface-highest bg-surface-lowest px-2.5 py-1.5 text-xs font-semibold text-on-surface-variant transition-colors duration-150 hover:border-primary/40 hover:bg-primary-tint hover:text-primary"
+                          >
+                            <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+                            Receipt
+                          </Link>
+                          <span className="inline-flex items-center gap-1 text-xs text-on-surface-variant">
+                            <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                            Signed off &amp; locked
+                          </span>
+                        </div>
                       ) : null}
                     </div>
                   </div>
