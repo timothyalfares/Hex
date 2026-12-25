@@ -99,6 +99,38 @@ export interface SerializedPortalInvoice {
   voidedAt: string | null
 }
 
+export interface PortalDemoResult {
+  ok: true
+}
+
+export interface PortalDemoError {
+  ok: false
+  error: string
+}
+
+export interface PortalDemoActions {
+  onSignOffMilestone: (
+    milestoneId: string,
+    signerName: string,
+  ) => PortalDemoResult | PortalDemoError
+  onRequestRevision: (
+    milestoneId: string,
+    signerName: string,
+    note: string,
+  ) => PortalDemoResult | PortalDemoError
+  onApproveChangeOrder: (
+    changeOrderId: string,
+    signerName: string,
+  ) => PortalDemoResult | PortalDemoError
+  onDeclineChangeOrder: (
+    changeOrderId: string,
+    signerName: string,
+    note: string | null,
+  ) => PortalDemoResult | PortalDemoError
+  onOpenInvoice: (invoiceId: string) => void
+  onPayInvoice: (invoiceId: string) => PortalDemoResult | PortalDemoError
+}
+
 interface PublicPortalViewProps {
   initialWorkspace: SerializedPortalWorkspace
   initialProject: SerializedPortalProject
@@ -109,6 +141,10 @@ interface PublicPortalViewProps {
   initialChangeOrders: SerializedPortalChangeOrder[]
   initialChangeOrderSummary: ChangeOrderSummary
   initialInvoices: SerializedPortalInvoice[]
+  /** Optional in-browser callbacks used by `/demo` (never hits `/api/*` or Stripe when set). */
+  demoActions?: PortalDemoActions
+  /** Subtle focus ring nudging the next guided step in `/demo`. */
+  highlightedTarget?: 'change-order' | 'milestone' | 'invoice' | null
 }
 
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/
@@ -210,22 +246,33 @@ export function PublicPortalView({
   initialChangeOrders,
   initialChangeOrderSummary,
   initialInvoices,
+  demoActions,
+  highlightedTarget = null,
 }: PublicPortalViewProps) {
   const params = useParams<{ token: string }>()
   const router = useRouter()
   const token = typeof params.token === 'string' ? params.token : ''
   const nameInputRef = useRef<HTMLInputElement>(null)
 
-  const [workspace, setWorkspace] = useState<SerializedPortalWorkspace>(initialWorkspace)
-  const [project, setProject] = useState<SerializedPortalProject>(initialProject)
-  const [client, setClient] = useState<SerializedPortalClient>(initialClient)
-  const [milestones, setMilestones] = useState<SerializedPortalMilestone[]>(initialMilestones)
-  const [summary, setSummary] = useState<MilestoneSummary>(initialSummary)
-  const [changeOrders, setChangeOrders] =
+  const [workspaceState, setWorkspace] = useState<SerializedPortalWorkspace>(initialWorkspace)
+  const [projectState, setProject] = useState<SerializedPortalProject>(initialProject)
+  const [clientState, setClient] = useState<SerializedPortalClient>(initialClient)
+  const [milestonesState, setMilestones] = useState<SerializedPortalMilestone[]>(initialMilestones)
+  const [summaryState, setSummary] = useState<MilestoneSummary>(initialSummary)
+  const [changeOrdersState, setChangeOrders] =
     useState<SerializedPortalChangeOrder[]>(initialChangeOrders)
-  const [changeOrderSummary, setChangeOrderSummary] =
+  const [changeOrderSummaryState, setChangeOrderSummary] =
     useState<ChangeOrderSummary>(initialChangeOrderSummary)
-  const [invoices, setInvoices] = useState<SerializedPortalInvoice[]>(initialInvoices)
+  const [invoicesState, setInvoices] = useState<SerializedPortalInvoice[]>(initialInvoices)
+
+  const workspace = demoActions ? initialWorkspace : workspaceState
+  const project = demoActions ? initialProject : projectState
+  const client = demoActions ? initialClient : clientState
+  const milestones = demoActions ? initialMilestones : milestonesState
+  const summary = demoActions ? initialSummary : summaryState
+  const changeOrders = demoActions ? initialChangeOrders : changeOrdersState
+  const changeOrderSummary = demoActions ? initialChangeOrderSummary : changeOrderSummaryState
+  const invoices = demoActions ? initialInvoices : invoicesState
   const [payingInvoiceId, setPayingInvoiceId] = useState<string | null>(null)
 
   const [error, setError] = useState<string | null>(null)
@@ -371,6 +418,17 @@ export function PublicPortalView({
       return
     }
 
+    if (demoActions) {
+      const result = demoActions.onSignOffMilestone(activeModal.milestone.id, signerName.trim())
+      if (!result.ok) {
+        setModalError(result.error)
+        return
+      }
+      setActiveModal(null)
+      setNotice(`"${activeModal.milestone.title}" has been approved and signed off.`)
+      return
+    }
+
     setSubmitting(true)
     setModalError(null)
     try {
@@ -428,6 +486,21 @@ export function PublicPortalView({
       return
     }
 
+    if (demoActions) {
+      const result = demoActions.onRequestRevision(
+        activeModal.milestone.id,
+        signerName.trim(),
+        trimmedNote,
+      )
+      if (!result.ok) {
+        setModalError(result.error)
+        return
+      }
+      setActiveModal(null)
+      setNotice(`Change request sent for "${activeModal.milestone.title}".`)
+      return
+    }
+
     setSubmitting(true)
     setModalError(null)
     try {
@@ -479,6 +552,17 @@ export function PublicPortalView({
     const nameErr = validateSignerName(signerName)
     if (nameErr) {
       setModalError(nameErr)
+      return
+    }
+
+    if (demoActions) {
+      const result = demoActions.onApproveChangeOrder(activeModal.changeOrder.id, signerName.trim())
+      if (!result.ok) {
+        setModalError(result.error)
+        return
+      }
+      setActiveModal(null)
+      setNotice(`Change order "${activeModal.changeOrder.title}" has been approved.`)
       return
     }
 
@@ -539,6 +623,21 @@ export function PublicPortalView({
       return
     }
 
+    if (demoActions) {
+      const result = demoActions.onDeclineChangeOrder(
+        activeModal.changeOrder.id,
+        signerName.trim(),
+        trimmedNote || null,
+      )
+      if (!result.ok) {
+        setModalError(result.error)
+        return
+      }
+      setActiveModal(null)
+      setNotice(`Change order "${activeModal.changeOrder.title}" has been declined.`)
+      return
+    }
+
     setSubmitting(true)
     setModalError(null)
     try {
@@ -586,6 +685,15 @@ export function PublicPortalView({
   async function handlePayInvoice(inv: SerializedPortalInvoice) {
     setError(null)
     setNotice(null)
+    if (demoActions) {
+      const result = demoActions.onPayInvoice(inv.id)
+      if (!result.ok) {
+        setError(result.error)
+        return
+      }
+      setNotice(`Simulated payment recorded for ${inv.invoiceNumber}.`)
+      return
+    }
     setPayingInvoiceId(inv.id)
     try {
       const res = await fetch(
@@ -912,7 +1020,11 @@ export function PublicPortalView({
                             type="button"
                             onClick={() => openSignOffModal(milestone)}
                             style={{ backgroundColor: safeBrandColor, color: brandFg }}
-                            className="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold transition-opacity duration-150 hover:opacity-90"
+                            className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold transition-opacity duration-150 hover:opacity-90 ${
+                              highlightedTarget === 'milestone'
+                                ? 'ring-2 ring-primary ring-offset-2'
+                                : ''
+                            }`}
                           >
                             <PenLine className="h-3.5 w-3.5" aria-hidden="true" />
                             Approve &amp; Sign Off
@@ -1052,7 +1164,11 @@ export function PublicPortalView({
                               type="button"
                               onClick={() => openApproveChangeOrderModal(co)}
                               style={{ backgroundColor: safeBrandColor, color: brandFg }}
-                              className="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold transition-opacity duration-150 hover:opacity-90"
+                              className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold transition-opacity duration-150 hover:opacity-90 ${
+                                highlightedTarget === 'change-order'
+                                  ? 'ring-2 ring-primary ring-offset-2'
+                                  : ''
+                              }`}
                             >
                               <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                               Approve
@@ -1161,12 +1277,22 @@ export function PublicPortalView({
                           </div>
 
                           <div className="flex flex-wrap items-center gap-2">
-                            <Link
-                              href={`/p/${encodeURIComponent(token)}/invoices/${inv.id}`}
-                              className="inline-flex min-h-10 items-center justify-center rounded-lg border border-surface-highest bg-surface-lowest px-3.5 py-2 text-xs font-semibold text-on-surface transition-colors hover:bg-surface-container"
-                            >
-                              View invoice
-                            </Link>
+                            {demoActions ? (
+                              <button
+                                type="button"
+                                onClick={() => demoActions.onOpenInvoice(inv.id)}
+                                className="inline-flex min-h-10 items-center justify-center rounded-lg border border-surface-highest bg-surface-lowest px-3.5 py-2 text-xs font-semibold text-on-surface transition-colors hover:bg-surface-container"
+                              >
+                                View invoice
+                              </button>
+                            ) : (
+                              <Link
+                                href={`/p/${encodeURIComponent(token)}/invoices/${inv.id}`}
+                                className="inline-flex min-h-10 items-center justify-center rounded-lg border border-surface-highest bg-surface-lowest px-3.5 py-2 text-xs font-semibold text-on-surface transition-colors hover:bg-surface-container"
+                              >
+                                View invoice
+                              </Link>
+                            )}
 
                             {canPay ? (
                               <button
@@ -1174,10 +1300,18 @@ export function PublicPortalView({
                                 disabled={payingInvoiceId !== null}
                                 onClick={() => handlePayInvoice(inv)}
                                 style={{ backgroundColor: safeBrandColor, color: brandFg }}
-                                className="inline-flex min-h-10 items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold transition-opacity duration-150 hover:opacity-90 disabled:opacity-50"
+                                className={`inline-flex min-h-10 items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold transition-opacity duration-150 hover:opacity-90 disabled:opacity-50 ${
+                                  highlightedTarget === 'invoice'
+                                    ? 'ring-2 ring-primary ring-offset-2'
+                                    : ''
+                                }`}
                               >
                                 <CreditCard className="h-3.5 w-3.5" aria-hidden="true" />
-                                {isPaying ? 'Redirecting...' : 'Pay with Stripe'}
+                                {demoActions
+                                  ? 'Simulate payment'
+                                  : isPaying
+                                    ? 'Redirecting...'
+                                    : 'Pay with Stripe'}
                               </button>
                             ) : null}
                           </div>

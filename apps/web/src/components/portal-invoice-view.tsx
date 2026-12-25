@@ -37,9 +37,17 @@ function formatDate(iso: string | null): string {
 export function PortalInvoiceView({
   token,
   detail,
+  onBack,
+  onSimulatePay,
+  demoNotice = false,
 }: {
   token: string
   detail: SerializedPortalInvoiceDetail
+  /** Optional back callback used by `/demo` instead of linking to `/p/[token]`. */
+  onBack?: () => void
+  /** Optional simulated payment handler used by `/demo` (never hits Stripe when set). */
+  onSimulatePay?: () => void
+  demoNotice?: boolean
 }) {
   const { invoice, issuer, items, client, workspace } = detail
   const [paying, setPaying] = useState(false)
@@ -52,6 +60,10 @@ export function PortalInvoiceView({
 
   async function handlePay() {
     setError(null)
+    if (onSimulatePay) {
+      onSimulatePay()
+      return
+    }
     setPaying(true)
     try {
       const res = await fetch(
@@ -78,13 +90,24 @@ export function PortalInvoiceView({
     <div className="min-h-screen bg-surface-low text-on-surface print:bg-white">
       <div className="mx-auto max-w-3xl space-y-5 px-4 py-8 sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
-          <Link
-            href={`/p/${encodeURIComponent(token)}`}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-on-surface-variant hover:text-on-surface"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            Back to project
-          </Link>
+          {onBack ? (
+            <button
+              type="button"
+              onClick={onBack}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-on-surface-variant hover:text-on-surface"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              Back to project
+            </button>
+          ) : (
+            <Link
+              href={`/p/${encodeURIComponent(token)}`}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-on-surface-variant hover:text-on-surface"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              Back to project
+            </Link>
+          )}
           <div className="flex items-center gap-2">
             <button
               type="button"
@@ -103,11 +126,18 @@ export function PortalInvoiceView({
                 className="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold hover:opacity-90 disabled:opacity-50"
               >
                 <CreditCard className="h-3.5 w-3.5" aria-hidden="true" />
-                {paying ? 'Redirecting...' : 'Pay with Stripe'}
+                {onSimulatePay ? 'Simulate payment' : paying ? 'Redirecting...' : 'Pay with Stripe'}
               </button>
             ) : null}
           </div>
         </div>
+
+        {demoNotice ? (
+          <p className="rounded-lg border border-primary/20 bg-primary-tint px-4 py-2 text-xs font-medium text-primary print:hidden">
+            Demo mode — no real card is charged. Click &ldquo;Simulate payment&rdquo; to preview the
+            paid receipt state.
+          </p>
+        ) : null}
 
         {error ? (
           <p
