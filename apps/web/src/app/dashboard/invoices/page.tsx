@@ -18,7 +18,7 @@ function parseStatusParam(raw: string | undefined): InvoiceStatus | undefined {
 function parsePageParam(raw: string | undefined): number {
   if (!raw) return 1
   const parsed = Number(raw)
-  return Number.isInteger(parsed) && parsed >= 1 ? parsed : 1
+  return Number.isInteger(parsed) && parsed >= 1 ? Math.min(parsed, 4000) : 1
 }
 
 export default async function InvoicesPage({
@@ -29,17 +29,26 @@ export default async function InvoicesPage({
   const { tenant } = await requirePageTenant()
   const params = await searchParams
   const activeStatus = parseStatusParam(params.status)
-  const currentPage = parsePageParam(params.page)
-  const offset = (currentPage - 1) * PAGE_SIZE
+  const requestedPage = parsePageParam(params.page)
+  const repo = new DrizzleInvoiceRepository(getDb())
 
-  const { invoices, totalCount } = await new DrizzleInvoiceRepository(getDb()).list(
-    tenant.organizationId,
-    {
+  let currentPage = requestedPage
+  let { invoices, totalCount } = await repo.list(tenant.organizationId, {
+    ...(activeStatus ? { status: activeStatus } : {}),
+    limit: PAGE_SIZE,
+    offset: (currentPage - 1) * PAGE_SIZE,
+  })
+  const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE))
+  if (totalCount > 0 && currentPage > totalPages) {
+    currentPage = totalPages
+    const clamped = await repo.list(tenant.organizationId, {
       ...(activeStatus ? { status: activeStatus } : {}),
       limit: PAGE_SIZE,
-      offset,
-    },
-  )
+      offset: (currentPage - 1) * PAGE_SIZE,
+    })
+    invoices = clamped.invoices
+    totalCount = clamped.totalCount
+  }
 
   const todayUtcIso = new Date().toISOString().slice(0, 10)
 

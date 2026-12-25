@@ -185,7 +185,11 @@ export function PortalInvoiceView({
                     <td className="py-3 pr-4 text-right font-mono text-xs tabular-nums text-on-surface-variant">
                       {item.quantity}
                     </td>
-                    <td className="py-3 text-right font-mono tabular-nums">
+                    <td
+                      className={`py-3 text-right font-mono tabular-nums ${
+                        item.lineTotalMinor < 0 ? 'text-danger' : ''
+                      }`}
+                    >
                       {formatMoney(money(item.lineTotalMinor, cur))}
                     </td>
                   </tr>

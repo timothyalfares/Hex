@@ -123,20 +123,26 @@ export default async function PublicPortalPage({ params }: PublicPortalPageProps
         declineNote: row.declineNote,
       }))}
       initialChangeOrderSummary={portal.changeOrderSummary}
-      initialInvoices={portal.invoices.map((row) => ({
-        id: row.id,
-        invoiceNumber: row.invoiceNumber,
-        status: row.status,
-        currency: row.currency,
-        subtotalMinor: row.subtotalMinor,
-        taxRateBps: row.taxRateBps,
-        taxMinor: row.taxMinor,
-        totalMinor: row.totalMinor,
-        dueDate: row.dueDate ? row.dueDate.toISOString().slice(0, 10) : null,
-        issuedAt: row.issuedAt ? row.issuedAt.toISOString() : null,
-        paidAt: row.paidAt ? row.paidAt.toISOString() : null,
-        voidedAt: row.voidedAt ? row.voidedAt.toISOString() : null,
-      }))}
+      initialInvoices={portal.invoices.map((row) => {
+        const dueDate = row.dueDate ? row.dueDate.toISOString().slice(0, 10) : null
+        const todayUtcIso = new Date().toISOString().slice(0, 10)
+        const effectiveStatus =
+          row.status === 'sent' && dueDate && dueDate < todayUtcIso ? 'overdue' : row.status
+        return {
+          id: row.id,
+          invoiceNumber: row.invoiceNumber,
+          status: effectiveStatus,
+          currency: row.currency,
+          subtotalMinor: row.subtotalMinor,
+          taxRateBps: row.taxRateBps,
+          taxMinor: row.taxMinor,
+          totalMinor: row.totalMinor,
+          dueDate,
+          issuedAt: row.issuedAt ? row.issuedAt.toISOString() : null,
+          paidAt: row.paidAt ? row.paidAt.toISOString() : null,
+          voidedAt: row.voidedAt ? row.voidedAt.toISOString() : null,
+        }
+      })}
     />
   )
 }

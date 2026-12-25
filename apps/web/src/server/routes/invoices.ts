@@ -8,7 +8,7 @@ import {
 import type { CurrencyCode } from '@hex/core/money'
 import type { EmailPort, RateLimitPort } from '@hex/core/ports'
 import { hasAdminRole } from '@hex/core/schemas'
-import { type InvoiceRepository, buildInvoiceCsv } from '@hex/db'
+import { type InvoiceRepository, MAX_CSV_EXPORT_ROWS, buildInvoiceCsv } from '@hex/db'
 import { sendDirectOutboundEmailWithGuard } from '../outbound-email'
 import { getAppBaseUrl, runNotificationBestEffort } from '../services'
 import {
@@ -56,6 +56,7 @@ export function registerInvoiceRoutes(
     }
 
     const rows = await invoiceRepo().listForCsv(tenant.organizationId)
+    const truncated = rows.length >= MAX_CSV_EXPORT_ROWS
     const csv = buildInvoiceCsv(rows)
     return new Response(csv, {
       status: 200,
@@ -64,6 +65,7 @@ export function registerInvoiceRoutes(
         'content-disposition': 'attachment; filename="hex-invoices.csv"',
         'cache-control': 'no-store',
         'x-content-type-options': 'nosniff',
+        ...(truncated ? { 'x-export-truncated': 'true' } : {}),
       },
     })
   })
@@ -143,7 +145,7 @@ export function registerInvoiceRoutes(
     if (unverified) return unverified
 
     const updated = await invoiceRepo().issue(tenant.organizationId, parsedId.id, tenant.userId)
-    if (emailPort) {
+    if (emailPort && updated.status !== 'paid') {
       await runNotificationBestEffort('invoice.issued', async () => {
         const repo = invoiceRepo()
         if (typeof repo.findDetailById !== 'function') return

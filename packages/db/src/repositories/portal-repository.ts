@@ -318,7 +318,12 @@ export class DrizzlePortalRepository implements PortalRepository {
         action: 'milestone.changes_requested',
         entityType: 'milestone',
         entityId: updated.id,
-        metadata: { fromStatus: 'ready_for_review', toStatus: 'in_progress', hasNote: true },
+        metadata: {
+          fromStatus: 'ready_for_review',
+          toStatus: 'in_progress',
+          hasNote: true,
+          requestedBy: input.signerName,
+        },
       })
 
       return toPublicMilestoneDto(updated)

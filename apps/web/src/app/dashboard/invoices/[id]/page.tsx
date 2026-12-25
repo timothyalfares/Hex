@@ -35,6 +35,13 @@ export default async function InvoiceDetailPage({ params }: InvoiceDetailPagePro
       await new DrizzleWorkspaceRepository(getDb()).getBusinessProfile(tenant.organizationId),
     )
 
+  const dueDate = detail.invoice.dueDate ? detail.invoice.dueDate.toISOString().slice(0, 10) : null
+  const todayUtcIso = new Date().toISOString().slice(0, 10)
+  const effectiveStatus =
+    detail.invoice.status === 'sent' && dueDate && dueDate < todayUtcIso
+      ? 'overdue'
+      : detail.invoice.status
+
   return (
     <InvoiceDetail
       workspaceName={tenant.organization.name}
@@ -44,16 +51,14 @@ export default async function InvoiceDetailPage({ params }: InvoiceDetailPagePro
         invoice: {
           id: detail.invoice.id,
           invoiceNumber: detail.invoice.invoiceNumber,
-          status: detail.invoice.status,
+          status: effectiveStatus,
           currency: detail.invoice.currency,
           subtotalMinor: detail.invoice.subtotalMinor,
           taxRateBps: detail.invoice.taxRateBps,
           taxMinor: detail.invoice.taxMinor,
           totalMinor: detail.invoice.totalMinor,
           notes: detail.invoice.notes,
-          dueDate: detail.invoice.dueDate
-            ? detail.invoice.dueDate.toISOString().slice(0, 10)
-            : null,
+          dueDate,
           issuedAt: detail.invoice.issuedAt ? detail.invoice.issuedAt.toISOString() : null,
           paidAt: detail.invoice.paidAt ? detail.invoice.paidAt.toISOString() : null,
           voidedAt: detail.invoice.voidedAt ? detail.invoice.voidedAt.toISOString() : null,

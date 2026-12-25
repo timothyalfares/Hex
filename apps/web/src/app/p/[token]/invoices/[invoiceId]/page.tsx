@@ -58,6 +58,15 @@ export default async function PortalInvoicePage({ params }: PageProps) {
   }
 
   const iso = (d: Date | null) => (d ? d.toISOString() : null)
+  const dueDateIso = detail.invoice.dueDate
+    ? detail.invoice.dueDate.toISOString().slice(0, 10)
+    : null
+  const todayUtcIso = new Date().toISOString().slice(0, 10)
+  const effectiveStatus =
+    detail.invoice.status === 'sent' && dueDateIso && dueDateIso < todayUtcIso
+      ? 'overdue'
+      : detail.invoice.status
+
   return (
     <PortalInvoiceView
       token={token}
@@ -65,6 +74,7 @@ export default async function PortalInvoicePage({ params }: PageProps) {
         ...detail,
         invoice: {
           ...detail.invoice,
+          status: effectiveStatus,
           dueDate: iso(detail.invoice.dueDate),
           issuedAt: iso(detail.invoice.issuedAt),
           paidAt: iso(detail.invoice.paidAt),

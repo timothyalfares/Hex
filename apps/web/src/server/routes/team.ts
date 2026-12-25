@@ -10,7 +10,12 @@ import {
 import type { BillingRepository, TeamInvitationRecord, TeamRepository } from '@hex/db'
 import { sendInvitationEmailHook } from '../invitation-email'
 import { checkOutboundEmailQuota } from '../outbound-email'
-import { checkRateLimitSafe, computeRetryAfterSeconds, getAppBaseUrl } from '../services'
+import {
+  checkRateLimitSafe,
+  computeRetryAfterSeconds,
+  getAppBaseUrl,
+  runNotificationBestEffort,
+} from '../services'
 import type { TenantContext } from '../session'
 import {
   type ApiHono,
@@ -156,7 +161,9 @@ export function registerTeamRoutes(
     }
 
     const created = await teamRepo().createInvitation(tenant.organizationId, tenant.userId, input)
-    await sendInvite(emailPort(), tenant, created)
+    await runNotificationBestEffort('team.invitation', () =>
+      sendInvite(emailPort(), tenant, created),
+    )
     return c.json({ invitation: toInvitationDto(created) }, 201)
   })
 
@@ -198,7 +205,9 @@ export function registerTeamRoutes(
 
     const updated = await repo.resendInvitation(tenant.organizationId, id)
     if (!updated) return errorResponse(c, 404, 'NOT_FOUND', 'Invitation not found.')
-    await sendInvite(emailPort(), tenant, updated)
+    await runNotificationBestEffort('team.invitation_resend', () =>
+      sendInvite(emailPort(), tenant, updated),
+    )
     return c.json({ invitation: toInvitationDto(updated) })
   })
 

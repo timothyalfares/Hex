@@ -12,6 +12,7 @@ import {
   escapeCsvCell,
   formatInvoiceNumber,
 } from '@hex/core/invoices'
+import { InvalidMoneyAmountError } from '@hex/core/money'
 import { WORKSPACE_SETTINGS_DEFAULTS } from '@hex/core/schemas'
 import { transitionInvoice } from '@hex/core/states'
 import { and, asc, desc, eq, gte, inArray, isNull, lt, or, sql } from 'drizzle-orm'
@@ -394,6 +395,9 @@ export class DrizzleInvoiceRepository implements InvoiceRepository {
       } catch (error) {
         if (error instanceof NegativeInvoiceTotalError) {
           throw new RepoError(409, 'INVOICE_TOTAL_NEGATIVE', error.message)
+        }
+        if (error instanceof InvalidMoneyAmountError) {
+          throw new RepoError(400, 'VALIDATION_ERROR', error.message)
         }
         throw error
       }

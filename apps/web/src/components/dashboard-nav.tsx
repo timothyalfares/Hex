@@ -61,6 +61,7 @@ export function DashboardNav({ activeOrg, organizations, userName, userEmail }: 
   const pathname = usePathname()
   const router = useRouter()
   const [switching, setSwitching] = useState(false)
+  const [switchError, setSwitchError] = useState<string | null>(null)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
 
   const displayName = userName?.trim() || 'Studio Lead'
@@ -68,9 +69,24 @@ export function DashboardNav({ activeOrg, organizations, userName, userEmail }: 
   async function handleSwitchOrg(organizationId: string) {
     if (organizationId === activeOrg.id) return
     setSwitching(true)
+    setSwitchError(null)
     try {
-      await authClient.organization.setActive({ organizationId })
+      const result = await authClient.organization.setActive({ organizationId })
+      if (result.error) {
+        setSwitchError(result.error.message ?? 'Could not switch workspace.')
+        return
+      }
+      // Avoid 404s when switching workspaces while viewing an entity detail URL.
+      if (/^\/dashboard\/(projects|invoices)\/[^/]+/.test(pathname)) {
+        router.push(
+          pathname.startsWith('/dashboard/invoices/')
+            ? '/dashboard/invoices'
+            : '/dashboard/projects',
+        )
+      }
       router.refresh()
+    } catch {
+      setSwitchError('Could not switch workspace.')
     } finally {
       setSwitching(false)
     }
@@ -223,6 +239,14 @@ export function DashboardNav({ activeOrg, organizations, userName, userEmail }: 
           </Link>
 
           {workspaceSwitcher}
+          {switchError ? (
+            <p
+              role="alert"
+              className="rounded-lg bg-danger-container px-2.5 py-1.5 text-xs font-medium text-on-danger-container"
+            >
+              {switchError}
+            </p>
+          ) : null}
           {navLinks}
         </div>
 

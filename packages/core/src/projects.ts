@@ -17,8 +17,10 @@ export const PortalTokenSchema = z
 export const SignerNameSchema = z
   .string()
   .trim()
-  .min(2, 'Full name must be at least 2 characters.')
   .max(120, 'Full name must be at most 120 characters.')
+  .refine((value) => Array.from(value).length >= 2, {
+    message: 'Full name must be at least 2 characters.',
+  })
   .refine((value) => !hasControlChars(value), {
     message: 'Full name must be a single line without control characters.',
   })

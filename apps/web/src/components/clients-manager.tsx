@@ -1,7 +1,7 @@
 'use client'
 
 import { Pencil, Plus, Search, Trash2, Users, X } from 'lucide-react'
-import { type FormEvent, useState } from 'react'
+import { type FormEvent, useEffect, useState } from 'react'
 
 export interface SerializedClient {
   id: string
@@ -50,6 +50,17 @@ export function ClientsManager({ initialClients, initialTotal, canDelete }: Clie
   const [formError, setFormError] = useState<string | null>(null)
 
   const hasSearch = query.trim().length > 0
+
+  useEffect(() => {
+    if (!modalOpen) return
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape' && !saving) {
+        setModalOpen(false)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [modalOpen, saving])
 
   async function refreshClients(searchText = query) {
     setLoading(true)
@@ -173,7 +184,9 @@ export function ClientsManager({ initialClients, initialTotal, canDelete }: Clie
             Clients
           </h1>
           <p className="text-[15px] tabular-nums text-on-surface-variant">
-            {total} {total === 1 ? 'client' : 'clients'} in this workspace
+            {hasSearch
+              ? `${total} matching ${total === 1 ? 'client' : 'clients'}`
+              : `${total} ${total === 1 ? 'client' : 'clients'} in this workspace`}
           </p>
         </div>
 

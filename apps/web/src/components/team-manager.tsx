@@ -1,6 +1,7 @@
 'use client'
 
 import { INVITABLE_ROLES } from '@hex/core/roles'
+import { parseRoleList } from '@hex/core/schemas'
 import { useRouter } from 'next/navigation'
 import { type FormEvent, useState } from 'react'
 
@@ -152,7 +153,10 @@ export function TeamManager({
   return (
     <div className="max-w-3xl space-y-6">
       {error ? (
-        <p role="alert" className="rounded-lg bg-error-container px-3.5 py-2.5 text-xs font-medium">
+        <p
+          role="alert"
+          className="rounded-lg bg-danger-container px-3.5 py-2.5 text-xs font-medium text-on-danger-container"
+        >
           {error}
         </p>
       ) : null}
@@ -210,7 +214,7 @@ export function TeamManager({
         <ul className="divide-y divide-surface-highest">
           {members.map((m) => {
             const self = m.userId === currentUserId
-            const isOwner = m.role === 'owner'
+            const isOwner = parseRoleList(m.role).includes('owner')
             return (
               <li key={m.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                 <div className="min-w-0">

@@ -24,12 +24,17 @@ export default function SignupPage() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    const trimmedName = name.trim()
+    if (!trimmedName) {
+      setError('Please enter your name.')
+      return
+    }
     setError(null)
     setSubmitting(true)
 
     try {
       const result = await authClient.signUp.email({
-        name: name.trim(),
+        name: trimmedName,
         email: email.trim().toLowerCase(),
         password,
       })
@@ -80,7 +85,10 @@ export default function SignupPage() {
               required
               autoComplete="name"
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => {
+                setName(e.target.value)
+                if (error) setError(null)
+              }}
               placeholder="Alex Rivera"
               className="w-full rounded-lg border border-outline-variant/60 bg-surface-lowest px-3 py-2 text-sm text-on-surface transition placeholder:text-outline focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15"
             />
@@ -99,7 +107,10 @@ export default function SignupPage() {
               required
               autoComplete="email"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => {
+                setEmail(e.target.value)
+                if (error) setError(null)
+              }}
               placeholder="alex@studio.com"
               className="w-full rounded-lg border border-outline-variant/60 bg-surface-lowest px-3 py-2 text-sm text-on-surface transition placeholder:text-outline focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15"
             />
@@ -119,7 +130,10 @@ export default function SignupPage() {
               minLength={8}
               autoComplete="new-password"
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={(e) => {
+                setPassword(e.target.value)
+                if (error) setError(null)
+              }}
               className="w-full rounded-lg border border-outline-variant/60 bg-surface-lowest px-3 py-2 text-sm text-on-surface transition focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15"
             />
             <p className="mt-1 text-xs text-outline">Minimum 8 characters.</p>

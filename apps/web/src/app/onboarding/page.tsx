@@ -58,6 +58,12 @@ export default function OnboardingPage() {
         return
       }
 
+      const trimmedName = name.trim()
+      if (!trimmedName) {
+        setError('Please enter a workspace name.')
+        return
+      }
+
       const check = validateOrgSlug(slug)
       if (!check.valid) {
         setError(check.reason)
@@ -65,7 +71,7 @@ export default function OnboardingPage() {
       }
 
       const orgResult = await authClient.organization.create({
-        name: name.trim(),
+        name: trimmedName,
         slug: check.slug,
       })
       if (orgResult.error || !orgResult.data) {
@@ -192,6 +198,19 @@ export default function OnboardingPage() {
             {submitting ? 'Saving...' : createdOrgId ? 'Retry saving currency' : 'Create workspace'}
           </button>
         </form>
+        <div className="mt-4 border-t border-outline-variant/40 pt-3 text-center">
+          <button
+            type="button"
+            onClick={async () => {
+              await authClient.signOut()
+              router.push('/login')
+              router.refresh()
+            }}
+            className="text-xs font-semibold text-on-surface-variant hover:text-on-surface hover:underline"
+          >
+            Sign out and switch account
+          </button>
+        </div>
       </div>
     </main>
   )

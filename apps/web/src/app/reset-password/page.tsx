@@ -21,12 +21,19 @@ export default function ResetPasswordPage() {
     const params = new URLSearchParams(window.location.search)
     const errorParam = params.get('error')
     const tokenParam = params.get('token')?.trim() ?? ''
-    if (errorParam || !tokenParam) {
+    if (tokenParam && !errorParam) {
+      setToken(tokenParam)
+      setTokenInvalid(false)
+      // Remove token from browser URL/history after capturing in state.
+      window.history.replaceState(null, '', '/reset-password')
+    } else if (errorParam) {
       setTokenInvalid(true)
     } else {
-      setToken(tokenParam)
-      // Remove token from browser URL/history immediately after reading into state.
-      window.history.replaceState(null, '', '/reset-password')
+      // Preserve an already-captured token across React StrictMode double-mount effects.
+      setToken((current) => {
+        if (!current) setTokenInvalid(true)
+        return current
+      })
     }
     setReady(true)
   }, [])

@@ -147,9 +147,24 @@ export default function AcceptInvitePage() {
         ) : null}
 
         {error ? (
-          <p className="mt-4 rounded-lg border border-danger/30 bg-danger-container/60 px-3 py-2 text-xs text-on-danger-container">
-            {error}
-          </p>
+          <div className="mt-4 space-y-2">
+            <p className="rounded-lg border border-danger/30 bg-danger-container/60 px-3 py-2 text-xs text-on-danger-container">
+              {error}
+            </p>
+            {signedIn ? (
+              <button
+                type="button"
+                onClick={async () => {
+                  await authClient.signOut()
+                  router.push(`/login?next=${encodeURIComponent(nextPath)}`)
+                  router.refresh()
+                }}
+                className="text-xs font-semibold text-primary hover:underline"
+              >
+                Sign out and switch account
+              </button>
+            ) : null}
+          </div>
         ) : null}
       </div>
     </main>

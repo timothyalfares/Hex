@@ -13,15 +13,15 @@ import {
 import Link from 'next/link'
 
 const STARTER_FEATURES = [
-  '1 active project',
+  '14-day free trial (no card required)',
+  'Up to 5 active projects & 5 pending invites',
   'Zero-login client portal',
-  '30-second change orders',
-  'Bank-transfer / manual invoicing & PDF',
+  '30-second change orders & triggered PDF invoices',
 ]
 
 const STUDIO_FEATURES = [
-  'Unlimited active projects',
-  'Up to 5 team members (Owner / Admin / Member RBAC)',
+  'Unlimited active projects & team invites',
+  'Multiple workspaces (Owner / Admin / Member RBAC)',
   'Stripe Checkout + ACH / bank-transfer tracking',
   'Custom studio branding & token rotation',
   'Accountant-ready CSV export & balanced ledger',

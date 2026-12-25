@@ -6,7 +6,7 @@ import {
   StripePaymentAdapter,
 } from '@hex/adapters'
 import { canWriteWorkspace } from '@hex/core/billing'
-import { CurrencyCodeSchema } from '@hex/core/money'
+import { CurrencyCodeSchema, InvalidMoneyAmountError } from '@hex/core/money'
 import type { BillingPort, EmailPort, PaymentPort, RateLimitPort } from '@hex/core/ports'
 import { InvalidStateTransitionError } from '@hex/core/states'
 import {
@@ -151,6 +151,9 @@ export function createApiApp(overrides?: Partial<ApiAppDeps>) {
     if (err instanceof InvalidStateTransitionError) {
       return errorResponse(c, 409, 'INVALID_STATE_TRANSITION', err.message)
     }
+    if (err instanceof InvalidMoneyAmountError) {
+      return errorResponse(c, 400, 'VALIDATION_ERROR', err.message)
+    }
     if (err instanceof PaymentWebhookSignatureError) {
       return errorResponse(c, 400, 'VALIDATION_ERROR', err.message)
     }
@@ -277,7 +280,9 @@ export function createApiApp(overrides?: Partial<ApiAppDeps>) {
       method === 'POST' || method === 'PATCH' || method === 'PUT' || method === 'DELETE'
     const isBillingAction =
       c.req.path === '/api/v1/billing/checkout' || c.req.path === '/api/v1/billing/portal'
-    if (isMutating && !isBillingAction) {
+    const isLeaveOrRemoveMember =
+      method === 'DELETE' && c.req.path.startsWith('/api/v1/team/members/')
+    if (isMutating && !isBillingAction && !isLeaveOrRemoveMember) {
       const billingState = await deps
         .billingRepo()
         .getBillingState(resolution.tenant.organizationId)

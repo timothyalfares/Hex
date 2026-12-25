@@ -17,7 +17,11 @@ export type {
 } from './repositories/billing-repository'
 export { DrizzleChangeOrderRepository } from './repositories/change-order-repository'
 export { DrizzleClientRepository } from './repositories/client-repository'
-export { DrizzleInvoiceRepository, buildInvoiceCsv } from './repositories/invoice-repository'
+export {
+  DrizzleInvoiceRepository,
+  MAX_CSV_EXPORT_ROWS,
+  buildInvoiceCsv,
+} from './repositories/invoice-repository'
 export type {
   InvoiceCsvRow,
   InvoiceDetailRecord,

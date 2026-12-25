@@ -4,7 +4,7 @@ import { type CurrencyCode, CurrencyCodeSchema } from '@hex/core/money'
 import type { ProjectStatus } from '@hex/core/states'
 import { ArrowRight, CheckCircle2, FolderOpen, Plus, Search, X, Zap } from 'lucide-react'
 import Link from 'next/link'
-import { type FormEvent, useRef, useState } from 'react'
+import { type FormEvent, useEffect, useRef, useState } from 'react'
 
 export interface SerializedProject {
   id: string
@@ -137,14 +137,29 @@ export function ProjectsManager({
       return
     }
     setSearchingClients(true)
+    setFormError(null)
     try {
       const res = await fetch(`/api/v1/clients?q=${encodeURIComponent(trimmed)}&limit=50`)
-      if (!res.ok || searchSeqRef.current !== seq) return
+      if (searchSeqRef.current !== seq) return
+      if (!res.ok) {
+        setClientOptions([])
+        setClientId('')
+        setFormError('Unable to search clients. Please try again.')
+        return
+      }
       const data = (await res.json()) as { clients?: ProjectClientOption[] }
       const next = data.clients ?? []
       setClientOptions(next)
-      if (next.length > 0 && !next.some((c) => c.id === clientId)) {
+      if (next.length === 0) {
+        setClientId('')
+      } else if (!next.some((c) => c.id === clientId)) {
         setClientId(next[0]?.id ?? '')
+      }
+    } catch {
+      if (searchSeqRef.current === seq) {
+        setClientOptions([])
+        setClientId('')
+        setFormError('Unable to search clients. Please try again.')
       }
     } finally {
       if (searchSeqRef.current === seq) {
@@ -155,6 +170,17 @@ export function ProjectsManager({
 
   const hasActiveFilters =
     statusFilter !== 'all' || clientFilter.length > 0 || query.trim().length > 0
+
+  useEffect(() => {
+    if (!modalOpen) return
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape' && !saving) {
+        setModalOpen(false)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [modalOpen, saving])
 
   async function refreshProjects(overrides?: {
     q?: string
@@ -222,6 +248,10 @@ export function ProjectsManager({
     setDescription('')
     setCurrency(defaultCurrency)
     setFormError(null)
+    setClientSearch('')
+    setClientOptions(clients)
+    setClientId(clients[0]?.id ?? '')
+    setSearchingClients(false)
     setModalOpen(true)
   }
 
@@ -565,9 +595,17 @@ export function ProjectsManager({
       {/* New project modal */}
       {modalOpen ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-on-surface/40 p-4 backdrop-blur-[1px]">
-          <div className="w-full max-w-md rounded-2xl border border-surface-highest bg-surface-lowest p-6 shadow-xl">
+          <dialog
+            open
+            aria-modal="true"
+            aria-labelledby="new-project-modal-title"
+            className="static m-0 w-full max-w-md rounded-2xl border border-surface-highest bg-surface-lowest p-6 text-on-surface shadow-xl"
+          >
             <div className="mb-4 flex items-center justify-between">
-              <h2 className="font-headline text-[22px] font-bold tracking-[-0.25px] text-on-surface">
+              <h2
+                id="new-project-modal-title"
+                className="font-headline text-[22px] font-bold tracking-[-0.25px] text-on-surface"
+              >
                 New project
               </h2>
               <button
@@ -712,14 +750,14 @@ export function ProjectsManager({
                 </button>
                 <button
                   type="submit"
-                  disabled={saving || clients.length === 0}
+                  disabled={saving || clientOptions.length === 0 || !clientId}
                   className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-on-primary transition-colors duration-150 hover:bg-primary-container disabled:opacity-50"
                 >
                   {saving ? 'Creating...' : 'Create project'}
                 </button>
               </div>
             </form>
-          </div>
+          </dialog>
         </div>
       ) : null}
     </div>

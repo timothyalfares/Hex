@@ -228,7 +228,9 @@ export function ProjectDetail({
     (co) => co.status === 'approved' && !co.billedInvoiceId,
   )
   const canGenerateInvoice =
-    !isArchived && (billableMilestones.length > 0 || billableChangeOrders.length > 0)
+    canManageLifecycle &&
+    !isArchived &&
+    (billableMilestones.length > 0 || billableChangeOrders.length > 0)
 
   useEffect(() => {
     if (!editProjectOpen && !milestoneModalOpen) return
