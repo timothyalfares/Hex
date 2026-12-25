@@ -21,6 +21,7 @@ import type {
   ProjectRecord,
   ProjectRepository,
 } from './project-types'
+import { queryLatestReminderMap } from './reminder-repository'
 
 /** Generates a 256-bit URL-safe portal token (43 base64url characters). */
 export function generatePortalToken(): string {
@@ -119,13 +120,37 @@ export class DrizzleProjectRepository implements ProjectRepository {
         .orderBy(desc(changeOrder.createdAt), asc(changeOrder.id)),
     ])
 
+    const [milestoneReminderMap, changeOrderReminderMap] = await Promise.all([
+      queryLatestReminderMap(
+        this.db,
+        organizationId,
+        'milestone',
+        milestones.map((m) => m.id),
+      ),
+      queryLatestReminderMap(
+        this.db,
+        organizationId,
+        'change_order',
+        changeOrders.map((co) => co.id),
+      ),
+    ])
+
+    const hydratedMilestones = milestones.map((m) => ({
+      ...m,
+      lastRemindedAt: milestoneReminderMap.get(m.id) ?? null,
+    }))
+    const hydratedChangeOrders = changeOrders.map((co) => ({
+      ...co,
+      lastRemindedAt: changeOrderReminderMap.get(co.id) ?? null,
+    }))
+
     return {
       project: found.project,
       client: found.client,
-      milestones,
-      summary: computeMilestoneSummary(milestones, found.project.currency),
-      changeOrders,
-      changeOrderSummary: computeChangeOrderSummary(changeOrders, found.project.currency),
+      milestones: hydratedMilestones,
+      summary: computeMilestoneSummary(hydratedMilestones, found.project.currency),
+      changeOrders: hydratedChangeOrders,
+      changeOrderSummary: computeChangeOrderSummary(hydratedChangeOrders, found.project.currency),
     }
   }
 

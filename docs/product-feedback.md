@@ -16,6 +16,10 @@ Living record of strategic reviews, simulated/real buyer & advisor panels, and u
 | `PF-006` | **Native Xero / QuickBooks sync** so Hex acts as the commercial sign-off layer alongside existing accounting ERPs | Agency Buyer CEO, FinTech Strategy CEO | Phase 4 | Backlog |
 | `PF-007` | **Milestone escrow holds & instant payouts** (leverage audit-logged approval state machine for higher FinTech pricing power) | FinTech Strategy CEO | Phase 4 | Backlog |
 | `PF-008` | **AI change-order drafting** from pasted Slack threads or meeting notes (`packages/ai`) | FinTech Strategy CEO | Phase 4 | Backlog |
+| `PF-009` | **Deliverable proof links & review nudges** (Figma/Loom/staging links on milestones & COs + automated client follow-up emails for stale sign-offs/COs/overdue invoices) | Agency Buyer CEO, Bootstrapped CEO | Phase 2 (Candidate Next) | Proposed |
+| `PF-010` | **Signed Approval & Change-Order PDF receipt** (printable/downloadable certificate for Xero/QuickBooks/procurement attachment) | Agency Buyer CEO | Phase 2 | Proposed |
+| `PF-011` | **Scope-of-Work Baseline Lock + Deposit Trigger** (rethink `PF-005` as fixed milestone phases + optional deposit invoice, *not* a `qty × unitPrice` proposal editor) | FinTech Strategy CEO, Agency Buyer CEO | Phase 2 (Revised `PF-005`) | Proposed |
+| `PF-012` | **Live Revenue / Unbilled Scope Overview** (replace `/dashboard` redirect to `/projects` with pending sign-offs, unbilled approved COs, and overdue cash summary) | Bootstrapped CEO, Agency Buyer CEO | Phase 2 | Proposed |
 
 ---
 
@@ -42,6 +46,41 @@ Living record of strategic reviews, simulated/real buyer & advisor panels, and u
 - **Key points:** Generic client hubs hit ~\$29/mo pricing ceilings; owning client-approved scope, deltas, and milestone payment release supports **\$99–\$299/mo + payment take rate** and future escrow/payout expansion.
 - **Architecture note:** Zero Phase 0 or Slice 1 work is wasted; leave booking tables dormant in Postgres.
 - **Blind spot flagged:** Mid-project adoption friction — without fast setup (e.g., SOW-to-milestone import) and Xero/QuickBooks compatibility, demos convert poorly to active GMV.
+
+---
+
+## Session 2 (2026-12-25) — Should We Build Spec 013 (Baseline Proposals) Next?
+
+**Question:** Now that Slices 1–12 are shipped (auth, clients, projects, milestones, zero-login `/p/[token]`, change orders, triggered invoicing, double-entry ledger, CSV/invoice PDF, team invites, password recovery, 14-day trial + `$49/mo` Studio plan, Stripe Connect Express payouts, studio logo upload, and interactive 2-tab `/demo`), should Hex build **Spec 013: Baseline Proposals & Auto-Seeded Milestones** next — and if so, *how*?
+**Participants / Personas:** Bootstrapped Micro-SaaS CEO, 12-Person Agency Buyer CEO, FinTech / Scale SaaS CEO
+
+**Result:** **0–3 vote against shipping Spec 013 *as currently drafted*.** All three flagged that a `qty × unitPrice` proposal editor *without* deposit invoicing lands in a "dead zone" — heavy to build, weak against PandaDoc/Qwilr/Google Docs, and missing real Day-1 agency friction.
+
+### Bootstrapped Micro-SaaS CEO
+- **Vote:** Defer proposals — go get 5–10 paying studios first, or pick a tiny high-leverage polish slice.
+- **Key points:** Hex is already launch-ready (`Specs 001–012`). Building a full proposal editor right now risks becoming a "feature shelter" away from distribution and sales calls.
+- **What I *would* build if coding this week:** Automated **pending-review / overdue nudges** (`PF-009`) + a real **Scope & Cash Dashboard** at `/dashboard` (`PF-012`) so trial users immediately feel ROI in the first 30 seconds.
+
+### 12-Person Agency Buyer CEO (Target Customer)
+- **Vote:** No to a generic proposal builder — **yes** only to what replaces Slack chasing & copy-paste setup.
+- **Key points:**
+  - *"We already close deals with Google Docs, Figma decks, or PandaDoc SOWs. I won't move my sales deck into a plain line-item table in Hex."*
+  - *"My real Day-1 friction on `/p/[token]` is: where do I put the **Figma / Loom / staging URL** for the milestone I want signed off, how do I get a **signed approval/change-order PDF** for our bookkeeper, and how do I stop manually chasing clients for sign-off?"*
+  - *"And agencies think in **fixed milestone phases** (`Discovery — $4k`, `UI Design — $12k`), NOT `qty × unitPrice` SKUs with line-item tax."*
+- **What *would* make me use Proposals:** Paste/import an existing SOW (`PF-004`) OR a dead-simple **Baseline Scope Sheet** (phases + deposit % + one-click client lock-in → project goes live).
+
+### FinTech / Scale SaaS CEO
+- **Vote:** Conditional YES — **only** if reshaped into **"Baseline Scope Lock + Deposit Capture"** (`PF-011`).
+- **Key points:**
+  - Generic proposals are a commodity; **owning the signed `v0` baseline + upfront deposit** is a moat (every later Change Order diffs against the approved baseline, and Stripe Connect captures **100% of project GMV**, not just mid-project milestones).
+  - As drafted, Spec 013 **excludes** deposit auto-invoicing — cutting the exact piece that increases revenue/GMV capture and agency willingness to pay.
+- **Recommendation:** Either pause proposals until after first paying customers tell us what blocked activation, **or** strip out `qty × unitPrice`/line-item bloat and pair Baseline Scope Acceptance with an automatic **Deposit Invoice** trigger.
+
+### Consensus Next-Slice Options
+1. **Option A — Close the Day-1 Sign-Off Loop (`PF-009` + `PF-010`):** Deliverable/preview links on milestones & COs + signed approval/CO printable certificate + manual "Send reminder" / overdue nudge flow (smallest, highest immediate agency delight).
+2. **Option B — Reshape Spec 013 into "Baseline Scope Lock + Deposit" (`PF-011`):** Simplify items to fixed milestone phases (no `qty × unitPrice` clutter), add optional Deposit `%`/fixed invoice auto-draft on accept, and keep `/p/[token]` one-click approval.
+3. **Option C — Fast SOW-to-Milestone Importer (`PF-004`):** Paste bullets / CSV / SOW text to seed a project's milestones in 30 seconds — solves mid-project onboarding without forcing agencies to leave PandaDoc/Google Docs.
+4. **Option D — Ship original Spec 013 as drafted:** Keep full `proposal` + `proposal_item` schema (`qty × unitPrice`, tax, expiry) with deposit out of scope.
 
 ---
 

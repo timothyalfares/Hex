@@ -40,6 +40,7 @@ import type {
   InvoiceRepository,
   PaymentRecord,
 } from './invoice-types'
+import { queryLatestReminderAt } from './reminder-repository'
 
 function minorToDecimalString(amountMinor: number): string {
   const sign = amountMinor < 0 ? '-' : ''
@@ -228,9 +229,9 @@ export class DrizzleInvoiceRepository implements InvoiceRepository {
       )
       .orderBy(asc(ledgerEntry.recordedAt), asc(ledgerEntry.id))
 
-    const paymentLedgerRows =
+    const [paymentLedgerRows, lastRemindedAt] = await Promise.all([
       paymentIds.length > 0
-        ? await this.db
+        ? this.db
             .select()
             .from(ledgerEntry)
             .where(
@@ -241,7 +242,9 @@ export class DrizzleInvoiceRepository implements InvoiceRepository {
               ),
             )
             .orderBy(asc(ledgerEntry.recordedAt), asc(ledgerEntry.id))
-        : []
+        : Promise.resolve([]),
+      queryLatestReminderAt(this.db, organizationId, 'invoice', invoiceId),
+    ])
 
     return {
       invoice: row.invoice,
@@ -251,6 +254,7 @@ export class DrizzleInvoiceRepository implements InvoiceRepository {
       items,
       payments,
       ledgerEntries: [...invoiceLedgerRows, ...paymentLedgerRows],
+      lastRemindedAt,
     }
   }
 

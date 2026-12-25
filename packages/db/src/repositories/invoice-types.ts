@@ -40,6 +40,7 @@ export interface InvoiceDetailRecord {
   items: InvoiceItemRecord[]
   payments: PaymentRecord[]
   ledgerEntries: LedgerEntryRecord[]
+  lastRemindedAt?: Date | null
 }
 
 export interface InvoiceCsvRow {

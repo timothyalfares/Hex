@@ -72,6 +72,15 @@ export type {
   WorkspaceRepository,
   WorkspaceSettingsRecord,
 } from './repositories/types'
+export {
+  DrizzleReminderRepository,
+  queryLatestReminderAt,
+  queryLatestReminderMap,
+} from './repositories/reminder-repository'
+export type {
+  RecordReminderSentInput,
+  ReminderRepository,
+} from './repositories/reminder-repository'
 export { DrizzleTeamRepository } from './repositories/team-repository'
 export type {
   TeamInvitationRecord,

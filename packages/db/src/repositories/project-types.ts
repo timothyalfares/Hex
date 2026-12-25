@@ -64,6 +64,7 @@ export interface MilestoneRecord {
   revisionNote: string | null
   revisionRequestedAt: Date | null
   billedInvoiceId?: string | null
+  lastRemindedAt?: Date | null
   createdAt: Date
   updatedAt: Date
 }
@@ -85,6 +86,7 @@ export interface ChangeOrderRecord {
   declinedBy: string | null
   declineNote: string | null
   billedInvoiceId?: string | null
+  lastRemindedAt?: Date | null
   createdAt: Date
   updatedAt: Date
 }

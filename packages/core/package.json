@@ -16,6 +16,7 @@
     "./roles": "./src/roles.ts",
     "./schemas": "./src/schemas.ts",
     "./projects": "./src/projects.ts",
+    "./reminders": "./src/reminders.ts",
     "./change-orders": "./src/change-orders.ts",
     "./invoices": "./src/invoices.ts",
     "./validation": "./src/validation.ts"

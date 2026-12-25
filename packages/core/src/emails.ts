@@ -302,3 +302,129 @@ export function buildEmailVerificationEmail(input: {
   const text = `Please verify your Hex email address to unlock team invitations, client notifications, and additional workspaces. This link expires in ${expiryLabel}.\n\nVerify email: ${safeTextUrl}\n\nIf you did not create a Hex account, you can safely ignore this email.`
   return { subject, html, text }
 }
+
+function formatReminderNoteHtml(note?: string | null): string {
+  const trimmed = note?.trim()
+  if (!trimmed) return ''
+  const escaped = escapeHtml(trimmed).replace(/\r?\n/g, '<br />')
+  return `<div style="margin:14px 0 0;padding:12px 14px;background:#f9f9fa;border-left:3px solid #003441;border-radius:6px;font-size:13px;line-height:1.5;color:#191c1d;">
+      <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.04em;color:#40484b;margin-bottom:4px;">Note from studio</div>
+      ${escaped}
+    </div>`
+}
+
+function formatReminderNoteText(note?: string | null): string {
+  const trimmed = note?.trim()
+  if (!trimmed) return ''
+  return `\n\nNote from studio:\n${trimmed}`
+}
+
+export function buildMilestoneReminderEmail(input: {
+  workspaceName: string
+  projectTitle: string
+  milestoneTitle: string
+  amountMinor: number
+  currency: CurrencyCode
+  note?: string | null
+  portalUrl: string
+}): EmailTemplateOutput {
+  const formatted = formatMoney(money(input.amountMinor, input.currency))
+  const subject = sanitizeEmailSubject(
+    `Reminder: Milestone awaiting review — ${input.milestoneTitle} (${input.projectTitle})`,
+  )
+  const html = wrapLayout({
+    workspaceName: input.workspaceName,
+    heading: 'Reminder: Milestone awaiting sign-off',
+    bodyHtml: `<p style="margin:0 0 12px;font-size:14px;line-height:1.5;color:#40484b;">
+      Friendly reminder from <strong>${escapeHtml(input.workspaceName)}</strong> that deliverable
+      <strong>${escapeHtml(input.milestoneTitle)}</strong> (${escapeHtml(formatted)})
+      on <strong>${escapeHtml(input.projectTitle)}</strong> is still waiting for your review and sign-off.
+    </p>${formatReminderNoteHtml(input.note)}`,
+    ctaLabel: 'Review & sign off',
+    ctaUrl: input.portalUrl,
+  })
+  const text = `Friendly reminder from ${input.workspaceName}: "${input.milestoneTitle}" (${formatted}) on "${input.projectTitle}" is awaiting your review and sign-off.${formatReminderNoteText(input.note)}\n\nReview & sign off: ${input.portalUrl}`
+  return { subject, html, text }
+}
+
+export function buildChangeOrderReminderEmail(input: {
+  workspaceName: string
+  projectTitle: string
+  changeOrderTitle: string
+  amountDeltaMinor: number
+  daysDelta: number
+  currency: CurrencyCode
+  note?: string | null
+  portalUrl: string
+}): EmailTemplateOutput {
+  const amount = formatSignedAmount(input.amountDeltaMinor, input.currency)
+  const timeline =
+    input.daysDelta === 0
+      ? 'No schedule change'
+      : `${input.daysDelta > 0 ? '+' : '-'}${Math.abs(input.daysDelta)} ${Math.abs(input.daysDelta) === 1 ? 'day' : 'days'}`
+  const label = input.amountDeltaMinor < 0 ? 'Scope credit' : 'Change order'
+  const subject = sanitizeEmailSubject(
+    `Reminder: ${label} awaiting approval — ${input.changeOrderTitle} (${amount})`,
+  )
+  const html = wrapLayout({
+    workspaceName: input.workspaceName,
+    heading: `Reminder: ${label} awaiting approval`,
+    bodyHtml: `<p style="margin:0 0 12px;font-size:14px;line-height:1.5;color:#40484b;">
+      Friendly reminder from <strong>${escapeHtml(input.workspaceName)}</strong> that
+      <strong>${escapeHtml(input.changeOrderTitle)}</strong> on
+      <strong>${escapeHtml(input.projectTitle)}</strong> is awaiting your decision.
+    </p>
+    <p style="margin:0;font-size:14px;color:#191c1d;">
+      <strong>Price impact:</strong> ${escapeHtml(amount)} &middot; <strong>Timeline:</strong> ${escapeHtml(timeline)}
+    </p>${formatReminderNoteHtml(input.note)}`,
+    ctaLabel: 'Review change order',
+    ctaUrl: input.portalUrl,
+  })
+  const text = `Friendly reminder from ${input.workspaceName}: ${label.toLowerCase()} "${input.changeOrderTitle}" on "${input.projectTitle}" is awaiting your approval.\nPrice impact: ${amount}\nTimeline: ${timeline}${formatReminderNoteText(input.note)}\n\nReview: ${input.portalUrl}`
+  return { subject, html, text }
+}
+
+export function buildInvoiceReminderEmail(input: {
+  workspaceName: string
+  projectTitle: string
+  invoiceNumber: string
+  totalMinor: number
+  currency: CurrencyCode
+  dueDate?: string | null
+  isOverdue?: boolean
+  note?: string | null
+  portalUrl: string
+}): EmailTemplateOutput {
+  const total = formatMoney(money(input.totalMinor, input.currency))
+  const isOverdue = input.isOverdue === true
+  const dueText = input.dueDate
+    ? isOverdue
+      ? `Overdue (was due ${input.dueDate})`
+      : `Due ${input.dueDate}`
+    : isOverdue
+      ? 'Past due'
+      : 'Due upon receipt'
+  const subject = sanitizeEmailSubject(
+    isOverdue
+      ? `Overdue reminder: Invoice ${input.invoiceNumber} from ${input.workspaceName} (${total})`
+      : `Reminder: Invoice ${input.invoiceNumber} from ${input.workspaceName} (${total})`,
+  )
+  const html = wrapLayout({
+    workspaceName: input.workspaceName,
+    heading: isOverdue
+      ? `Overdue reminder: Invoice ${input.invoiceNumber}`
+      : `Reminder: Invoice ${input.invoiceNumber}`,
+    bodyHtml: `<p style="margin:0 0 12px;font-size:14px;line-height:1.5;color:#40484b;">
+      Friendly reminder from <strong>${escapeHtml(input.workspaceName)}</strong> regarding invoice
+      <strong>${escapeHtml(input.invoiceNumber)}</strong> for
+      <strong>${escapeHtml(input.projectTitle)}</strong>.
+    </p>
+    <p style="margin:0;font-size:14px;color:#191c1d;">
+      <strong>Total:</strong> ${escapeHtml(total)} &middot; ${escapeHtml(dueText)}
+    </p>${formatReminderNoteHtml(input.note)}`,
+    ctaLabel: 'View & pay invoice',
+    ctaUrl: input.portalUrl,
+  })
+  const text = `${isOverdue ? 'Overdue reminder' : 'Friendly reminder'} from ${input.workspaceName} regarding invoice ${input.invoiceNumber} for "${input.projectTitle}".\nTotal: ${total}\n${dueText}${formatReminderNoteText(input.note)}\n\nView & pay: ${input.portalUrl}`
+  return { subject, html, text }
+}
