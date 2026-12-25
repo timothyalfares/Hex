@@ -41,7 +41,7 @@ Hex/
 | :--- | :--- | :--- | :--- | :--- |
 | Database | Drizzle (`@hex/db`) | Docker PostgreSQL 16 | Neon / Railway PostgreSQL 16 | Amazon RDS / Aurora PostgreSQL |
 | App Compute | Next.js + Hono | Local dev server | Vercel (or Railway) — single `apps/web` deploy (no `apps/worker`) | ECS / Lambda / SST v3 |
-| Object Storage | `StoragePort` | `LocalStorageAdapter` (disk) | Deferred (print-to-PDF HTML; no file uploads in MVP) | `S3StorageAdapter` (Amazon S3) |
+| Object Storage | `StoragePort` | `LocalStorageAdapter` (disk) | `VercelBlobStorageAdapter` (studio logos, Spec 011) | `S3StorageAdapter` (Amazon S3) |
 | Email | `EmailPort` | `SmtpEmailAdapter` (Mailpit) / `ConsoleEmailAdapter` | `ResendEmailAdapter` (Resend) | `SesEmailAdapter` (Amazon SES) |
 | Job Queue | `QueuePort` | `InMemoryQueueAdapter` | Deferred (inline / Next.js `after()` in MVP) | `SqsQueueAdapter` (Amazon SQS) |
 | Payments | Stripe SDK (Phase 1) | Stripe test mode + webhooks | Stripe Checkout + signed webhooks | Stripe live mode + webhook verification |

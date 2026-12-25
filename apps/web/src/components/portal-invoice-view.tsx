@@ -7,6 +7,7 @@ import { ArrowLeft, CreditCard, Printer } from 'lucide-react'
 import Link from 'next/link'
 import { useState } from 'react'
 import { INVOICE_STATUS_STYLES } from './invoices-list'
+import { StudioLogoMark } from './studio-logo-mark'
 
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/
 
@@ -119,10 +120,17 @@ export function PortalInvoiceView({
 
         <article className="space-y-6 rounded-xl border border-surface-highest bg-surface-lowest p-6 sm:p-8 print:border-0 print:p-0">
           <div className="flex flex-col justify-between gap-4 border-b border-surface-highest pb-6 sm:flex-row sm:items-start">
-            <div className="space-y-1 text-xs text-on-surface-variant">
-              <p className="font-headline text-[18px] font-bold text-on-surface">
-                {issuer.legalName ?? workspace.name}
-              </p>
+            <div className="space-y-2 text-xs text-on-surface-variant">
+              <div className="flex flex-wrap items-center gap-3">
+                <StudioLogoMark
+                  logo={workspace.logo}
+                  name={issuer.legalName ?? workspace.name}
+                  size="lg"
+                />
+                <p className="font-headline text-[18px] font-bold text-on-surface">
+                  {issuer.legalName ?? workspace.name}
+                </p>
+              </div>
               {issuer.addressLines.map((line) => (
                 <p key={line}>{line}</p>
               ))}

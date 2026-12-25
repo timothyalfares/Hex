@@ -25,11 +25,13 @@ export default async function DashboardLayout({
           id: tenant.organization.id,
           name: tenant.organization.name,
           slug: tenant.organization.slug,
+          logo: tenant.organization.logo,
         }}
         organizations={organizations.map((item) => ({
           id: item.organization.id,
           name: item.organization.name,
           slug: item.organization.slug,
+          logo: item.organization.logo,
         }))}
         userName={tenant.userName}
         userEmail={tenant.userEmail}

@@ -9,6 +9,7 @@ import Link from 'next/link'
 import { type FormEvent, useEffect, useState } from 'react'
 import { ConfirmDialog } from './confirm-dialog'
 import { INVOICE_STATUS_STYLES } from './invoices-list'
+import { StudioLogoMark } from './studio-logo-mark'
 
 export interface SerializedInvoiceDetailData {
   invoice: {
@@ -69,6 +70,7 @@ export interface SerializedInvoiceDetailData {
 
 interface InvoiceDetailProps {
   workspaceName: string
+  workspaceLogo?: string | null
   /** Frozen issuer snapshot, or the current business profile for not-yet-issued invoices. */
   issuer: IssuerSnapshot
   canManageBilling: boolean
@@ -120,6 +122,7 @@ function formatLedgerAccount(code: string): string {
 
 export function InvoiceDetail({
   workspaceName,
+  workspaceLogo,
   issuer,
   canManageBilling,
   initialDetail,
@@ -344,10 +347,17 @@ export function InvoiceDetail({
       {/* Printable Invoice Document */}
       <article className="space-y-6 rounded-xl border border-surface-highest bg-surface-lowest p-6 sm:p-8 print:border-0 print:p-0">
         <div className="flex flex-col justify-between gap-4 border-b border-surface-highest pb-6 sm:flex-row sm:items-start">
-          <div className="space-y-1">
-            <p className="font-headline text-[18px] font-bold text-on-surface">
-              {issuer.legalName ?? workspaceName}
-            </p>
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-3">
+              <StudioLogoMark
+                logo={workspaceLogo}
+                name={issuer.legalName ?? workspaceName}
+                size="lg"
+              />
+              <p className="font-headline text-[18px] font-bold text-on-surface">
+                {issuer.legalName ?? workspaceName}
+              </p>
+            </div>
             {issuer.addressLines.map((line) => (
               <p key={line} className="text-xs text-on-surface-variant">
                 {line}

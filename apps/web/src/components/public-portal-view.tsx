@@ -33,10 +33,12 @@ import { useParams, useRouter } from 'next/navigation'
 import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { INVOICE_STATUS_STYLES } from './invoices-list'
 import { formatDaysDelta, formatSignedDelta } from './project-change-orders'
+import { StudioLogoMark } from './studio-logo-mark'
 
 export interface SerializedPortalWorkspace {
   name: string
   brandColor: string
+  logo?: string | null
 }
 
 export interface SerializedPortalProject {
@@ -624,6 +626,7 @@ export function PublicPortalView({
         <div className="mx-auto max-w-4xl space-y-4 px-5 py-8 sm:px-8 sm:py-10">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
+              <StudioLogoMark logo={workspace.logo} name={workspace.name} size="md" />
               <span className="font-headline text-[18px] font-bold tracking-[-0.15px]">
                 {workspace.name}
               </span>

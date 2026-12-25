@@ -50,7 +50,7 @@ export function getStoragePort(): StoragePort {
     const token = process.env.BLOB_READ_WRITE_TOKEN?.trim() || undefined
     return new VercelBlobStorageAdapter({ token })
   }
-  const baseDir = process.env.LOCAL_STORAGE_DIR?.trim() || '.hex-storage'
+  const baseDir = process.env.STORAGE_LOCAL_DIR?.trim() || '.hex-storage'
   return new LocalStorageAdapter(baseDir)
 }
 

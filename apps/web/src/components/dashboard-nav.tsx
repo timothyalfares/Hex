@@ -1,6 +1,7 @@
 'use client'
 
 import { HexLogo } from '@/components/hex-logo'
+import { StudioLogoMark } from '@/components/studio-logo-mark'
 import { authClient } from '@/lib/auth-client'
 import {
   ChevronsUpDown,
@@ -21,6 +22,7 @@ interface OrgOption {
   id: string
   name: string
   slug: string
+  logo?: string | null
 }
 
 interface DashboardNavProps {
@@ -97,12 +99,19 @@ export function DashboardNav({ activeOrg, organizations, userName, userEmail }: 
     <div className="relative rounded-lg bg-surface-low transition-colors duration-150 hover:bg-surface-container">
       <div className="flex items-center justify-between gap-2 px-2.5 py-2">
         <div className="flex min-w-0 items-center gap-2.5">
-          <span
-            aria-hidden="true"
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] bg-primary text-xs font-semibold text-on-primary"
-          >
-            {getInitial(activeOrg.name)}
-          </span>
+          <StudioLogoMark
+            logo={activeOrg.logo}
+            name={activeOrg.name}
+            size="sm"
+            fallback={
+              <span
+                aria-hidden="true"
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] bg-primary text-xs font-semibold text-on-primary"
+              >
+                {getInitial(activeOrg.name)}
+              </span>
+            }
+          />
           <div className="min-w-0">
             <p className="truncate text-xs font-semibold text-on-surface">{activeOrg.name}</p>
             <p className="truncate text-[12px] text-on-surface-variant">Agency workspace</p>

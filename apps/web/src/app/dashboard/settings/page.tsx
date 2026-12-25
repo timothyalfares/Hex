@@ -1,5 +1,6 @@
 import { BusinessProfileForm } from '@/components/business-profile-form'
 import { SettingsTabs } from '@/components/settings-tabs'
+import { StudioLogoUploader } from '@/components/studio-logo-uploader'
 import { WorkspaceSettingsForm } from '@/components/workspace-settings-form'
 import { getDb } from '@/server/db'
 import { requirePageTenant } from '@/server/session'
@@ -37,6 +38,12 @@ export default async function SettingsPage() {
       </header>
 
       <SettingsTabs />
+
+      <StudioLogoUploader
+        initialLogo={tenant.organization.logo}
+        workspaceName={tenant.organization.name}
+        canEdit={hasAdminRole(tenant.roles)}
+      />
 
       <WorkspaceSettingsForm
         initialSettings={initialSettings}

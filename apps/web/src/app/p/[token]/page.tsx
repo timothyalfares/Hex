@@ -82,6 +82,7 @@ export default async function PublicPortalPage({ params }: PublicPortalPageProps
       initialWorkspace={{
         name: portal.workspace.name,
         brandColor: portal.workspace.brandColor,
+        logo: portal.workspace.logo,
       }}
       initialProject={{
         title: portal.project.title,

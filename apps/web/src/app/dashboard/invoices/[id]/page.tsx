@@ -45,6 +45,7 @@ export default async function InvoiceDetailPage({ params }: InvoiceDetailPagePro
   return (
     <InvoiceDetail
       workspaceName={tenant.organization.name}
+      workspaceLogo={tenant.organization.logo}
       issuer={issuer}
       canManageBilling={hasAdminRole(tenant.roles)}
       initialDetail={{

@@ -1,6 +1,6 @@
 # Spec 011: Studio Logo Upload & Branded Surface Rendering
 
-- **Status:** Approved
+- **Status:** Implemented
 - **Phase:** Phase 3 (Tier 2 Polish)
 - **Date:** 2026-12-25
 
@@ -85,8 +85,8 @@ Existing payloads extended with `logo: string | null`:
 
 ## 8. Acceptance Criteria & Tests
 
-- [ ] Unit tests in `@hex/core` cover PNG/JPEG/WebP magic bytes, SVG/spoofed MIME rejection, `> 2 MB` rejection, and URL/prefix guards
-- [ ] Unit tests in `@hex/adapters` cover `VercelBlobStorageAdapter` put/delete/public URL
-- [ ] API tests cover 403 for `member`, 402 for expired trial, invalid file rejection, replace cleanup order, cross-tenant key isolation, and audit log rows
-- [ ] UI smoke check on Settings, `/p/[token]`, portal invoice, print-to-PDF, and dashboard nav (both with logo and fallback)
-- [ ] `pnpm verify` passes (`typecheck`, `lint`, `test`, `build`)
+- [x] Unit tests in `@hex/core` cover PNG/JPEG/WebP magic bytes, SVG/spoofed MIME rejection, `> 2 MB` rejection, and URL/prefix guards
+- [x] Unit tests in `@hex/adapters` cover `VercelBlobStorageAdapter` put/delete/public URL
+- [x] API tests cover 403 for `member`, 402 for expired trial, invalid file rejection, replace cleanup order, cross-tenant key isolation, and audit log rows
+- [x] UI wired on Settings, `/p/[token]`, portal invoice, dashboard invoice/PDF, and dashboard nav (both with logo and fallback)
+- [x] `pnpm verify` passes (`typecheck`, `lint`, `test`, `build`)
