@@ -70,6 +70,8 @@ Hex/
   - *Slice 9 (Done):* 14-day free trial, Tier 1 anti-abuse guardrails (email verification gate, 1-trial-org cap, outbound email quotas) & Stripe Subscriptions (`$49/mo` Studio plan + Customer Portal)
   - *Tier 2 Polish:* Remaining AppSec follow-ups (`M-1`, `M-2`, `M-4`, `L-6`), clickable `/demo` sample client portal, studio logo upload, Turnstile/disposable-email blocklist if needed
   - *Slice 10 (Post-Beta):* Per-agency Stripe Connect Express payouts
-- **Phase 2 (Expand Upstream):** Baseline proposals that auto-seed milestones, SOW-to-milestone importer, and durable `pg-boss` reminders.
+- **Phase 2 (Expand Upstream — Day-1 Sign-Off Loop):**
+  - *Slice 13 (Done):* One-click client reminder nudges (`PF-009` Part 1 — 24h durable cooldown, 60s lock, outbound quota, non-PII `audit_log`, zero DB migration)
+  - *Next Planned:* Deliverable / preview links (`PF-009` Part 2), signed approval/CO PDF receipt (`PF-010`), SOW-to-milestone importer (`PF-004`), reshaped Baseline Scope Lock + Deposit (`PF-011`), and durable `pg-boss` reminders.
 - **Phase 3 (AWS Deployment — Optional Future):** Swap adapters to S3/SES/SQS, deploy RDS + compute + Secrets Manager via AWS CDK or SST v3.
 - **Phase 4 (Optional Expansion):** Activate dormant booking/scheduling tables, AI change-order drafting (`packages/ai`), Xero/QuickBooks sync, and milestone escrow holds.

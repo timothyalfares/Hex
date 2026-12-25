@@ -1,6 +1,6 @@
 # Spec 013: One-Click Client Reminder Nudges (`PF-009` Part 1)
 
-- **Status:** Draft
+- **Status:** Implemented
 - **Phase:** Phase 2 (Day-1 Sign-Off Loop)
 - **Date:** 2026-12-25
 
@@ -124,9 +124,9 @@ All 3 routes require:
 
 ## 7. Acceptance Criteria & Tests
 
-- [ ] Unit tests in `@hex/core` covering `SendReminderSchema`, cooldown eligibility (`< 24h`, `= 24h`, `> 24h`, `null`), status eligibility, and HTML escaping / subject safety on all 3 reminder email builders
-- [ ] DB repository tests verifying `organizationId` scoping, batch `lastRemindedAt` lookup, and non-PII `audit_log` insertion
-- [ ] API tests verifying:
+- [x] Unit tests in `@hex/core` covering `SendReminderSchema`, cooldown eligibility (`< 24h`, `= 24h`, `> 24h`, `null`), status eligibility, and HTML escaping / subject safety on all 3 reminder email builders
+- [x] DB repository tests verifying `organizationId` scoping, batch `lastRemindedAt` lookup, and non-PII `audit_log` insertion
+- [x] API tests verifying:
   - `403 EMAIL_NOT_VERIFIED` for unverified users
   - `403 FORBIDDEN_ROLE` for `member` on invoice reminders (and allowed on milestone/CO reminders)
   - `404 NOT_FOUND` for cross-tenant IDs
@@ -134,5 +134,5 @@ All 3 routes require:
   - `429 RATE_LIMITED` + `Retry-After` for 24h cooldown, 60s double-click lock, and outbound email quota exceeded
   - Provider error returns `502` and does **not** record `audit_log`
   - Success sends email with `/p/[token]` link, writes `audit_log`, and returns `{ sentAt, nextEligibleAt }`
-- [ ] UI smoke check on `/dashboard/projects/[id]` and `/dashboard/invoices/[id]`
-- [ ] `security-audit` pass + `pnpm verify` exits `0`
+- [ ] UI smoke check on `/dashboard/projects/[id]` and `/dashboard/invoices/[id]` (manual click-through with running server)
+- [x] `security-audit` pass + `pnpm verify` exits `0`

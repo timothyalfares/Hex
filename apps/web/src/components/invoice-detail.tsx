@@ -9,6 +9,7 @@ import Link from 'next/link'
 import { type FormEvent, useEffect, useState } from 'react'
 import { ConfirmDialog } from './confirm-dialog'
 import { INVOICE_STATUS_STYLES } from './invoices-list'
+import { SendReminderButton } from './send-reminder-button'
 import { StudioLogoMark } from './studio-logo-mark'
 
 export interface SerializedInvoiceDetailData {
@@ -66,6 +67,7 @@ export interface SerializedInvoiceDetailData {
     description: string
     recordedAt: string
   }>
+  lastRemindedAt?: string | null
 }
 
 interface InvoiceDetailProps {
@@ -171,6 +173,7 @@ export function InvoiceDetail({
         items: body.items,
         payments: body.payments,
         ledgerEntries: body.ledgerEntries,
+        lastRemindedAt: body.lastRemindedAt ?? null,
       })
       return true
     } catch {
@@ -298,6 +301,29 @@ export function InvoiceDetail({
               <Send className="h-3.5 w-3.5" aria-hidden="true" />
               Issue invoice
             </button>
+          ) : null}
+
+          {canManageBilling &&
+          (invoice.status === 'sent' || invoice.status === 'overdue') &&
+          project?.portalToken ? (
+            <SendReminderButton
+              endpoint={`/api/v1/invoices/${invoice.id}/remind`}
+              itemLabel={`Invoice ${invoice.invoiceNumber}`}
+              lastRemindedAt={detail.lastRemindedAt ?? null}
+              disabled={busy !== null}
+              variant="default"
+              onReminded={(sentAtIso) => {
+                setDetail((prev) => ({ ...prev, lastRemindedAt: sentAtIso }))
+              }}
+              onNotice={(message) => {
+                setError(null)
+                setNotice(message)
+              }}
+              onError={(message) => {
+                setNotice(null)
+                setError(message)
+              }}
+            />
           ) : null}
 
           {canManageBilling && (invoice.status === 'sent' || invoice.status === 'overdue') ? (

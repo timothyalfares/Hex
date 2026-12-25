@@ -94,6 +94,7 @@ export default async function InvoiceDetailPage({ params }: InvoiceDetailPagePro
           description: e.description,
           recordedAt: e.recordedAt.toISOString(),
         })),
+        lastRemindedAt: detail.lastRemindedAt ? detail.lastRemindedAt.toISOString() : null,
       }}
     />
   )
