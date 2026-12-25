@@ -6,6 +6,9 @@ import { ArrowRight, CheckCircle2, FolderOpen, Plus, Search, X, Zap } from 'luci
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { type FormEvent, useEffect, useRef, useState } from 'react'
+import { PaginationControls } from './pagination-controls'
+
+const PAGE_SIZE = 50
 
 export interface SerializedProject {
   id: string
@@ -108,6 +111,7 @@ export function ProjectsManager({
   const router = useRouter()
   const [projects, setProjects] = useState<SerializedProject[]>(initialProjects)
   const [total, setTotal] = useState<number>(initialTotal)
+  const [page, setPage] = useState(1)
   const [summary, setSummary] = useState<ProjectSummaryCounts>(initialSummary)
   const [statusFilter, setStatusFilter] = useState<ProjectStatus | 'all'>('all')
   const [clientFilter, setClientFilter] = useState('')
@@ -196,10 +200,12 @@ export function ProjectsManager({
     q?: string
     status?: ProjectStatus | 'all'
     clientId?: string
+    page?: number
   }) {
     const nextQ = overrides?.q ?? query
     const nextStatus = overrides?.status ?? statusFilter
     const nextClientId = overrides?.clientId ?? clientFilter
+    const nextPage = overrides?.page ?? page
 
     setLoading(true)
     setError(null)
@@ -214,9 +220,10 @@ export function ProjectsManager({
       if (nextClientId.length > 0) {
         params.set('clientId', nextClientId)
       }
+      params.set('limit', String(PAGE_SIZE))
+      params.set('offset', String((nextPage - 1) * PAGE_SIZE))
 
-      const qs = params.toString()
-      const res = await fetch(qs ? `/api/v1/projects?${qs}` : '/api/v1/projects')
+      const res = await fetch(`/api/v1/projects?${params.toString()}`)
       const body = (await res.json()) as {
         projects?: SerializedProject[]
         total?: number
@@ -228,6 +235,7 @@ export function ProjectsManager({
       }
       setProjects(body.projects ?? [])
       setTotal(body.total ?? 0)
+      setPage(nextPage)
     } catch {
       setError('Failed to fetch projects.')
     } finally {
@@ -237,19 +245,19 @@ export function ProjectsManager({
 
   function handleStatusChange(nextStatus: ProjectStatus | 'all') {
     setStatusFilter(nextStatus)
-    void refreshProjects({ status: nextStatus })
+    void refreshProjects({ status: nextStatus, page: 1 })
   }
 
   function handleClientFilterChange(nextClientId: string) {
     setClientFilter(nextClientId)
-    void refreshProjects({ clientId: nextClientId })
+    void refreshProjects({ clientId: nextClientId, page: 1 })
   }
 
   function handleClearFilters() {
     setStatusFilter('all')
     setClientFilter('')
     setQuery('')
-    void refreshProjects({ q: '', status: 'all', clientId: '' })
+    void refreshProjects({ q: '', status: 'all', clientId: '', page: 1 })
   }
 
   function openCreateModal() {
@@ -463,7 +471,7 @@ export function ProjectsManager({
         <form
           onSubmit={(e) => {
             e.preventDefault()
-            void refreshProjects({ q: query })
+            void refreshProjects({ q: query, page: 1 })
           }}
           className="flex flex-1 flex-col gap-2 sm:flex-row sm:items-center lg:justify-end"
         >
@@ -675,6 +683,21 @@ export function ProjectsManager({
           })}
         </section>
       )}
+
+      {projects.length > 0 && Math.ceil(total / PAGE_SIZE) > 1 ? (
+        <div className="overflow-hidden rounded-xl border border-surface-highest bg-surface-lowest">
+          <PaginationControls
+            page={page}
+            pageSize={PAGE_SIZE}
+            total={total}
+            loading={loading}
+            borderTop={false}
+            onPageChange={(nextPage) => {
+              void refreshProjects({ page: nextPage })
+            }}
+          />
+        </div>
+      ) : null}
 
       {/* New project modal */}
       {modalOpen ? (

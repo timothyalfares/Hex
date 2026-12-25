@@ -3,6 +3,9 @@
 import { Pencil, Plus, Search, Trash2, Users, X } from 'lucide-react'
 import { type FormEvent, useEffect, useState } from 'react'
 import { ConfirmDialog } from './confirm-dialog'
+import { PaginationControls } from './pagination-controls'
+
+const PAGE_SIZE = 50
 
 export interface SerializedClient {
   id: string
@@ -36,6 +39,7 @@ function getInitials(name: string): string {
 export function ClientsManager({ initialClients, initialTotal, canDelete }: ClientsManagerProps) {
   const [clients, setClients] = useState<SerializedClient[]>(initialClients)
   const [total, setTotal] = useState<number>(initialTotal)
+  const [page, setPage] = useState(1)
   const [query, setQuery] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -65,7 +69,7 @@ export function ClientsManager({ initialClients, initialTotal, canDelete }: Clie
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [modalOpen, saving])
 
-  async function refreshClients(searchText = query) {
+  async function refreshClients(searchText = query, nextPage = page) {
     setLoading(true)
     setError(null)
     try {
@@ -73,8 +77,9 @@ export function ClientsManager({ initialClients, initialTotal, canDelete }: Clie
       if (searchText.trim().length > 0) {
         params.set('q', searchText.trim())
       }
-      const qs = params.toString()
-      const res = await fetch(qs ? `/api/v1/clients?${qs}` : '/api/v1/clients')
+      params.set('limit', String(PAGE_SIZE))
+      params.set('offset', String((nextPage - 1) * PAGE_SIZE))
+      const res = await fetch(`/api/v1/clients?${params.toString()}`)
       const body = (await res.json()) as {
         clients?: SerializedClient[]
         total?: number
@@ -86,6 +91,7 @@ export function ClientsManager({ initialClients, initialTotal, canDelete }: Clie
       }
       setClients(body.clients ?? [])
       setTotal(body.total ?? 0)
+      setPage(nextPage)
     } catch {
       setError('Failed to fetch clients.')
     } finally {
@@ -95,7 +101,7 @@ export function ClientsManager({ initialClients, initialTotal, canDelete }: Clie
 
   function handleClearSearch() {
     setQuery('')
-    void refreshClients('')
+    void refreshClients('', 1)
   }
 
   function openCreateModal() {
@@ -170,7 +176,8 @@ export function ClientsManager({ initialClients, initialTotal, canDelete }: Clie
       })
       if (res.status === 204) {
         setConfirmDelete(null)
-        await refreshClients()
+        const nextPage = clients.length === 1 && page > 1 ? page - 1 : page
+        await refreshClients(query, nextPage)
         return
       }
       const body = (await res.json().catch(() => null)) as {
@@ -213,7 +220,7 @@ export function ClientsManager({ initialClients, initialTotal, canDelete }: Clie
       <form
         onSubmit={(e) => {
           e.preventDefault()
-          void refreshClients(query)
+          void refreshClients(query, 1)
         }}
         className="flex flex-col gap-2 sm:flex-row sm:items-center"
       >
@@ -364,6 +371,15 @@ export function ClientsManager({ initialClients, initialTotal, canDelete }: Clie
                 ))}
               </tbody>
             </table>
+            <PaginationControls
+              page={page}
+              pageSize={PAGE_SIZE}
+              total={total}
+              loading={loading}
+              onPageChange={(nextPage) => {
+                void refreshClients(query, nextPage)
+              }}
+            />
           </div>
         )}
       </div>
