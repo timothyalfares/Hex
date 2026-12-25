@@ -1,6 +1,15 @@
 import type { PlanTier, SubscriptionStatus } from '@hex/core/billing'
 import { sql } from 'drizzle-orm'
-import { check, integer, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import {
+  check,
+  index,
+  integer,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core'
 import { organization } from './auth'
 
 /**
@@ -79,5 +88,26 @@ export const workspaceSettings = pgTable(
     uniqueIndex('workspace_settings_stripe_subscription_id_uidx')
       .on(table.stripeSubscriptionId)
       .where(sql`${table.stripeSubscriptionId} IS NOT NULL`),
+  ],
+)
+
+/**
+ * Append-only Stripe billing webhook deduplication log (scoped per tenant).
+ * Prevents replayed events and resolves same-second ties atomically via UNIQUE(event_id).
+ */
+export const billingWebhookEvent = pgTable(
+  'billing_webhook_event',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'restrict' }),
+    eventId: text('event_id').notNull().unique(),
+    eventType: text('event_type').notNull(),
+    eventCreatedAt: timestamp('event_created_at', { withTimezone: true }).notNull(),
+    processedAt: timestamp('processed_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('billing_webhook_event_org_processed_idx').on(table.organizationId, table.processedAt),
   ],
 )

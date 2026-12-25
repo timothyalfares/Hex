@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Database } from '../client'
 import { DrizzleBillingRepository } from '../repositories/billing-repository'
-import { auditLog, invitation, project, workspaceSettings } from '../schema'
+import { auditLog, billingWebhookEvent, invitation, project, workspaceSettings } from '../schema'
 
 const BASE_TIME = new Date('2026-12-01T00:00:00Z')
 const LATER_TIME = new Date('2026-12-02T00:00:00Z')
@@ -49,6 +49,7 @@ function createMockDb(options?: {
 }) {
   const updates: Array<{ table: unknown; set: Record<string, unknown> }> = []
   const inserts: Array<{ table: unknown; values: Record<string, unknown> }> = []
+  const seenWebhookEventIds = new Set<string>()
   let row = options?.settingsRow ?? null
 
   const makeSelectChain = (rows: unknown[]) => {
@@ -91,8 +92,22 @@ function createMockDb(options?: {
   })
 
   const insertFn = (table: unknown) => ({
-    values: async (values: Record<string, unknown>) => {
+    values: (values: Record<string, unknown>) => {
+      if (table === billingWebhookEvent) {
+        const eventId = String(values.eventId ?? '')
+        const inserted = !seenWebhookEventIds.has(eventId)
+        if (inserted) {
+          seenWebhookEventIds.add(eventId)
+          inserts.push({ table, values })
+        }
+        return {
+          onConflictDoNothing: () => ({
+            returning: async () => (inserted ? [{ id: `bwe-${eventId}` }] : []),
+          }),
+        }
+      }
       inserts.push({ table, values })
+      return Promise.resolve(undefined)
     },
   })
 
@@ -173,6 +188,15 @@ describe('DrizzleBillingRepository', () => {
     expect(mock.getRow()?.stripeSubscriptionId).toBe('sub_1')
     expect(mock.inserts).toEqual([
       {
+        table: billingWebhookEvent,
+        values: {
+          organizationId: 'org-a',
+          eventId: 'evt_1',
+          eventType: 'checkout.session.completed',
+          eventCreatedAt: BASE_TIME,
+        },
+      },
+      {
         table: auditLog,
         values: {
           organizationId: 'org-a',
@@ -191,6 +215,36 @@ describe('DrizzleBillingRepository', () => {
         },
       },
     ])
+  })
+
+  it('deduplicates replayed eventIds persistently even after a later status change', async () => {
+    const mock = createMockDb({ settingsRow: makeSettingsRow() })
+    const repo = new DrizzleBillingRepository(mock.db)
+
+    expect(
+      await repo.applySubscriptionWebhook({
+        eventId: 'evt_replay',
+        eventType: 'customer.subscription.updated',
+        eventCreatedAt: BASE_TIME,
+        organizationId: 'org-a',
+        customerId: 'cus_1',
+        subscriptionId: 'sub_1',
+        status: 'active',
+      }),
+    ).toEqual({ applied: true, organizationId: 'org-a' })
+
+    // Replaying the exact same eventId with a newer timestamp / different status must still dedup.
+    expect(
+      await repo.applySubscriptionWebhook({
+        eventId: 'evt_replay',
+        eventType: 'customer.subscription.updated',
+        eventCreatedAt: LATER_TIME,
+        organizationId: 'org-a',
+        customerId: 'cus_1',
+        subscriptionId: 'sub_1',
+        status: 'past_due',
+      }),
+    ).toEqual({ applied: false, reason: 'duplicate', organizationId: 'org-a' })
   })
 
   it('rejects stale out-of-order events, duplicate redeliveries, and customer mismatches', async () => {

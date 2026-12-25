@@ -7,7 +7,7 @@ import {
 import type { VerifiedBillingWebhookEvent } from '@hex/core/ports'
 import { and, count, eq, isNull, notInArray } from 'drizzle-orm'
 import type { Database } from '../client'
-import { auditLog, invitation, project, workspaceSettings } from '../schema'
+import { auditLog, billingWebhookEvent, invitation, project, workspaceSettings } from '../schema'
 
 export interface BillingRecord extends BillingState {
   stripeCustomerId: string | null
@@ -200,6 +200,23 @@ export class DrizzleBillingRepository implements BillingRepository {
         (existing.subscriptionUpdatedAt?.getTime() ?? null) === input.eventCreatedAt.getTime()
 
       if (unchanged) {
+        return { applied: false, reason: 'duplicate', organizationId: existing.organizationId }
+      }
+
+      // Persist eventId atomically before mutating so replays and same-second
+      // duplicates are blocked even after subsequent subscription updates.
+      const [recordedEvent] = await tx
+        .insert(billingWebhookEvent)
+        .values({
+          organizationId: existing.organizationId,
+          eventId: input.eventId,
+          eventType: input.eventType,
+          eventCreatedAt: input.eventCreatedAt,
+        })
+        .onConflictDoNothing({ target: billingWebhookEvent.eventId })
+        .returning({ id: billingWebhookEvent.id })
+
+      if (!recordedEvent) {
         return { applied: false, reason: 'duplicate', organizationId: existing.organizationId }
       }
 
