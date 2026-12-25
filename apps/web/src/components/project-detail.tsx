@@ -41,6 +41,7 @@ import {
   type SerializedChangeOrder,
   formatSignedDelta,
 } from './project-change-orders'
+import { SendReminderButton } from './send-reminder-button'
 
 export interface SerializedProjectDetail {
   id: string
@@ -75,6 +76,7 @@ export interface SerializedMilestone {
   revisionNote: string | null
   revisionRequestedAt: string | null
   billedInvoiceId?: string | null
+  lastRemindedAt?: string | null
   createdAt: string
   updatedAt: string
 }
@@ -1093,6 +1095,29 @@ export function ProjectDetail({
 
                       {!isReadOnly && milestone.status === 'ready_for_review' ? (
                         <>
+                          <SendReminderButton
+                            endpoint={`/api/v1/projects/${project.id}/milestones/${milestone.id}/remind`}
+                            itemLabel={milestone.title}
+                            lastRemindedAt={milestone.lastRemindedAt ?? null}
+                            disabled={isMilestoneBusy || busyKey !== null}
+                            onReminded={(sentAtIso) => {
+                              setMilestones((prev) =>
+                                prev.map((item) =>
+                                  item.id === milestone.id
+                                    ? { ...item, lastRemindedAt: sentAtIso }
+                                    : item,
+                                ),
+                              )
+                            }}
+                            onNotice={(message) => {
+                              setError(null)
+                              setNotice(message)
+                            }}
+                            onError={(message) => {
+                              setNotice(null)
+                              setError(message)
+                            }}
+                          />
                           <button
                             type="button"
                             disabled={isMilestoneBusy || busyKey !== null}

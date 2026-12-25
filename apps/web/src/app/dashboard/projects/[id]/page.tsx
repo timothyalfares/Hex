@@ -67,6 +67,7 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
         revisionNote: row.revisionNote,
         revisionRequestedAt: row.revisionRequestedAt ? row.revisionRequestedAt.toISOString() : null,
         billedInvoiceId: row.billedInvoiceId ?? null,
+        lastRemindedAt: row.lastRemindedAt ? row.lastRemindedAt.toISOString() : null,
         createdAt: row.createdAt.toISOString(),
         updatedAt: row.updatedAt.toISOString(),
       }))}
@@ -86,6 +87,7 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
         declinedBy: row.declinedBy,
         declineNote: row.declineNote,
         billedInvoiceId: row.billedInvoiceId ?? null,
+        lastRemindedAt: row.lastRemindedAt ? row.lastRemindedAt.toISOString() : null,
         createdAt: row.createdAt.toISOString(),
         updatedAt: row.updatedAt.toISOString(),
       }))}

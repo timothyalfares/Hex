@@ -19,6 +19,7 @@ import {
 } from 'lucide-react'
 import { type FormEvent, useEffect, useState } from 'react'
 import { ConfirmDialog } from './confirm-dialog'
+import { SendReminderButton } from './send-reminder-button'
 
 export interface SerializedChangeOrder {
   id: string
@@ -35,6 +36,7 @@ export interface SerializedChangeOrder {
   declinedBy: string | null
   declineNote: string | null
   billedInvoiceId?: string | null
+  lastRemindedAt?: string | null
   createdAt: string
   updatedAt: string
 }
@@ -528,6 +530,17 @@ export function ProjectChangeOrders({
 
                     {!isReadOnly && co.status === 'sent' ? (
                       <>
+                        <SendReminderButton
+                          endpoint={`/api/v1/projects/${projectId}/change-orders/${co.id}/remind`}
+                          itemLabel={co.title}
+                          lastRemindedAt={co.lastRemindedAt ?? null}
+                          disabled={isItemBusy || busyKey !== null}
+                          onNotice={onNotice}
+                          onError={onError}
+                          onReminded={() => {
+                            void onRefresh()
+                          }}
+                        />
                         {canMutateThis ? (
                           <button
                             type="button"
