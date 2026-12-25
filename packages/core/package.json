@@ -9,6 +9,7 @@
     "./business-profile": "./src/business-profile.ts",
     "./color": "./src/color.ts",
     "./emails": "./src/emails.ts",
+    "./logo": "./src/logo.ts",
     "./money": "./src/money.ts",
     "./states": "./src/states.ts",
     "./ports": "./src/ports.ts",

@@ -20,3 +20,8 @@ export {
   type UpstashRateLimitConfig,
 } from './rate-limit/upstash-rate-limit'
 export { LocalStorageAdapter, PathTraversalError } from './storage/local-storage'
+export {
+  VercelBlobStorageAdapter,
+  type VercelBlobClient,
+  type VercelBlobStorageConfig,
+} from './storage/vercel-blob-storage'

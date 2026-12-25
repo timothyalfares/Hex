@@ -13,10 +13,11 @@ export interface StoredObject {
 }
 
 export interface StoragePort {
-  putObject(input: PutObjectInput): Promise<{ key: string }>
+  putObject(input: PutObjectInput): Promise<{ key: string; url?: string }>
   getObject(key: string): Promise<StoredObject | null>
   deleteObject(key: string): Promise<void>
   exists(key: string): Promise<boolean>
+  getPublicUrl?(key: string): string | null
 }
 
 export interface SendEmailInput {
