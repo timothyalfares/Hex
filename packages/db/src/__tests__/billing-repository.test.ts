@@ -36,6 +36,11 @@ function makeSettingsRow(overrides?: Partial<typeof workspaceSettings.$inferSele
     stripeSubscriptionId: null,
     subscriptionCurrentPeriodEnd: null,
     subscriptionUpdatedAt: null,
+    stripeConnectAccountId: null,
+    stripeConnectStatus: 'not_connected' as const,
+    stripeConnectChargesEnabled: false,
+    stripeConnectPayoutsEnabled: false,
+    stripeConnectUpdatedAt: null,
     createdAt: BASE_TIME,
     updatedAt: BASE_TIME,
     ...overrides,
@@ -361,5 +366,89 @@ describe('DrizzleBillingRepository', () => {
         status: 'active',
       }),
     ).toEqual({ applied: false, reason: 'not_found' })
+  })
+
+  it('manages Stripe Connect state idempotently, rejects mismatches, and deduplicates events', async () => {
+    const missing = createMockDb({ settingsRow: null })
+    expect(await new DrizzleBillingRepository(missing.db).getConnectState('org-a')).toEqual({
+      accountId: null,
+      status: 'not_connected',
+      chargesEnabled: false,
+      payoutsEnabled: false,
+      updatedAt: null,
+    })
+
+    const mock = createMockDb({ settingsRow: makeSettingsRow() })
+    const repo = new DrizzleBillingRepository(mock.db)
+
+    // First save records account + audit log; second save returns existing without overwriting.
+    expect(await repo.saveConnectAccount('org-a', 'acct_123', 'user-owner')).toEqual({
+      saved: true,
+      accountId: 'acct_123',
+    })
+    expect(await repo.saveConnectAccount('org-a', 'acct_other', 'user-owner')).toEqual({
+      saved: false,
+      accountId: 'acct_123',
+    })
+    expect(mock.getRow()?.stripeConnectAccountId).toBe('acct_123')
+    expect(mock.getRow()?.stripeConnectStatus).toBe('pending')
+
+    // Reject account mismatch.
+    expect(
+      await repo.applyConnectWebhook({
+        eventId: 'evt_mismatch',
+        eventCreatedAt: LATER_TIME,
+        organizationId: 'org-a',
+        accountId: 'acct_hijack',
+        chargesEnabled: true,
+        payoutsEnabled: true,
+      }),
+    ).toEqual({ applied: false, reason: 'account_mismatch', organizationId: 'org-a' })
+
+    // Valid activation updates Connect state and records billing_webhook_event + audit_log.
+    expect(
+      await repo.applyConnectWebhook({
+        eventId: 'evt_conn_1',
+        eventCreatedAt: LATER_TIME,
+        organizationId: 'org-a',
+        accountId: 'acct_123',
+        chargesEnabled: true,
+        payoutsEnabled: true,
+        detailsSubmitted: true,
+      }),
+    ).toEqual({ applied: true, organizationId: 'org-a' })
+    expect(await repo.getConnectState('org-a')).toEqual({
+      accountId: 'acct_123',
+      status: 'active',
+      chargesEnabled: true,
+      payoutsEnabled: true,
+      updatedAt: LATER_TIME,
+    })
+
+    // Replayed eventId with newer timestamp / changed status is rejected persistently.
+    const newerTime = new Date('2026-12-03T00:00:00Z')
+    expect(
+      await repo.applyConnectWebhook({
+        eventId: 'evt_conn_1',
+        eventCreatedAt: newerTime,
+        organizationId: 'org-a',
+        accountId: 'acct_123',
+        chargesEnabled: false,
+        payoutsEnabled: false,
+        disabledReason: 'requirements.past_due',
+      }),
+    ).toEqual({ applied: false, reason: 'duplicate', organizationId: 'org-a' })
+
+    // Stale event is rejected.
+    expect(
+      await repo.applyConnectWebhook({
+        eventId: 'evt_conn_old',
+        eventCreatedAt: BASE_TIME,
+        organizationId: 'org-a',
+        accountId: 'acct_123',
+        chargesEnabled: false,
+        payoutsEnabled: false,
+      }),
+    ).toEqual({ applied: false, reason: 'stale', organizationId: 'org-a' })
   })
 })

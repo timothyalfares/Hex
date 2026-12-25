@@ -1,6 +1,7 @@
-import type { PlanTier, SubscriptionStatus } from '@hex/core/billing'
+import type { ConnectStatus, PlanTier, SubscriptionStatus } from '@hex/core/billing'
 import { sql } from 'drizzle-orm'
 import {
+  boolean,
   check,
   index,
   integer,
@@ -55,6 +56,14 @@ export const workspaceSettings = pgTable(
       withTimezone: true,
     }),
     subscriptionUpdatedAt: timestamp('subscription_updated_at', { withTimezone: true }),
+    stripeConnectAccountId: text('stripe_connect_account_id'),
+    stripeConnectStatus: text('stripe_connect_status')
+      .$type<ConnectStatus>()
+      .notNull()
+      .default('not_connected'),
+    stripeConnectChargesEnabled: boolean('stripe_connect_charges_enabled').notNull().default(false),
+    stripeConnectPayoutsEnabled: boolean('stripe_connect_payouts_enabled').notNull().default(false),
+    stripeConnectUpdatedAt: timestamp('stripe_connect_updated_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .notNull()
@@ -85,9 +94,16 @@ export const workspaceSettings = pgTable(
     uniqueIndex('workspace_settings_stripe_customer_id_uidx')
       .on(table.stripeCustomerId)
       .where(sql`${table.stripeCustomerId} IS NOT NULL`),
+    check(
+      'workspace_settings_connect_status_chk',
+      sql`${table.stripeConnectStatus} IN ('not_connected', 'pending', 'active', 'restricted')`,
+    ),
     uniqueIndex('workspace_settings_stripe_subscription_id_uidx')
       .on(table.stripeSubscriptionId)
       .where(sql`${table.stripeSubscriptionId} IS NOT NULL`),
+    uniqueIndex('workspace_settings_stripe_connect_account_id_uidx')
+      .on(table.stripeConnectAccountId)
+      .where(sql`${table.stripeConnectAccountId} IS NOT NULL`),
   ],
 )
 
