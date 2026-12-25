@@ -3,7 +3,7 @@
 This runbook deploys `apps/web` as a single **Zero-AWS SaaS MVP** using:
 - **Database:** Neon PostgreSQL 16
 - **Hosting:** Vercel (`apps/web`)
-- **Payments:** Stripe Checkout + signed webhooks
+- **Payments:** Stripe Checkout + Connect Express (direct agency payouts) + Studio subscriptions + signed webhooks
 - **Transactional Email:** Resend (zero-SDK REST adapter)
 - **Rate Limiting:** Upstash Redis (zero-SDK REST adapter)
 
@@ -84,6 +84,8 @@ openssl rand -base64 32
 | `TRUSTED_PROXY_HOPS` | Number of trusted reverse-proxy hops from the right when using `x-forwarded-for` (default `1`) |
 | `STRIPE_SECRET_KEY` | `sk_test_...` (staging) or `sk_live_...` (prod) |
 | `STRIPE_WEBHOOK_SECRET` | Invoice payment webhook signing secret (Step 5) |
+| `STRIPE_CONNECT_WEBHOOK_SECRET` | Stripe Connect Express `account.updated` webhook signing secret (Step 5; Spec 010) |
+| `STRIPE_CONNECT_APPLICATION_FEE_BPS` | Optional platform fee in basis points (`"0"` = no fee; e.g., `"250"` = 2.50%) |
 | `STRIPE_STUDIO_PRICE_ID` | Recurring `$49/mo` USD Studio Price ID (optional; disables upgrades if unset) |
 | `STRIPE_BILLING_WEBHOOK_SECRET` | Subscription billing webhook signing secret (Step 5) |
 
@@ -91,18 +93,24 @@ openssl rand -base64 32
 
 ---
 
-## 5. Configure Stripe Webhooks
+## 5. Configure Stripe, Connect Express & Webhooks
 
-1. In the Stripe Dashboard → **Developers → Webhooks → Add endpoint** for **invoice payments**:
-   - **Endpoint URL:** `https://app.yourdomain.com/api/webhooks/stripe`
-   - **Events to listen to:** `checkout.session.completed`
-   - Reveal the **Signing secret** (`whsec_...`) and set `STRIPE_WEBHOOK_SECRET` in Vercel.
-2. Add a second webhook endpoint for **Studio subscriptions**:
-   - **Endpoint URL:** `https://app.yourdomain.com/api/webhooks/stripe-billing`
-   - **Events to listen to:** `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.payment_failed`
-   - Reveal the **Signing secret** (`whsec_...`) and set `STRIPE_BILLING_WEBHOOK_SECRET` in Vercel.
+1. Enable **Stripe Connect Express** in Stripe Dashboard → **Settings → Connect**:
+   - Configure branding (name: **Hex**, icon: `apps/web/src/app/icon.svg`, brand color: `#003441`).
+   - Express accounts let studios onboard directly and receive client portal invoice payments into their own bank account.
+2. In Stripe Dashboard → **Developers → Webhooks → Add endpoint**, create **3 separate endpoints**:
+
+| Endpoint URL | Event Scope | Events to Listen To | Vercel Env Var |
+| :--- | :--- | :--- | :--- |
+| `https://app.yourdomain.com/api/webhooks/stripe` | **Your account** | `checkout.session.completed` | `STRIPE_WEBHOOK_SECRET` |
+| `https://app.yourdomain.com/api/webhooks/stripe-billing` | **Your account** | `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.payment_failed` | `STRIPE_BILLING_WEBHOOK_SECRET` |
+| `https://app.yourdomain.com/api/webhooks/stripe-connect` | **Events on Connected accounts** ⚠️ | `account.updated` | `STRIPE_CONNECT_WEBHOOK_SECRET` |
+
+> **Important:** The Connect webhook **must** be created under **"Events on Connected accounts"** (not "Your account"), or `account.updated` events will never fire and studios will stay stuck on `Onboarding incomplete`.
+
 3. Configure Stripe **Customer Portal** (Settings → Billing → Customer portal) so active/past-due agencies can update payment methods and cancel subscriptions.
-4. Trigger a redeploy so the new signing secrets are active.
+4. Set `STRIPE_CONNECT_APPLICATION_FEE_BPS` (`"0"` for no platform fee, or integer bps like `"250"` for `2.50%`).
+5. Trigger a redeploy so the new signing secrets are active.
 
 ---
 
@@ -120,8 +128,10 @@ openssl rand -base64 32
    - Open `/p/[token]`, sign off milestone → verify agency owner receives confirmation email.
    - Create & send a change order → approve it on `/p/[token]`.
    - Generate & issue an invoice → verify client receives invoice email.
+   - Connect a Stripe Express test account in **Settings → Billing** → confirm status transitions to `Active — payouts enabled` via `/api/webhooks/stripe-connect`.
    - Pay via Stripe Checkout (test card in test mode) → verify webhook marks invoice `paid`, ledger `DR cash / CR accounts_receivable` is balanced, and client receives payment receipt email.
-4. **Legal & abuse checks:**
-   - Confirm `/terms` and `/privacy` load cleanly (`200`).
+   - Verify unconfigured/disconnected workspaces **hide** the **Pay with Stripe** button on `/p/[token]`.
+4. **Legal, favicon & abuse checks:**
+   - Confirm `/terms`, `/privacy`, and `/icon.svg` load cleanly (`200`), and that placeholder `.local` contact emails have been replaced with your real domain email.
    - Confirm exceeding 15 rapid `POST /api/auth/*` requests returns `429 RATE_LIMITED` with `Retry-After`.
 5. **Security headers on portal:** Confirm `GET /p/[token]` and `GET /api/public/portal/[token]` emit `Referrer-Policy: no-referrer`, `Cache-Control: no-store`, and `X-Robots-Tag: noindex, nofollow, noarchive`.

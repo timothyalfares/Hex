@@ -3,34 +3,40 @@ import { ArrowLeft } from 'lucide-react'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 
+export const dynamic = 'force-dynamic'
+
 export const metadata: Metadata = {
   title: 'Privacy Policy — Hex',
 }
 
-const SECTIONS = [
-  {
-    title: '1. Data We Collect',
-    body: 'We collect account details (name, work email, hashed password), workspace configuration (studio name, URL slug, billing currency), client contact records you enter, project milestones, change orders, invoices, payment references, and timestamped approval audit logs.',
-  },
-  {
-    title: '2. How We Use Your Data',
-    body: 'Your data is used strictly to operate Hex: authenticating workspace members, isolating multi-tenant records, rendering zero-login client portals, sending transactional milestone/change-order/invoice emails, processing payments, and maintaining immutable financial audit trails.',
-  },
-  {
-    title: '3. Third-Party Subprocessors',
-    body: 'Depending on deployment configuration, Hex relies on trusted infrastructure providers including Vercel (hosting), Neon Postgres (database), Stripe (payment processing), Resend (transactional email delivery), and Upstash Redis (rate limiting). Each provider processes only the data required to perform its role.',
-  },
-  {
-    title: '4. Data Retention & Security',
-    body: 'All business queries are scoped by workspace organizationId. Public portal pages emit no-referrer, no-store, and noindex headers. Financial rows (invoices, payments, ledger entries) and audit logs are retained immutably for accounting integrity.',
-  },
-  {
-    title: '5. Your Rights & Contact',
-    body: 'You may export invoice data via CSV or request workspace data updates by contacting your workspace owner or emailing privacy@hex.local.',
-  },
-]
+function getPrivacySections() {
+  const contactEmail = process.env.CONTACT_PRIVACY_EMAIL?.trim() || 'privacy@hex.local'
+  return [
+    {
+      title: '1. Data We Collect',
+      body: 'We collect account details (name, work email, hashed password), workspace configuration (studio name, URL slug, billing currency), client contact records you enter, project milestones, change orders, invoices, payment references, and timestamped approval audit logs.',
+    },
+    {
+      title: '2. How We Use Your Data',
+      body: 'Your data is used strictly to operate Hex: authenticating workspace members, isolating multi-tenant records, rendering zero-login client portals, sending transactional milestone/change-order/invoice emails, processing payments, and maintaining immutable financial audit trails.',
+    },
+    {
+      title: '3. Third-Party Subprocessors',
+      body: 'Depending on deployment configuration, Hex relies on trusted infrastructure providers including Vercel (hosting), Neon Postgres (database), Stripe (payment processing), Resend or configured SMTP (transactional email delivery), and Upstash Redis (rate limiting). Each provider processes only the data required to perform its role.',
+    },
+    {
+      title: '4. Data Retention & Security',
+      body: 'All business queries are scoped by workspace organizationId. Public portal pages emit no-referrer, no-store, and noindex headers. Financial rows (invoices, payments, ledger entries) and audit logs are retained immutably for accounting integrity.',
+    },
+    {
+      title: '5. Your Rights & Contact',
+      body: `You may export invoice data via CSV or request workspace data updates by contacting your workspace owner or emailing ${contactEmail}.`,
+    },
+  ]
+}
 
 export default function PrivacyPage() {
+  const sections = getPrivacySections()
   return (
     <div className="min-h-screen bg-surface-low text-on-surface">
       <header className="border-b border-outline-variant/60 bg-surface-lowest">
@@ -65,7 +71,7 @@ export default function PrivacyPage() {
           <p className="mt-2 text-sm text-outline">Last updated: December 23, 2026</p>
 
           <div className="mt-8 space-y-6">
-            {SECTIONS.map((section) => (
+            {sections.map((section) => (
               <section key={section.title} className="border-t border-outline-variant/40 pt-5">
                 <h2 className="font-headline text-base font-bold text-on-surface">
                   {section.title}
