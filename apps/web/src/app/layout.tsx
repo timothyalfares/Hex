@@ -2,9 +2,9 @@ import type { Metadata } from 'next'
 import './globals.css'
 
 export const metadata: Metadata = {
-  title: 'Hex — Client Hub & Billing Platform',
+  title: 'Hex — Milestone Sign-Off, Change Orders & Triggered Billing',
   description:
-    'Bookings, proposals, invoices, branded client portal, and future milestone change orders.',
+    'Get client sign-off on milestones, approve scope-creep change orders in seconds, and send triggered invoices from a zero-login branded client portal.',
 }
 
 export default function RootLayout({

@@ -191,11 +191,19 @@ export function createApiApp(overrides?: Partial<ApiAppDeps>) {
         { id: 0, name: 'Foundation & AI Engineering Workflow', status: 'complete' },
         {
           id: 1,
-          name: 'Core Client Hub MVP (Booking, Proposals, Invoices, Portal)',
-          status: 'in_progress',
+          name: 'Milestone Sign-Off, Change Orders, Triggered Billing & Client Portal',
+          status: 'complete',
         },
-        { id: 2, name: 'Milestone Sign-Offs & Change Orders', status: 'planned' },
-        { id: 3, name: 'AWS Production Deployment (RDS, S3, SQS, SES)', status: 'planned' },
+        {
+          id: 2,
+          name: 'Team Roles, Password Recovery, Trial Guardrails & Studio Subscriptions',
+          status: 'complete',
+        },
+        {
+          id: 3,
+          name: 'Baseline Proposals, Durable Reminders & Optional AWS Deploy',
+          status: 'planned',
+        },
       ],
     })
   })

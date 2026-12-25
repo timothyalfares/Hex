@@ -1,28 +1,22 @@
 import { z } from 'zod'
+import { optionalNullableText } from './validation'
 
-const text = (max: number) =>
-  z
-    .string()
-    .trim()
-    .max(max)
-    .transform((v) => (v.length === 0 ? null : v))
-    .nullable()
-    .optional()
-
-export const BusinessProfileSchema = z.object({
-  legalName: text(120),
-  taxIdLabel: z.string().trim().min(1).max(20).default('ABN'),
-  taxId: text(40),
-  addressLine1: text(120),
-  addressLine2: text(120),
-  city: text(80),
-  region: text(80),
-  postalCode: text(20),
-  country: text(80),
-  bankDetails: text(500),
-  invoiceFooter: text(500),
-  paymentTermsDays: z.number().int().min(0).max(365).default(14),
-})
+export const BusinessProfileSchema = z
+  .object({
+    legalName: optionalNullableText(120, 'Legal name'),
+    taxIdLabel: z.string().trim().min(1).max(20).default('ABN'),
+    taxId: optionalNullableText(40, 'Tax ID'),
+    addressLine1: optionalNullableText(120, 'Address line 1'),
+    addressLine2: optionalNullableText(120, 'Address line 2'),
+    city: optionalNullableText(80, 'City'),
+    region: optionalNullableText(80, 'Region'),
+    postalCode: optionalNullableText(20, 'Postal code'),
+    country: optionalNullableText(80, 'Country'),
+    bankDetails: optionalNullableText(500, 'Bank details'),
+    invoiceFooter: optionalNullableText(500, 'Invoice footer'),
+    paymentTermsDays: z.number().int().min(0).max(365).default(14),
+  })
+  .strict()
 export type BusinessProfileInput = z.infer<typeof BusinessProfileSchema>
 
 /** Frozen issuer details stored on an invoice at issue time. */

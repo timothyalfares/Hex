@@ -4,7 +4,7 @@ import { type CurrencyCode, CurrencyCodeSchema } from '@hex/core/money'
 import type { ProjectStatus } from '@hex/core/states'
 import { ArrowRight, CheckCircle2, FolderOpen, Plus, Search, X, Zap } from 'lucide-react'
 import Link from 'next/link'
-import { type FormEvent, useState } from 'react'
+import { type FormEvent, useRef, useState } from 'react'
 
 export interface SerializedProject {
   id: string
@@ -115,11 +115,43 @@ export function ProjectsManager({
 
   const [modalOpen, setModalOpen] = useState(false)
   const [clientId, setClientId] = useState(clients[0]?.id ?? '')
+  const [clientSearch, setClientSearch] = useState('')
+  const [clientOptions, setClientOptions] = useState<ProjectClientOption[]>(clients)
+  const [searchingClients, setSearchingClients] = useState(false)
+  const searchSeqRef = useRef(0)
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [currency, setCurrency] = useState<CurrencyCode>(defaultCurrency)
   const [saving, setSaving] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
+
+  async function searchClients(term: string) {
+    setClientSearch(term)
+    const seq = searchSeqRef.current + 1
+    searchSeqRef.current = seq
+    const trimmed = term.trim()
+    if (!trimmed) {
+      setClientOptions(clients)
+      setSearchingClients(false)
+      if (!clientId && clients[0]?.id) setClientId(clients[0].id)
+      return
+    }
+    setSearchingClients(true)
+    try {
+      const res = await fetch(`/api/v1/clients?q=${encodeURIComponent(trimmed)}&limit=50`)
+      if (!res.ok || searchSeqRef.current !== seq) return
+      const data = (await res.json()) as { clients?: ProjectClientOption[] }
+      const next = data.clients ?? []
+      setClientOptions(next)
+      if (next.length > 0 && !next.some((c) => c.id === clientId)) {
+        setClientId(next[0]?.id ?? '')
+      }
+    } finally {
+      if (searchSeqRef.current === seq) {
+        setSearchingClients(false)
+      }
+    }
+  }
 
   const hasActiveFilters =
     statusFilter !== 'all' || clientFilter.length > 0 || query.trim().length > 0
@@ -565,19 +597,40 @@ export function ProjectsManager({
                     .
                   </p>
                 ) : (
-                  <select
-                    id="project-client"
-                    required
-                    value={clientId}
-                    onChange={(e) => setClientId(e.target.value)}
-                    className="w-full rounded-lg border border-surface-highest bg-surface-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
-                  >
-                    {clients.map((client) => (
-                      <option key={client.id} value={client.id}>
-                        {client.company ? `${client.name} (${client.company})` : client.name}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="space-y-2">
+                    <div className="relative">
+                      <Search
+                        className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-on-surface-variant"
+                        aria-hidden="true"
+                      />
+                      <input
+                        type="search"
+                        value={clientSearch}
+                        onChange={(e) => void searchClients(e.target.value)}
+                        placeholder="Filter clients by name or email…"
+                        aria-label="Search clients"
+                        className="w-full rounded-lg border border-surface-highest bg-surface-lowest py-1.5 pl-8 pr-3 text-xs text-on-surface focus:border-primary focus:outline-none"
+                      />
+                    </div>
+                    <select
+                      id="project-client"
+                      required
+                      disabled={searchingClients || clientOptions.length === 0}
+                      value={clientId}
+                      onChange={(e) => setClientId(e.target.value)}
+                      className="w-full rounded-lg border border-surface-highest bg-surface-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none disabled:opacity-60"
+                    >
+                      {clientOptions.length === 0 ? (
+                        <option value="">No matching clients</option>
+                      ) : (
+                        clientOptions.map((client) => (
+                          <option key={client.id} value={client.id}>
+                            {client.company ? `${client.name} (${client.company})` : client.name}
+                          </option>
+                        ))
+                      )}
+                    </select>
+                  </div>
                 )}
               </div>
 
