@@ -13,20 +13,37 @@ import {
 } from 'lucide-react'
 import Link from 'next/link'
 
-const STARTER_FEATURES = [
-  '14-day free trial (no card required)',
-  'Up to 5 active projects & 5 pending invites',
-  'Zero-login client portal',
-  '30-second change orders & triggered PDF invoices',
-]
-
 const STUDIO_FEATURES = [
   'Unlimited active projects & team invites',
+  'Zero-login client portal & SOW importer',
+  '30-second change orders & signed PDF receipts',
+  'Stripe Connect (0% Hex fee) + ACH tracking',
   'Team collaboration (Owner / Admin / Member RBAC)',
-  'Stripe Checkout + ACH / bank-transfer tracking',
-  'Custom studio branding & token rotation',
-  'Accountant-ready CSV export & balanced ledger',
+  'Balanced ledger & accountant-ready CSV export',
 ]
+
+const AGENCY_FEATURES = [
+  'Everything in Studio, plus:',
+  'Deposit invoices & baseline scope lock',
+  'Custom portal domain (portal.agency.com)',
+  'Email OTP on high-value approvals',
+  'Xero & QuickBooks sync',
+  'Priority support & onboarding',
+]
+
+const ENTERPRISE_FEATURES = [
+  'Everything in Agency, plus:',
+  'Multi-workspace business units',
+  'SAML SSO & custom audit retention',
+  'NetSuite / ERP integrations',
+  'Dedicated AWS deployment option',
+  'Custom MSA, DPA & SLA terms',
+]
+
+const SALES_CONTACT_EMAIL =
+  process.env.CONTACT_SALES_EMAIL?.trim() ||
+  process.env.CONTACT_SUPPORT_EMAIL?.trim() ||
+  'support@hex.local'
 
 const FAQ_ITEMS = [
   {
@@ -359,78 +376,40 @@ export default function HomePage() {
           <ScopeRoiCalculator />
         </section>
 
-        {/* Transparent Flat Pricing */}
+        {/* Transparent 3-Tier Pricing */}
         <section id="pricing" className="scroll-mt-24">
           <div className="mb-8 max-w-2xl">
             <p className="font-mono text-xs font-medium uppercase tracking-wider text-primary">
               Pricing
             </p>
             <h2 className="mt-2 font-headline text-3xl font-bold tracking-tight text-on-surface">
-              Flat pricing. 0% fee on your invoices.
+              Built to scale from studio to consultancy.
             </h2>
             <p className="mt-2 text-sm text-on-surface-variant">
-              One captured change order pays for Hex all year.
+              Flat workspace pricing and 0% Hex fee on your invoices — one saved change order pays
+              for the year.
             </p>
           </div>
 
-          <div className="grid gap-5 md:grid-cols-2">
-            {/* 14-Day Free Trial */}
-            <div className="flex flex-col justify-between rounded-3xl border border-outline-variant/60 bg-surface-lowest p-7">
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="font-headline text-xl font-bold text-on-surface">Free Trial</h3>
-                  <span className="rounded-full bg-surface-container px-2.5 py-0.5 text-[11px] font-semibold text-on-surface-variant">
-                    14 days
-                  </span>
-                </div>
-                <p className="mt-4 flex items-baseline gap-1.5">
-                  <span className="font-mono text-4xl font-bold tracking-tight tabular-nums text-on-surface">
-                    $0
-                  </span>
-                  <span className="text-sm text-outline">for 14 days · no card</span>
-                </p>
-                <p className="mt-2 text-sm text-on-surface-variant">
-                  Evaluate Hex end-to-end on real client projects before subscribing.
-                </p>
-
-                <ul className="mt-6 space-y-3 border-t border-outline-variant/40 pt-6 text-sm text-on-surface-variant">
-                  {STARTER_FEATURES.map((item) => (
-                    <li key={item} className="flex items-start gap-2.5">
-                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                      <span>{item}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              <div className="mt-8">
-                <Link
-                  href="/signup"
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-outline-variant/70 bg-surface-lowest px-4 py-2.5 text-sm font-semibold text-on-surface transition hover:bg-surface"
-                >
-                  Start 14-day trial
-                  <ArrowRight className="h-4 w-4" />
-                </Link>
-              </div>
-            </div>
-
-            {/* Studio Plan */}
+          <div className="grid gap-5 md:grid-cols-3">
+            {/* Studio Plan (Live) */}
             <div className="flex flex-col justify-between rounded-3xl border border-primary/40 bg-surface-lowest p-7 ring-1 ring-primary/15">
               <div>
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="font-headline text-xl font-bold text-on-surface">Studio</h3>
                   <span className="rounded-full bg-primary-tint px-2.5 py-0.5 text-[11px] font-semibold text-primary">
-                    Most popular
+                    Founding rate
                   </span>
                 </div>
-                <p className="mt-4 flex items-baseline gap-1.5">
+                <p className="mt-4 flex flex-wrap items-baseline gap-1.5">
                   <span className="font-mono text-4xl font-bold tracking-tight tabular-nums text-on-surface">
                     $49
                   </span>
-                  <span className="text-sm text-outline">/ mo · Founding rate</span>
+                  <span className="text-sm text-outline">/ mo</span>
+                  <span className="text-xs text-on-surface-variant line-through">$79</span>
                 </p>
                 <p className="mt-2 text-sm text-on-surface-variant">
-                  For solo consultants, design studios, and agencies.
+                  For 1–10 person studios ready to stop losing margin to scope creep.
                 </p>
 
                 <ul className="mt-6 space-y-3 border-t border-outline-variant/40 pt-6 text-sm text-on-surface">
@@ -443,17 +422,109 @@ export default function HomePage() {
                 </ul>
               </div>
 
-              <div className="mt-8">
+              <div className="mt-8 space-y-2">
                 <Link
                   href="/signup"
                   className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-on-primary transition hover:bg-primary-container"
                 >
-                  Start 14-day trial
+                  Start 14-day free trial
                   <ArrowRight className="h-4 w-4" />
                 </Link>
+                <p className="text-center text-xs text-on-surface-variant">
+                  No credit card required · 5 active projects on trial
+                </p>
+              </div>
+            </div>
+
+            {/* Agency Plan (Coming soon) */}
+            <div className="flex flex-col justify-between rounded-3xl border border-outline-variant/60 bg-surface-lowest p-7">
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="font-headline text-xl font-bold text-on-surface">Agency</h3>
+                  <span className="rounded-full bg-surface-container px-2.5 py-0.5 text-[11px] font-semibold text-on-surface-variant">
+                    Coming soon
+                  </span>
+                </div>
+                <p className="mt-4 flex items-baseline gap-1.5">
+                  <span className="font-mono text-4xl font-bold tracking-tight tabular-nums text-on-surface">
+                    $149
+                  </span>
+                  <span className="text-sm text-outline">/ mo · flat</span>
+                </p>
+                <p className="mt-2 text-sm text-on-surface-variant">
+                  For 10–40 person agencies managing larger retainers and client approvals.
+                </p>
+
+                <ul className="mt-6 space-y-3 border-t border-outline-variant/40 pt-6 text-sm text-on-surface-variant">
+                  {AGENCY_FEATURES.map((item) => (
+                    <li key={item} className="flex items-start gap-2.5">
+                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="mt-8 space-y-2">
+                <a
+                  href={`mailto:${SALES_CONTACT_EMAIL}?subject=${encodeURIComponent('Hex Agency Waitlist')}`}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-outline-variant/70 bg-surface-lowest px-4 py-2.5 text-sm font-semibold text-on-surface transition hover:bg-surface"
+                >
+                  Join waitlist
+                </a>
+                <p className="text-center text-xs text-on-surface-variant">
+                  Rolling out with founding design partners
+                </p>
+              </div>
+            </div>
+
+            {/* Enterprise Plan (Custom) */}
+            <div className="flex flex-col justify-between rounded-3xl border border-outline-variant/60 bg-surface-lowest p-7">
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="font-headline text-xl font-bold text-on-surface">Enterprise</h3>
+                  <span className="rounded-full bg-surface-container px-2.5 py-0.5 text-[11px] font-semibold text-on-surface-variant">
+                    Pilot
+                  </span>
+                </div>
+                <p className="mt-4 flex items-baseline gap-1.5">
+                  <span className="font-mono text-4xl font-bold tracking-tight text-on-surface">
+                    Custom
+                  </span>
+                  <span className="text-sm text-outline">annual billing</span>
+                </p>
+                <p className="mt-2 text-sm text-on-surface-variant">
+                  For 50–250+ person consultancies &amp; IT firms with procurement needs.
+                </p>
+
+                <ul className="mt-6 space-y-3 border-t border-outline-variant/40 pt-6 text-sm text-on-surface-variant">
+                  {ENTERPRISE_FEATURES.map((item) => (
+                    <li key={item} className="flex items-start gap-2.5">
+                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="mt-8 space-y-2">
+                <a
+                  href={`mailto:${SALES_CONTACT_EMAIL}?subject=${encodeURIComponent('Hex Enterprise Pilot Inquiry')}`}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-outline-variant/70 bg-surface-lowest px-4 py-2.5 text-sm font-semibold text-on-surface transition hover:bg-surface"
+                >
+                  Talk to us
+                </a>
+                <p className="text-center text-xs text-on-surface-variant">
+                  Tailored rollout, security review &amp; PO billing
+                </p>
               </div>
             </div>
           </div>
+
+          <p className="mt-4 text-center text-xs text-on-surface-variant">
+            14-day free trial on Studio · 0% Hex platform fee on all plans · Agency &amp; Enterprise
+            capabilities are delivered with pilot partners.
+          </p>
         </section>
 
         {/* Compact Buyer FAQ */}
